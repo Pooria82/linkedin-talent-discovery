@@ -1,0 +1,774 @@
+"""
+SQLite FTS5 full-text search fallback engine.
+
+Provides relational storage and full-text search using SQLite FTS5 with BM25 ranking,
+dynamic parameterized WHERE clauses, multi-field highlight generation, and real-time
+faceted aggregations.
+
+Documentation references:
+- SQLite FTS5: https://www.sqlite.org/fts5.html
+- SQLite Query Planner & Indexes: https://www.sqlite.org/queryplanner.html
+- SQLite JSON Functions: https://www.sqlite.org/json1.html
+"""
+
+from contextlib import contextmanager
+import json
+import logging
+import math
+import os
+import re
+import sqlite3
+import time
+from typing import Any, Dict, Generator, List, Optional, Tuple
+
+from app.core.config import settings
+from app.etl.sanitizer import ProfileSanitizer
+from app.models.profile import (
+    CanonicalProfile,
+    FacetBucket,
+    FacetsData,
+    FacetsResponse,
+    PaginationMeta,
+    ProfileSummaryResponse,
+    SearchExecutionMeta,
+    SearchResponse,
+)
+from app.services.search.base import BaseSearchEngine
+from app.services.search.sqlite_schema import SQLITE_INIT_SCHEMA, SQLITE_PRAGMAS
+
+logger = logging.getLogger(__name__)
+
+
+class SqliteSearchService(BaseSearchEngine):
+    """
+    High-performance relational and FTS5 search engine fallback.
+    Implements BaseSearchEngine to ensure transparent switching with Elasticsearch.
+    """
+
+    def __init__(
+        self,
+        db_path: Optional[str] = None,
+        connection: Optional[sqlite3.Connection] = None,
+    ) -> None:
+        self._custom_conn = connection
+
+        if db_path:
+            self.db_path = db_path
+        else:
+            db_url = str(settings.DATABASE_URL)
+            if db_url.startswith("sqlite:///"):
+                self.db_path = db_url.replace("sqlite:///", "", 1)
+            else:
+                self.db_path = db_url
+
+        if self.db_path and self.db_path != ":memory:":
+            dirname = os.path.dirname(os.path.abspath(self.db_path))
+            os.makedirs(dirname, exist_ok=True)
+
+    @contextmanager
+    def get_connection(self) -> Generator[sqlite3.Connection, None, None]:
+        """Provide a contextual thread-safe SQLite connection with row factory and pragmas."""
+        if self._custom_conn is not None:
+            self._custom_conn.row_factory = sqlite3.Row
+            yield self._custom_conn
+            return
+
+        conn = sqlite3.connect(
+            self.db_path,
+            check_same_thread=False,
+            timeout=10.0,
+        )
+        conn.row_factory = sqlite3.Row
+        try:
+            conn.execute("PRAGMA foreign_keys = ON;")
+            conn.execute("PRAGMA synchronous = NORMAL;")
+            conn.execute("PRAGMA temp_store = MEMORY;")
+            yield conn
+        finally:
+            conn.close()
+
+    def is_healthy(self) -> bool:
+        """Verify SQLite database connectivity and readability."""
+        try:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
+                cursor.execute("SELECT 1;")
+                return cursor.fetchone() is not None
+        except Exception as err:
+            logger.debug("SQLite health check failed: %s", err)
+            return False
+
+    def create_index_if_not_exists(self) -> bool:
+        """Create relational tables, B-tree indexes, and FTS5 virtual table."""
+        try:
+            with self.get_connection() as conn:
+                conn.executescript(SQLITE_PRAGMAS)
+                conn.executescript(SQLITE_INIT_SCHEMA)
+                conn.commit()
+            logger.info("Initialized SQLite database schema at '%s'", self.db_path)
+            return True
+        except Exception as err:
+            logger.error("Failed to initialize SQLite schema: %s", err)
+            return False
+
+    def index_profiles(self, profiles: List[CanonicalProfile]) -> Tuple[int, int]:
+        """
+        Bulk index canonical profiles into relational tables and FTS5 index.
+
+        Returns:
+            Tuple of (success_count, failed_count).
+        """
+        if not profiles:
+            return 0, 0
+
+        self.create_index_if_not_exists()
+
+        success = 0
+        failed = 0
+
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+            try:
+                cursor.execute("BEGIN TRANSACTION;")
+
+                for profile in profiles:
+                    try:
+                        # Extract location and coordinates
+                        loc = profile.location
+                        lat = loc.coordinates.lat if loc and loc.coordinates else None
+                        lon = loc.coordinates.lon if loc and loc.coordinates else None
+                        formatted_loc = loc.formatted if loc else None
+                        country = loc.country if loc else None
+                        region = loc.region if loc else None
+                        locality = loc.locality if loc else None
+
+                        # Experience tier
+                        exp_tier = ProfileSanitizer.categorize_experience_tier(
+                            profile.inferred_years_experience
+                        )
+
+                        # Full serialized JSON
+                        raw_profile_json = profile.model_dump_json(by_alias=False)
+                        skills_json = json.dumps(profile.skills or [])
+                        job_levels_json = json.dumps(profile.primary_job_levels or [])
+
+                        # 1. Upsert into core profiles table
+                        cursor.execute(
+                            """
+                            INSERT OR REPLACE INTO profiles (
+                                id, full_name, first_name, last_name,
+                                primary_job_title, primary_company_name, primary_company_industry,
+                                country, region, locality, formatted_location,
+                                lat, lon, inferred_years_experience, inferred_salary_range,
+                                salary_min, salary_max, experience_tier, gender,
+                                job_levels_json, skills_json, profile_json
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?);
+                            """,
+                            (
+                                profile.id,
+                                profile.full_name,
+                                profile.first_name,
+                                profile.last_name,
+                                profile.primary_job_title,
+                                profile.primary_company_name,
+                                profile.primary_company_industry,
+                                country,
+                                region,
+                                locality,
+                                formatted_loc,
+                                lat,
+                                lon,
+                                profile.inferred_years_experience,
+                                profile.inferred_salary_range,
+                                profile.salary_min,
+                                profile.salary_max,
+                                exp_tier,
+                                profile.gender,
+                                job_levels_json,
+                                skills_json,
+                                raw_profile_json,
+                            ),
+                        )
+
+                        # 2. Relational experiences
+                        cursor.execute("DELETE FROM experiences WHERE profile_id = ?;", (profile.id,))
+                        if profile.experiences:
+                            cursor.executemany(
+                                """
+                                INSERT INTO experiences (
+                                    profile_id, title, company_name, start_date, end_date, is_primary, summary
+                                ) VALUES (?, ?, ?, ?, ?, ?, ?);
+                                """,
+                                [
+                                    (
+                                        profile.id,
+                                        exp.title,
+                                        exp.company_name,
+                                        exp.start_date,
+                                        exp.end_date,
+                                        1 if getattr(exp, "is_primary", False) else 0,
+                                        exp.summary,
+                                    )
+                                    for exp in profile.experiences
+                                ],
+                            )
+
+                        # 3. Relational education
+                        cursor.execute("DELETE FROM education WHERE profile_id = ?;", (profile.id,))
+                        if profile.education:
+                            cursor.executemany(
+                                """
+                                INSERT INTO education (
+                                    profile_id, school_name, degrees_json, majors_json, summary
+                                ) VALUES (?, ?, ?, ?, ?);
+                                """,
+                                [
+                                    (
+                                        profile.id,
+                                        edu.school_name,
+                                        json.dumps(edu.degrees or []),
+                                        json.dumps(edu.majors or []),
+                                        edu.summary,
+                                    )
+                                    for edu in profile.education
+                                ],
+                            )
+
+                        # 4. FTS5 Indexing
+                        cursor.execute("DELETE FROM profiles_fts WHERE id = ?;", (profile.id,))
+
+                        exp_texts = " ".join([
+                            f"{e.title or ''} {e.company_name or ''} {e.summary or ''}"
+                            for e in profile.experiences
+                        ])
+                        edu_texts = " ".join([
+                            f"{ed.school_name or ''} {' '.join(ed.degrees or [])} {' '.join(ed.majors or [])} {ed.summary or ''}"
+                            for ed in profile.education
+                        ])
+                        skills_text = " ".join(profile.skills or [])
+                        search_blob = profile.search_blob or (
+                            f"{profile.full_name} {profile.primary_job_title or ''} "
+                            f"{profile.primary_company_name or ''} {skills_text} {exp_texts} {edu_texts}"
+                        )
+
+                        cursor.execute(
+                            """
+                            INSERT INTO profiles_fts (
+                                id, full_name, primary_job_title, primary_company_name,
+                                skills, summary, experiences_text, education_text, search_blob
+                            ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?);
+                            """,
+                            (
+                                profile.id,
+                                profile.full_name,
+                                profile.primary_job_title or "",
+                                profile.primary_company_name or "",
+                                skills_text,
+                                profile.summary or "",
+                                exp_texts,
+                                edu_texts,
+                                search_blob,
+                            ),
+                        )
+                        success += 1
+                    except Exception as item_err:
+                        logger.warning("Failed indexing profile '%s': %s", profile.id, item_err)
+                        failed += 1
+
+                conn.commit()
+                logger.info("Successfully indexed %d profiles into SQLite (%d failed)", success, failed)
+            except Exception as tx_err:
+                conn.rollback()
+                logger.error("Transaction error during SQLite bulk indexing: %s", tx_err)
+                return 0, len(profiles)
+
+        return success, failed
+
+    def _sanitize_fts_query(self, query: str) -> str:
+        """Sanitize raw query string into safe prefix-matched FTS5 syntax."""
+        cleaned = re.sub(r'[^\w\s\+\#\.\-]', ' ', query)
+        tokens = [t.strip().replace('"', '') for t in cleaned.split() if t.strip()]
+        if not tokens:
+            return ""
+        return " ".join(f'"{token}"*' for token in tokens)
+
+    def build_search_query(
+        self,
+        query: Optional[str] = None,
+        filters: Optional[Dict[str, Any]] = None,
+        sort_by: Optional[str] = None,
+        sort_order: str = "desc",
+        page: int = 1,
+        limit: int = 20,
+    ) -> Tuple[str, List[Any], str, List[Any], bool]:
+        """
+        Construct dynamic parameterized SQL query with FTS5 matching, filters, and sorting.
+
+        Returns:
+            Tuple of (select_sql, select_params, count_sql, count_params, is_fts_active).
+        """
+        filters = filters or {}
+        where_conditions: List[str] = []
+        params: List[Any] = []
+
+        clean_query = (query or "").strip()
+        fts_query = self._sanitize_fts_query(clean_query) if clean_query and clean_query != "*" else ""
+        is_fts_active = bool(fts_query)
+
+        # 1. Full-text search match condition
+        if is_fts_active:
+            where_conditions.append("profiles_fts MATCH ?")
+            params.append(fts_query)
+
+        # 2. Dynamic filter clauses
+        if filters.get("industry"):
+            where_conditions.append("LOWER(profiles.primary_company_industry) = LOWER(?)")
+            params.append(str(filters["industry"]).strip())
+
+        if filters.get("country"):
+            where_conditions.append("LOWER(profiles.country) = LOWER(?)")
+            params.append(str(filters["country"]).strip())
+
+        if filters.get("locality"):
+            where_conditions.append("LOWER(profiles.locality) = LOWER(?)")
+            params.append(str(filters["locality"]).strip())
+
+        if filters.get("gender"):
+            where_conditions.append("LOWER(profiles.gender) = LOWER(?)")
+            params.append(str(filters["gender"]).strip())
+
+        if filters.get("experience_tier"):
+            where_conditions.append("profiles.experience_tier = ?")
+            params.append(str(filters["experience_tier"]).strip())
+
+        # Skills filter (supports comma-separated string or list)
+        if filters.get("skills"):
+            skills_val = filters["skills"]
+            if isinstance(skills_val, str):
+                skills_val = [s.strip() for s in skills_val.split(",") if s.strip()]
+            if isinstance(skills_val, list) and skills_val:
+                for skill in skills_val:
+                    where_conditions.append(
+                        "EXISTS (SELECT 1 FROM json_each(profiles.skills_json) WHERE LOWER(value) = LOWER(?))"
+                    )
+                    params.append(skill.strip())
+
+        # Job title filter (matches primary job or previous experiences)
+        if filters.get("job_title"):
+            title_pattern = f"%{str(filters['job_title']).strip()}%"
+            where_conditions.append(
+                """(
+                    profiles.primary_job_title LIKE ? OR
+                    EXISTS (SELECT 1 FROM experiences WHERE experiences.profile_id = profiles.id AND experiences.title LIKE ?)
+                )"""
+            )
+            params.extend([title_pattern, title_pattern])
+
+        # Company filter (matches primary company or previous experiences)
+        if filters.get("company"):
+            company_pattern = f"%{str(filters['company']).strip()}%"
+            where_conditions.append(
+                """(
+                    profiles.primary_company_name LIKE ? OR
+                    EXISTS (SELECT 1 FROM experiences WHERE experiences.profile_id = profiles.id AND experiences.company_name LIKE ?)
+                )"""
+            )
+            params.extend([company_pattern, company_pattern])
+
+        # Salary range filters
+        salary_min = filters.get("salary_min")
+        salary_max = filters.get("salary_max")
+        if salary_min is not None:
+            where_conditions.append("profiles.salary_min >= ?")
+            params.append(float(salary_min))
+        if salary_max is not None:
+            where_conditions.append("profiles.salary_max <= ?")
+            params.append(float(salary_max))
+
+        # Experience range filters
+        exp_min = filters.get("years_experience_min")
+        exp_max = filters.get("years_experience_max")
+        if exp_min is not None:
+            where_conditions.append("profiles.inferred_years_experience >= ?")
+            params.append(float(exp_min))
+        if exp_max is not None:
+            where_conditions.append("profiles.inferred_years_experience <= ?")
+            params.append(float(exp_max))
+
+        # Geo-distance bounding box approximation
+        if all(filters.get(k) is not None for k in ("lat", "lon", "radius_km")):
+            lat = float(filters["lat"])
+            lon = float(filters["lon"])
+            radius_km = float(filters["radius_km"])
+            lat_delta = radius_km / 111.0
+            lon_delta = radius_km / (111.0 * max(0.1, abs(math.cos(math.radians(lat)))))
+
+            where_conditions.append(
+                "profiles.lat BETWEEN ? AND ? AND profiles.lon BETWEEN ? AND ?"
+            )
+            params.extend([lat - lat_delta, lat + lat_delta, lon - lon_delta, lon + lon_delta])
+
+        where_clause = " WHERE " + " AND ".join(where_conditions) if where_conditions else ""
+
+        # 3. Base Table Join
+        join_clause = "JOIN profiles_fts ON profiles.id = profiles_fts.id" if is_fts_active else ""
+
+        # 4. Count SQL
+        count_sql = f"SELECT COUNT(*) as total FROM profiles {join_clause}{where_clause};"
+        count_params = list(params)
+
+        # 5. Sorting
+        order = "ASC" if str(sort_order).lower() == "asc" else "DESC"
+        if sort_by == "experience":
+            sort_clause = f"ORDER BY (profiles.inferred_years_experience IS NULL), profiles.inferred_years_experience {order}"
+        elif sort_by == "salary":
+            sort_clause = f"ORDER BY (profiles.salary_max IS NULL), profiles.salary_max {order}"
+        elif sort_by == "name":
+            sort_clause = f"ORDER BY profiles.full_name COLLATE NOCASE {order}"
+        elif is_fts_active:
+            # BM25 ranking: lower score = more relevant in SQLite FTS5
+            sort_clause = "ORDER BY relevance_rank ASC"
+        else:
+            sort_clause = "ORDER BY profiles.id ASC"
+
+        # 6. Pagination
+        offset = max(0, (page - 1) * limit)
+        limit_clause = "LIMIT ? OFFSET ?"
+        select_params = list(params) + [limit, offset]
+
+        # 7. Select projection with FTS highlights
+        if is_fts_active:
+            select_fields = """
+                profiles.*,
+                bm25(profiles_fts, 5.0, 3.5, 2.5, 2.5, 1.5, 1.5, 1.5, 1.0) AS relevance_rank,
+                highlight(profiles_fts, 1, '<mark>', '</mark>') AS hl_full_name,
+                highlight(profiles_fts, 2, '<mark>', '</mark>') AS hl_primary_job_title,
+                highlight(profiles_fts, 3, '<mark>', '</mark>') AS hl_primary_company_name,
+                highlight(profiles_fts, 4, '<mark>', '</mark>') AS hl_skills,
+                snippet(profiles_fts, 5, '<mark>', '</mark>', '...', 15) AS hl_summary,
+                snippet(profiles_fts, 6, '<mark>', '</mark>', '...', 15) AS hl_experiences,
+                snippet(profiles_fts, 7, '<mark>', '</mark>', '...', 15) AS hl_education
+            """
+        else:
+            select_fields = """
+                profiles.*,
+                0.0 AS relevance_rank,
+                profiles.full_name AS hl_full_name,
+                profiles.primary_job_title AS hl_primary_job_title,
+                profiles.primary_company_name AS hl_primary_company_name,
+                profiles.skills_json AS hl_skills,
+                NULL AS hl_summary,
+                NULL AS hl_experiences,
+                NULL AS hl_education
+            """
+
+        select_sql = f"""
+            SELECT {select_fields}
+            FROM profiles {join_clause}
+            {where_clause}
+            {sort_clause}
+            {limit_clause};
+        """
+
+        return select_sql, select_params, count_sql, count_params, is_fts_active
+
+    def search(
+        self,
+        query: Optional[str] = None,
+        filters: Optional[Dict[str, Any]] = None,
+        page: int = 1,
+        limit: int = 20,
+        sort_by: Optional[str] = None,
+        sort_order: str = "desc",
+        include_facets: bool = True,
+    ) -> SearchResponse:
+        """Execute full-text and filtered search against SQLite FTS5."""
+        start_time = time.perf_counter()
+        select_sql, select_params, count_sql, count_params, is_fts_active = self.build_search_query(
+            query=query,
+            filters=filters,
+            sort_by=sort_by,
+            sort_order=sort_order,
+            page=page,
+            limit=limit,
+        )
+
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+
+            # 1. Total items count
+            cursor.execute(count_sql, count_params)
+            total_items = cursor.fetchone()["total"]
+            total_pages = (total_items + limit - 1) // limit if limit > 0 else 1
+
+            # 2. Results fetch
+            cursor.execute(select_sql, select_params)
+            rows = cursor.fetchall()
+
+            results: List[ProfileSummaryResponse] = []
+            for row in rows:
+                highlights: Dict[str, List[str]] = {}
+                if is_fts_active:
+                    hl_name = row["hl_full_name"]
+                    if hl_name and "<mark>" in hl_name:
+                        highlights["full_name"] = [hl_name]
+
+                    hl_title = row["hl_primary_job_title"]
+                    if hl_title and "<mark>" in hl_title:
+                        highlights["primary_job_title"] = [hl_title]
+
+                    hl_company = row["hl_primary_company_name"]
+                    if hl_company and "<mark>" in hl_company:
+                        highlights["primary_company_name"] = [hl_company]
+
+                    hl_skills = row["hl_skills"]
+                    if hl_skills and "<mark>" in hl_skills:
+                        matched_skills = [
+                            s.strip() for s in hl_skills.split(" ") if "<mark>" in s
+                        ] or [hl_skills]
+                        highlights["skills"] = matched_skills
+
+                    hl_summary = row["hl_summary"]
+                    if hl_summary and "<mark>" in hl_summary:
+                        highlights["summary"] = [hl_summary]
+
+                    hl_exp = row["hl_experiences"]
+                    if hl_exp and "<mark>" in hl_exp:
+                        highlights["experiences.title"] = [hl_exp]
+
+                    hl_edu = row["hl_education"]
+                    if hl_edu and "<mark>" in hl_edu:
+                        highlights["education.school_name"] = [hl_edu]
+
+                skills_list = json.loads(row["skills_json"] or "[]")
+                summary = ProfileSummaryResponse(
+                    id=str(row["id"]),
+                    fullName=row["full_name"],
+                    primaryJobTitle=row["primary_job_title"],
+                    primaryCompanyName=row["primary_company_name"],
+                    primaryCompanyIndustry=row["primary_company_industry"],
+                    location={
+                        "formatted": row["formatted_location"] or "Unknown",
+                        "country": row["country"],
+                        "region": row["region"],
+                        "locality": row["locality"],
+                    },
+                    inferredYearsExperience=row["inferred_years_experience"],
+                    inferredSalaryRange=row["inferred_salary_range"],
+                    skills=skills_list[:8],
+                    highlights=highlights if highlights else None,
+                )
+                results.append(summary)
+
+        # 3. Dynamic Facet Calculation
+        facets_data = None
+        if include_facets:
+            facets_resp = self.get_facets(query=query, filters=filters)
+            facets_data = facets_resp.facets
+
+        duration_ms = (time.perf_counter() - start_time) * 1000.0
+
+        return SearchResponse(
+            data=results,
+            pagination=PaginationMeta(
+                page=page,
+                limit=limit,
+                totalItems=total_items,
+                totalPages=total_pages,
+                hasNextPage=page < total_pages,
+                hasPrevPage=page > 1,
+            ),
+            meta=SearchExecutionMeta(
+                engine="database",
+                executionTimeMs=round(duration_ms, 2),
+            ),
+            facets=facets_data,
+        )
+
+    def get_facets(
+        self,
+        query: Optional[str] = None,
+        filters: Optional[Dict[str, Any]] = None,
+    ) -> FacetsResponse:
+        """Calculate dynamic faceted aggregations in SQL matching the search criteria."""
+        _sel_sql, _sel_params, count_sql, count_params, is_fts_active = self.build_search_query(
+            query=query,
+            filters=filters,
+        )
+
+        # Build CTE representing the filtered set
+        where_match = re.search(r'FROM profiles\s+(JOIN profiles_fts[^\n]*\s+)?(WHERE\s+.*?);?$', count_sql, re.DOTALL | re.IGNORECASE)
+        join_clause = "JOIN profiles_fts ON profiles.id = profiles_fts.id" if is_fts_active else ""
+        where_clause = ""
+        if where_match and where_match.group(2):
+            where_clause = where_match.group(2).rstrip(";")
+
+        filtered_cte = f"""
+            WITH filtered AS (
+                SELECT profiles.*
+                FROM profiles {join_clause}
+                {where_clause}
+            )
+        """
+
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+
+            # 1. Industries
+            cursor.execute(
+                f"""
+                {filtered_cte}
+                SELECT primary_company_industry AS key, COUNT(*) AS count
+                FROM filtered
+                WHERE primary_company_industry IS NOT NULL AND trim(primary_company_industry) != ''
+                GROUP BY primary_company_industry
+                ORDER BY count DESC
+                LIMIT 15;
+                """,
+                count_params,
+            )
+            industries = [FacetBucket(key=str(r["key"]), count=int(r["count"])) for r in cursor.fetchall()]
+
+            # 2. Countries
+            cursor.execute(
+                f"""
+                {filtered_cte}
+                SELECT country AS key, COUNT(*) AS count
+                FROM filtered
+                WHERE country IS NOT NULL AND trim(country) != ''
+                GROUP BY country
+                ORDER BY count DESC
+                LIMIT 15;
+                """,
+                count_params,
+            )
+            countries = [FacetBucket(key=str(r["key"]), count=int(r["count"])) for r in cursor.fetchall()]
+
+            # 3. Experience Tiers
+            cursor.execute(
+                f"""
+                {filtered_cte}
+                SELECT experience_tier AS key, COUNT(*) AS count
+                FROM filtered
+                WHERE experience_tier IS NOT NULL AND trim(experience_tier) != ''
+                GROUP BY experience_tier
+                ORDER BY count DESC
+                LIMIT 5;
+                """,
+                count_params,
+            )
+            experience_tiers = [FacetBucket(key=str(r["key"]), count=int(r["count"])) for r in cursor.fetchall()]
+
+            # 4. Job Levels
+            cursor.execute(
+                f"""
+                {filtered_cte}
+                SELECT value AS key, COUNT(*) AS count
+                FROM filtered, json_each(filtered.job_levels_json)
+                WHERE value IS NOT NULL AND trim(value) != ''
+                GROUP BY key
+                ORDER BY count DESC
+                LIMIT 10;
+                """,
+                count_params,
+            )
+            job_levels = [FacetBucket(key=str(r["key"]), count=int(r["count"])) for r in cursor.fetchall()]
+
+            # 5. Skills
+            cursor.execute(
+                f"""
+                {filtered_cte}
+                SELECT LOWER(value) AS key, COUNT(*) AS count
+                FROM filtered, json_each(filtered.skills_json)
+                WHERE value IS NOT NULL AND trim(value) != ''
+                GROUP BY key
+                ORDER BY count DESC
+                LIMIT 25;
+                """,
+                count_params,
+            )
+            skills = [FacetBucket(key=str(r["key"]), count=int(r["count"])) for r in cursor.fetchall()]
+
+        return FacetsResponse(
+            facets=FacetsData(
+                industries=industries,
+                skills=skills,
+                countries=countries,
+                jobLevels=job_levels,
+                experienceTiers=experience_tiers,
+            )
+        )
+
+    def autocomplete(
+        self,
+        prefix: str,
+        limit: int = 10,
+    ) -> List[Dict[str, Any]]:
+        """Return typeahead autocomplete suggestions querying indexed profile entities."""
+        cleaned = prefix.strip().lower()
+        if not cleaned:
+            return []
+
+        like_param = f"{cleaned}%"
+        suggestions: List[Dict[str, Any]] = []
+        seen_texts = set()
+
+        with self.get_connection() as conn:
+            cursor = conn.cursor()
+
+            # 1. People
+            cursor.execute(
+                "SELECT id, full_name FROM profiles WHERE full_name LIKE ? ORDER BY full_name LIMIT ?;",
+                (like_param, limit),
+            )
+            for row in cursor.fetchall():
+                name = row["full_name"]
+                if name.lower() not in seen_texts:
+                    seen_texts.add(name.lower())
+                    suggestions.append({"text": name, "category": "People", "id": str(row["id"])})
+
+            # 2. Job Titles
+            if len(suggestions) < limit:
+                cursor.execute(
+                    "SELECT id, primary_job_title FROM profiles WHERE primary_job_title LIKE ? LIMIT ?;",
+                    (like_param, limit - len(suggestions)),
+                )
+                for row in cursor.fetchall():
+                    title = row["primary_job_title"]
+                    if title and title.lower() not in seen_texts:
+                        seen_texts.add(title.lower())
+                        suggestions.append({"text": title, "category": "Job Titles", "id": str(row["id"])})
+
+            # 3. Companies
+            if len(suggestions) < limit:
+                cursor.execute(
+                    "SELECT id, primary_company_name FROM profiles WHERE primary_company_name LIKE ? LIMIT ?;",
+                    (like_param, limit - len(suggestions)),
+                )
+                for row in cursor.fetchall():
+                    company = row["primary_company_name"]
+                    if company and company.lower() not in seen_texts:
+                        seen_texts.add(company.lower())
+                        suggestions.append({"text": company, "category": "Companies", "id": str(row["id"])})
+
+            # 4. Skills
+            if len(suggestions) < limit:
+                cursor.execute(
+                    """
+                    SELECT profiles.id, value FROM profiles, json_each(profiles.skills_json)
+                    WHERE value LIKE ?
+                    LIMIT ?;
+                    """,
+                    (like_param, limit - len(suggestions)),
+                )
+                for row in cursor.fetchall():
+                    skill = row["value"]
+                    if skill and skill.lower() not in seen_texts:
+                        seen_texts.add(skill.lower())
+                        suggestions.append({"text": skill, "category": "Skills", "id": str(row["id"])})
+
+        return suggestions[:limit]
+
+
+# Alias for database search service compatibility
+DatabaseSearchService = SqliteSearchService
