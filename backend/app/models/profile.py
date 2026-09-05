@@ -160,6 +160,9 @@ class FacetsData(BaseModel):
     countries: List[FacetBucket] = Field(default_factory=list)
     job_levels: List[FacetBucket] = Field(default_factory=list, alias="jobLevels")
     experience_tiers: List[FacetBucket] = Field(default_factory=list, alias="experienceTiers")
+    job_titles: List[FacetBucket] = Field(default_factory=list, alias="jobTitles")
+    companies: List[FacetBucket] = Field(default_factory=list)
+
 
 
 class SearchResponse(BaseModel):

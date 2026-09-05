@@ -709,6 +709,36 @@ class SqliteSearchService(BaseSearchEngine):
             )
             skills = [FacetBucket(key=str(r["key"]), count=int(r["count"])) for r in cursor.fetchall()]
 
+            # 6. Job Titles
+            cursor.execute(
+                f"""
+                {filtered_cte}
+                SELECT primary_job_title AS key, COUNT(*) AS count
+                FROM filtered
+                WHERE primary_job_title IS NOT NULL AND trim(primary_job_title) != ''
+                GROUP BY primary_job_title
+                ORDER BY count DESC
+                LIMIT 15;
+                """,
+                count_params,
+            )
+            job_titles = [FacetBucket(key=str(r["key"]), count=int(r["count"])) for r in cursor.fetchall()]
+
+            # 7. Companies
+            cursor.execute(
+                f"""
+                {filtered_cte}
+                SELECT primary_company_name AS key, COUNT(*) AS count
+                FROM filtered
+                WHERE primary_company_name IS NOT NULL AND trim(primary_company_name) != ''
+                GROUP BY primary_company_name
+                ORDER BY count DESC
+                LIMIT 15;
+                """,
+                count_params,
+            )
+            companies = [FacetBucket(key=str(r["key"]), count=int(r["count"])) for r in cursor.fetchall()]
+
         return FacetsResponse(
             facets=FacetsData(
                 industries=industries,
@@ -716,6 +746,8 @@ class SqliteSearchService(BaseSearchEngine):
                 countries=countries,
                 jobLevels=job_levels,
                 experienceTiers=experience_tiers,
+                jobTitles=job_titles,
+                companies=companies,
             )
         )
 

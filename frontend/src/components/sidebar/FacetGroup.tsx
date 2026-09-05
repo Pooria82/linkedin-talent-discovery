@@ -12,6 +12,17 @@ interface FacetGroupProps {
   initialLimit?: number;
 }
 
+function cleanFacetKey(key: string): string {
+  if (!key) return '';
+  let cleaned = key.trim();
+  if (cleaned.startsWith("['") && cleaned.endsWith("']")) {
+    cleaned = cleaned.slice(2, -2).trim();
+  } else if (cleaned.startsWith('["') && cleaned.endsWith('"]')) {
+    cleaned = cleaned.slice(2, -2).trim();
+  }
+  return cleaned;
+}
+
 export const FacetGroup: React.FC<FacetGroupProps> = ({
   title,
   buckets,
@@ -25,8 +36,12 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [isExpanded, setIsExpanded] = useState(false);
 
-  const filteredBuckets = buckets.filter((b) =>
-    b.key.toLowerCase().includes(searchTerm.toLowerCase().trim())
+  const validBuckets = buckets
+    .map((b) => ({ ...b, displayKey: cleanFacetKey(b.key) }))
+    .filter((b) => b.displayKey && b.displayKey !== '[]' && b.displayKey.toLowerCase() !== 'unknown');
+
+  const filteredBuckets = validBuckets.filter((b) =>
+    b.displayKey.toLowerCase().includes(searchTerm.toLowerCase().trim())
   );
 
   const displayedBuckets = isExpanded
@@ -35,7 +50,7 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
 
   const hasMore = filteredBuckets.length > initialLimit;
 
-  if (buckets.length === 0) return null;
+  if (validBuckets.length === 0) return null;
 
   return (
     <div
@@ -162,9 +177,9 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
                         textOverflow: 'ellipsis',
                         maxWidth: '160px',
                       }}
-                      title={bucket.key}
+                      title={bucket.displayKey || bucket.key}
                     >
-                      {bucket.key}
+                      {bucket.displayKey || bucket.key}
                     </span>
                   </div>
                   <span

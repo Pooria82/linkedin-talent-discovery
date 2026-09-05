@@ -81,6 +81,11 @@ export const useSearch = () => {
     }
   }, [debouncedQuery, filters, engine]);
 
+  // Reset page to 1 when search query changes
+  useEffect(() => {
+    setFilters((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
+  }, [debouncedQuery]);
+
   useEffect(() => {
     executeSearch();
   }, [executeSearch]);

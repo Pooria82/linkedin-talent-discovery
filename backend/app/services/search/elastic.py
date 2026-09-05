@@ -403,6 +403,8 @@ class ElasticsearchService(BaseSearchEngine):
                 "countries": {"terms": {"field": "location.country", "size": 15}},
                 "job_levels": {"terms": {"field": "primary_job_levels", "size": 10}},
                 "experience_tiers": {"terms": {"field": "experience_tier", "size": 5}},
+                "job_titles": {"terms": {"field": "primary_job_title.keyword", "size": 15}},
+                "companies": {"terms": {"field": "primary_company_name.keyword", "size": 15}},
             }
 
         return dsl
@@ -422,6 +424,8 @@ class ElasticsearchService(BaseSearchEngine):
             countries=parse_buckets("countries"),
             jobLevels=parse_buckets("job_levels"),
             experienceTiers=parse_buckets("experience_tiers"),
+            jobTitles=parse_buckets("job_titles"),
+            companies=parse_buckets("companies"),
         )
 
     def search(
