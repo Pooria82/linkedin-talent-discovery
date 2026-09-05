@@ -177,3 +177,37 @@ class TestUrlAndContactNormalization:
         assert len(emails) == 1
         assert emails[0].address == "valid@example.com"
         assert primary == "valid@example.com"
+
+
+class TestShiftedSkillsHealing:
+    """Test healing of shifted skills columns containing location fragments."""
+
+    def test_heals_location_in_skills_to_real_interests(self):
+        raw = {
+            "id": "shift-skill-1",
+            "full_name": "Shifted Candidate",
+            "skills": "['salt lake city, utah, united states', 'bluffdale, utah, united states']",
+            "interests": "['chemical engineering', 'management', 'leadership', 'matlab']",
+            "location_names": "['indiana, united states', 'florida, united states']",
+        }
+        profile = ProfileSanitizer.sanitize_record(raw)
+        assert "chemical engineering" in profile.skills
+        assert "management" in profile.skills
+        assert "leadership" in profile.skills
+        assert not any("united states" in s for s in profile.skills)
+        assert not any("salt lake" in s for s in profile.skills)
+
+    def test_normalize_skills_filters_geographic_tokens(self):
+        raw_skills = [
+            "python",
+            "'salt lake city",
+            "united states'",
+            "united states",
+            "county",
+            "israel",
+            "leadership",
+            "boca raton, florida, united states",
+        ]
+        cleaned = ProfileSanitizer.normalize_skills(raw_skills)
+        assert cleaned == ["python", "leadership"]
+

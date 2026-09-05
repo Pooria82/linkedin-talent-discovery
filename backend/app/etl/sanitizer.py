@@ -92,23 +92,11 @@ class ProfileSanitizer:
             if (inner.startswith("[") and inner.endswith("]")) or (inner.startswith("{") and inner.endswith("}")):
                 val_str = inner
 
-        # Fast path for simple string lists: "['a', 'b', 'c']"
-        if val_str.startswith("[") and val_str.endswith("]") and "{" not in val_str and ":" not in val_str:
-            inner = val_str[1:-1].strip()
-            if not inner:
-                return []
-            items = []
-            for part in inner.split(","):
-                p = part.strip()
-                if (p.startswith("'") and p.endswith("'")) or (p.startswith('"') and p.endswith('"')):
-                    items.append(p[1:-1])
-                elif p:
-                    items.append(p)
-            return items
-
-        # 1. Standard Python ast.literal_eval
+        # 1. Standard Python ast.literal_eval (properly parses commas inside quotes)
         try:
-            return ast.literal_eval(val_str)
+            res = ast.literal_eval(val_str)
+            if isinstance(res, (list, dict)):
+                return res
         except (ValueError, SyntaxError):
             pass
 
@@ -280,15 +268,29 @@ class ProfileSanitizer:
     def normalize_skills(cls, skills: List[str]) -> List[str]:
         """
         Normalize skill tokens: strip whitespace, lowercase, eliminate junk, and deduplicate.
+        Strips wrapping quote artifacts and excludes geographic locations accidentally mapped to skills.
         """
         seen: Set[str] = set()
         normalized: List[str] = []
+        loc_stop_words = {
+            "united states", "district of columbia", "north america", "europe",
+            "south america", "asia", "africa", "australia", "unknown location",
+            "afghanistan", "israel", "jordan", "canada", "united kingdom", "county",
+        }
         for s in skills:
             if not s or not isinstance(s, str):
                 continue
-            item = s.strip().lower()
+            item = s.strip().strip("'\"").lower()
+            if not item or item.startswith("{") or item.startswith("["):
+                continue
+            if item in loc_stop_words:
+                continue
+            if item.endswith(", united states") or item.endswith(", us") or item.endswith(", usa") or "united states" in item:
+                continue
+            if any(marker in item for marker in ["salt lake", "boca raton", "county, ", "city, ", ", california", ", texas", ", new york", ", florida", ", ohio", ", utah", ", indiana", ", illinois", ", georgia", ", missouri"]):
+                continue
             # Filter empty or trivial single-character non-letter tokens
-            if item and len(item) > 1 and not item.isdigit() and item not in seen:
+            if len(item) > 1 and not item.isdigit() and item not in seen:
                 seen.add(item)
                 normalized.append(item)
             elif len(item) == 1 and item.isalpha() and item not in seen:
@@ -596,6 +598,12 @@ class ProfileSanitizer:
         if "{'school':" in skills_str or "{'company':" in skills_str or "{'address':" in skills_str or "{'network':" in skills_str:
             return True
 
+        skills_lower = skills_str.lower()
+        if "united states" in skills_lower or "district of columbia" in skills_lower or "canada" in skills_lower:
+            return True
+        if any(st in skills_lower for st in [", texas", ", california", ", new york", ", florida", ", ohio", ", utah", ", indiana", ", illinois", ", pennsylvania", ", missouri", ", georgia", ", michigan", ", virginia"]):
+            return True
+
         salary_str = str(raw.get("inferred_salary") or raw.get("inferred_salary_range") or "")
         if salary_str.startswith("[") or salary_str.startswith("{"):
             return True
@@ -639,7 +647,7 @@ class ProfileSanitizer:
             "skills", "interests", "location_locality", "regions", "location_names",
             "location_name", "inferred_salary", "inferred_salary_range", "location_last_updated",
             "location_metro", "countries", "linkedin_connections", "job_company_location_locality",
-            "twitter_url", "summary"
+            "twitter_url", "summary", "phone_numbers"
         )
         all_parsed = {}
         for k in candidate_shift_keys:
@@ -692,7 +700,7 @@ class ProfileSanitizer:
                     rec[k] = None
 
         # 5. Detect Phone number lists (starting with + or digits) in shifted fields
-        for k in ["linkedin_connections", "job_company_location_locality", "twitter_url"]:
+        for k in ["linkedin_connections", "job_company_location_locality", "twitter_url", "inferred_salary"]:
             val = all_parsed.get(k)
             if isinstance(val, list) and val and isinstance(val[0], str):
                 if any(c.isdigit() for c in val[0]):
@@ -702,18 +710,64 @@ class ProfileSanitizer:
                 rec["phone_numbers"] = [val]
                 rec[k] = None
 
-        # 6. Detect true Skills lists in inferred_salary or summary
-        for candidate_key in ["inferred_salary", "inferred_salary_range", "summary", "interests"]:
-            val = all_parsed.get(candidate_key)
-            if isinstance(val, list) and val and isinstance(val[0], str):
-                first_item = val[0].lower().strip()
-                # Skills contain letters and are not locations, phone numbers, or dates
-                if "united states" not in first_item and not any(c.isdigit() for c in first_item) and len(first_item) < 50:
+        # 6. Check if skills contains location strings and swap with true skills
+        skills_val = all_parsed.get("skills")
+        loc_indicators = {
+            "united states", "district of columbia", "north america", "europe",
+            "south america", "asia", "africa", "australia", "unknown location",
+            "afghanistan", "israel", "jordan", "canada", "united kingdom", "county",
+            "california", "texas", "new york", "florida", "ohio", "utah", "indiana",
+            "illinois", "pennsylvania", "missouri", "georgia", "michigan", "virginia",
+            "amman", "boca raton", "jerusalem",
+        }
+
+        def is_valid_skills_list(items: Any) -> bool:
+            if not isinstance(items, list) or not items:
+                return False
+            if not all(isinstance(x, str) for x in items):
+                return False
+            for x in items:
+                xl = x.lower().strip()
+                if not xl or len(xl) > 60:
+                    return False
+                if any(c.isdigit() for c in xl) or xl.startswith("+"):
+                    return False
+                if xl in loc_indicators:
+                    return False
+                if any(f", {loc}" in xl for loc in loc_indicators):
+                    return False
+            return True
+
+        if isinstance(skills_val, list) and skills_val and isinstance(skills_val[0], str):
+            has_location_skill = any(
+                (s.lower().strip() in loc_indicators or any(f", {loc}" in s.lower() for loc in loc_indicators))
+                for s in skills_val
+            )
+            if has_location_skill:
+                if not rec.get("location_names"):
+                    rec["location_names"] = skills_val
+                # Check candidate fields in priority order for the true skills
+                for candidate in ["interests", "phone_numbers", "summary"]:
+                    cand_val = all_parsed.get(candidate)
+                    if is_valid_skills_list(cand_val):
+                        rec["skills"] = cand_val
+                        if rec.get(candidate) == cand_val:
+                            rec[candidate] = None
+                        break
+                else:
+                    rec["skills"] = None
+
+        # 7. Detect true Skills lists in candidate shifted fields if skills is missing
+        if not rec.get("skills"):
+            for candidate_key in ["interests", "phone_numbers", "summary", "inferred_salary", "inferred_salary_range"]:
+                val = all_parsed.get(candidate_key)
+                if is_valid_skills_list(val):
                     rec["skills"] = val
-                    rec[candidate_key] = None
+                    if rec.get(candidate_key) == val:
+                        rec[candidate_key] = None
                     break
 
-        # 7. Detect valid Salary ranges placed in location and company fields
+        # 8. Detect valid Salary ranges placed in location and company fields
         for k in ["location_country", "location_continent", "job_company_facebook_url", "job_company_linkedin_url", "location_region"]:
             val = str(rec.get(k) or "").strip()
             min_v, max_v = cls.parse_salary_range(val)
@@ -909,15 +963,15 @@ class ProfileSanitizer:
         skills_raw = cls.safe_eval_literal(raw.get("skills"), default=[])
         skills_list = (
             [
-                str(s).strip()
+                str(s).strip().strip("'\"")
                 for s in skills_raw
                 if isinstance(s, str)
-                and str(s).strip()
+                and str(s).strip().strip("'\"")
                 and not str(s).strip().startswith("{")
                 and not str(s).strip().startswith("[")
                 and not str(s).strip().startswith("+")
                 and not str(s).strip().replace("-", "").isdigit()
-                and len(str(s).strip()) < 60
+                and len(str(s).strip().strip("'\"")) < 60
             ]
             if isinstance(skills_raw, list)
             else []
@@ -1003,7 +1057,7 @@ class ProfileSanitizer:
             inferredSalaryRange=salary_range,
             salaryMin=salary_min,
             salaryMax=salary_max,
-            skills=skills_list,
+            skills=skills_norm,
             skillsNormalized=skills_norm,
             interests=interests_list,
             summary=summary_val,
