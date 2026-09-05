@@ -3,6 +3,7 @@ project.md
 project.pdf
 ROADMAP.md
 300 user linkedin.txt
+*.bak
 
 # Environment variables
 .env

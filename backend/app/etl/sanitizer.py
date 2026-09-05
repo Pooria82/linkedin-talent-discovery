@@ -804,6 +804,12 @@ class ProfileSanitizer:
         first_name = (raw.get("first_name") or "").strip() or None
         last_name = (raw.get("last_name") or "").strip() or None
         full_name = (raw.get("full_name") or "").strip()
+
+        # Reject duplicate header artifacts embedded in concatenated files
+        raw_id_str = str(raw.get("id") or raw.get("linkedin_id") or "").strip().lower()
+        if full_name.lower() in ("full_name", "first_name") or raw_id_str in ("id", "linkedin_id"):
+            raise ValueError("Row is a CSV header artifact, skipping.")
+
         if not full_name:
             if first_name or last_name:
                 full_name = f"{first_name or ''} {last_name or ''}".strip()
