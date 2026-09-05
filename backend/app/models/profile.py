@@ -172,3 +172,59 @@ class SearchResponse(BaseModel):
 class FacetsResponse(BaseModel):
     facets: FacetsData
 
+
+class IngestEngineStats(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    success: int
+    failed: int
+
+
+class IngestDualStats(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    sqlite: IngestEngineStats
+    elasticsearch: IngestEngineStats
+
+
+class IngestResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    status: str
+    filename: str
+    detected_format: str = Field(..., alias="detectedFormat")
+    records_parsed: int = Field(..., alias="recordsParsed")
+    records_sanitized: int = Field(..., alias="recordsSanitized")
+    indexed: IngestDualStats
+    duration_ms: float = Field(..., alias="durationMs")
+    message: str
+
+
+class ServiceStatus(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    status: str
+    engine: Optional[str] = None
+    profiles_count: Optional[int] = Field(None, alias="profilesCount")
+    cluster_status: Optional[str] = Field(None, alias="clusterStatus")
+
+
+class HealthResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
+    status: str
+    timestamp: str
+    active_engine: str = Field(..., alias="activeEngine")
+    version: str
+    services: Dict[str, Any]
+
+
+class ErrorDetail(BaseModel):
+    code: str
+    message: str
+    details: Optional[Any] = None
+
+
+class APIErrorResponse(BaseModel):
+    error: ErrorDetail
+

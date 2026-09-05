@@ -1,23 +1,64 @@
+"""
+Health check and diagnostic endpoint.
+
+Exposes:
+- GET /api/v1/health: System readiness, active engine, database connectivity,
+  and Elasticsearch cluster status.
+
+Documentation references:
+- RFC 5785 / Health Checks in API Design: https://datatracker.ietf.org/doc/html/draft-inadarei-api-health-check
+"""
+
 from datetime import datetime, timezone
 from fastapi import APIRouter
 from app.core.config import settings
+from app.models.profile import HealthResponse
+from app.services.search.strategy import search_manager
 
 router = APIRouter()
 
 
-@router.get("/health", summary="Health Check")
-async def health_check():
-    """
-    Returns system status, active search engine, and health metrics.
-    """
-    return {
-        "status": "healthy",
-        "timestamp": datetime.now(timezone.utc).isoformat(),
-        "activeEngine": settings.SEARCH_ENGINE,
-        "version": "1.0.0",
-        "services": {
+@router.get(
+    "/health",
+    response_model=HealthResponse,
+    summary="Health Check",
+    description="Check system availability, active search engine, and connectivity to SQLite and Elasticsearch.",
+)
+async def health_check() -> HealthResponse:
+    """Evaluate health status across core services and search engines."""
+    # Check SQLite health & profile count
+    sqlite_healthy = search_manager.sqlite_service.is_healthy()
+    sqlite_count = search_manager.sqlite_service.count_profiles() if sqlite_healthy else 0
+
+    # Check Elasticsearch health & profile count
+    es_healthy = search_manager.elasticsearch_service.is_healthy()
+    es_count = search_manager.elasticsearch_service.count_profiles() if es_healthy else 0
+    es_cluster_status = search_manager.elasticsearch_service.get_cluster_health() if es_healthy else None
+
+    # Determine composite system status
+    if sqlite_healthy and es_healthy:
+        system_status = "healthy"
+    elif sqlite_healthy or es_healthy:
+        system_status = "degraded"
+    else:
+        system_status = "unhealthy"
+
+    return HealthResponse(
+        status=system_status,
+        timestamp=datetime.now(timezone.utc).isoformat(),
+        active_engine=settings.SEARCH_ENGINE,
+        version="1.0.0",
+        services={
             "api": "online",
-            "elasticsearchConfigured": bool(settings.ELASTICSEARCH_URL),
-            "databaseConfigured": bool(settings.DATABASE_URL),
+            "database": {
+                "status": "healthy" if sqlite_healthy else "unhealthy",
+                "engine": "sqlite",
+                "profilesCount": sqlite_count,
+            },
+            "elasticsearch": {
+                "status": "healthy" if es_healthy else "unreachable",
+                "clusterStatus": es_cluster_status,
+                "profilesCount": es_count,
+            },
         },
-    }
+    )

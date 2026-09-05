@@ -236,6 +236,34 @@ class SearchStrategyManager(BaseSearchEngine):
         )
         return resolved_engine.get_facets(query=query, filters=filters)
 
+    def get_profile(
+        self,
+        profile_id: str,
+        engine: Optional[str] = None,
+    ) -> Optional[CanonicalProfile]:
+        """
+        Retrieve a profile by id from the resolved engine, with fallback to SQLite.
+        """
+        resolved_engine, _, _ = self.resolve_engine(
+            requested_engine=engine,
+            allow_fallback=True,
+        )
+        profile = resolved_engine.get_profile(profile_id)
+        if profile is None and resolved_engine is self.elasticsearch_service:
+            profile = self.sqlite_service.get_profile(profile_id)
+        return profile
+
+    def count_profiles(self, engine: Optional[str] = None) -> int:
+        """Return total profiles stored in the active engine or SQLite fallback."""
+        resolved_engine, _, _ = self.resolve_engine(
+            requested_engine=engine,
+            allow_fallback=True,
+        )
+        count = resolved_engine.count_profiles()
+        if count == 0 and resolved_engine is self.elasticsearch_service:
+            count = self.sqlite_service.count_profiles()
+        return count
+
 
 # Global singleton instance
 search_manager = SearchStrategyManager()

@@ -58,8 +58,10 @@ class ElasticsearchService(BaseSearchEngine):
             )
 
     def is_healthy(self) -> bool:
-        """Check if Elasticsearch cluster is responsive."""
+        """Check if Elasticsearch cluster is responsive with fast failover timeout."""
         try:
+            if isinstance(self.client, Elasticsearch):
+                return bool(self.client.options(request_timeout=0.5, max_retries=0).ping())
             return bool(self.client.ping())
         except (ESConnectionError, TransportError, Exception) as err:
             logger.debug("Elasticsearch health check failed: %s", err)
@@ -600,3 +602,46 @@ class ElasticsearchService(BaseSearchEngine):
         aggs = response.get("aggregations", {})
         facets_data = self._parse_facets(aggs)
         return FacetsResponse(facets=facets_data)
+
+    def get_profile(self, profile_id: str) -> Optional[CanonicalProfile]:
+        """
+        Retrieve a single canonical profile by its unique id from Elasticsearch.
+
+        Returns:
+            CanonicalProfile if found, or None.
+        """
+        if not profile_id:
+            return None
+
+        try:
+            res = self.client.get(index=self.index_name, id=profile_id)
+            if res.get("found") and "_source" in res:
+                return CanonicalProfile.model_validate(res["_source"])
+        except Exception as err:
+            logger.debug("Failed to retrieve profile '%s' from Elasticsearch: %s", profile_id, err)
+
+        return None
+
+    def count_profiles(self) -> int:
+        """Return the total number of profiles indexed in Elasticsearch."""
+        try:
+            if self.is_healthy():
+                opt_client = self.client.options(request_timeout=0.5, max_retries=0)
+                if opt_client.indices.exists(index=self.index_name):
+                    res = opt_client.count(index=self.index_name)
+                    return int(res.get("count", 0))
+        except Exception as err:
+            logger.debug("Failed to count profiles in Elasticsearch: %s", err)
+
+        return 0
+
+    def get_cluster_health(self) -> Optional[str]:
+        """Return the Elasticsearch cluster status ('green', 'yellow', 'red') or None."""
+        try:
+            if self.is_healthy():
+                health = self.client.options(request_timeout=0.5, max_retries=0).cluster.health()
+                return health.get("status")
+        except Exception as err:
+            logger.debug("Failed to get Elasticsearch cluster health: %s", err)
+
+        return None

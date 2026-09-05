@@ -769,6 +769,40 @@ class SqliteSearchService(BaseSearchEngine):
 
         return suggestions[:limit]
 
+    def get_profile(self, profile_id: str) -> Optional[CanonicalProfile]:
+        """
+        Retrieve a single canonical profile by id from SQLite.
+
+        Returns:
+            CanonicalProfile if found, or None.
+        """
+        if not profile_id:
+            return None
+
+        try:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
+                cursor.execute("SELECT profile_json FROM profiles WHERE id = ?;", (profile_id,))
+                row = cursor.fetchone()
+                if row and row["profile_json"]:
+                    return CanonicalProfile.model_validate_json(row["profile_json"])
+        except Exception as err:
+            logger.debug("Failed to retrieve profile '%s' from SQLite: %s", profile_id, err)
+
+        return None
+
+    def count_profiles(self) -> int:
+        """Return the total number of profiles stored in SQLite."""
+        try:
+            with self.get_connection() as conn:
+                cursor = conn.cursor()
+                cursor.execute("SELECT count(*) as cnt FROM profiles;")
+                row = cursor.fetchone()
+                return int(row["cnt"]) if row else 0
+        except Exception as err:
+            logger.debug("Failed to count profiles in SQLite: %s", err)
+            return 0
+
 
 # Alias for database search service compatibility
 DatabaseSearchService = SqliteSearchService

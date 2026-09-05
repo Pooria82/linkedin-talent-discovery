@@ -736,3 +736,8 @@ class ProfileSanitizer:
             except Exception as e:
                 logger.error("Failed to sanitize record %s: %s", raw.get("id"), e)
         return sanitized
+
+    @classmethod
+    def sanitize_profiles(cls, raw_records: List[Dict[str, Any]]) -> List[CanonicalProfile]:
+        """Alias for sanitize_records."""
+        return cls.sanitize_records(raw_records)

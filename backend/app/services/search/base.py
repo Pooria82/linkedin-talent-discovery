@@ -76,3 +76,18 @@ class BaseSearchEngine(ABC):
     ) -> FacetsResponse:
         """Calculate dynamic faceted aggregations."""
         pass
+
+    @abstractmethod
+    def get_profile(self, profile_id: str) -> Optional[CanonicalProfile]:
+        """
+        Retrieve a single canonical profile by its unique identifier.
+
+        Returns:
+            CanonicalProfile if found, or None.
+        """
+        pass
+
+    @abstractmethod
+    def count_profiles(self) -> int:
+        """Return the total number of profiles stored/indexed in the engine."""
+        pass
