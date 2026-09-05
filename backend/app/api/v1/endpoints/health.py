@@ -10,8 +10,10 @@ Documentation references:
 """
 
 from datetime import datetime, timezone
+from typing import Any, Dict
 from fastapi import APIRouter
 from app.core.config import settings
+from app.core.telemetry import telemetry
 from app.models.profile import HealthResponse
 from app.services.search.strategy import search_manager
 
@@ -43,6 +45,15 @@ async def health_check() -> HealthResponse:
     else:
         system_status = "unhealthy"
 
+    metrics_snap = telemetry.get_snapshot()
+    telemetry_summary = {
+        "requestsTotal": metrics_snap["requests"]["total"],
+        "errorRatePercent": metrics_snap["requests"]["errorRatePercent"],
+        "requestLatencyMs": metrics_snap["requests"]["latencyMs"],
+        "queryLatencyMs": metrics_snap["queries"]["latencyMs"],
+        "failoverEventsCount": metrics_snap["failoverEventsCount"],
+    }
+
     return HealthResponse(
         status=system_status,
         timestamp=datetime.now(timezone.utc).isoformat(),
@@ -61,4 +72,15 @@ async def health_check() -> HealthResponse:
                 "profilesCount": es_count,
             },
         },
+        telemetry=telemetry_summary,
     )
+
+
+@router.get(
+    "/metrics",
+    summary="RED Metrics Snapshot",
+    description="Retrieve aggregated RED metrics (Rate, Errors, Duration percentiles) and engine query statistics.",
+)
+async def get_metrics() -> Dict[str, Any]:
+    """Expose point-in-time RED metrics and query performance snapshot."""
+    return telemetry.get_snapshot()

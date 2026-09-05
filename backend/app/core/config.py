@@ -5,6 +5,7 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 class Settings(BaseSettings):
     PROJECT_NAME: str = "LinkedIn Search & Intelligence Engine"
     API_V1_STR: str = "/api/v1"
+    LOG_LEVEL: str = "INFO"
 
     # Search Engine Configuration: "elasticsearch" or "database"
     SEARCH_ENGINE: str = "elasticsearch"

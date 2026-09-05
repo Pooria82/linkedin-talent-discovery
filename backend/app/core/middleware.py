@@ -23,6 +23,7 @@ from starlette.requests import Request
 from starlette.responses import JSONResponse, Response
 
 from app.core.security import RateLimitExceeded, SlidingWindowRateLimiter
+from app.core.telemetry import request_id_ctx, telemetry
 
 logger = logging.getLogger("app.access")
 
@@ -33,7 +34,7 @@ global_rate_limiter = SlidingWindowRateLimiter(default_limit=120, window_seconds
 class RequestTracingMiddleware(BaseHTTPMiddleware):
     """
     Middleware that establishes a correlation ID (X-Request-ID) across request lifecycles,
-    calculates endpoint execution duration, and emits structured telemetry.
+    binds it to request_id_ctx, calculates execution duration, and records telemetry.
     """
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
@@ -41,41 +42,66 @@ class RequestTracingMiddleware(BaseHTTPMiddleware):
         request_id = request.headers.get("X-Request-ID") or str(uuid.uuid4())
         request.state.request_id = request_id
 
+        # Bind to asynchronous contextvar for automatic downstream logging propagation
+        ctx_token = request_id_ctx.set(request_id)
         start_time = time.perf_counter()
 
         try:
             response = await call_next(request)
         except Exception:
-            # Let the exception bubble to the custom exception handlers while logging duration
             duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
-            log_payload = {
-                "event": "http_request_exception",
-                "requestId": request_id,
-                "method": request.method,
-                "path": request.url.path,
-                "durationMs": duration_ms,
-                "clientIp": request.client.host if request.client else None,
-            }
-            logger.error(json.dumps(log_payload))
+            telemetry.record_request(
+                method=request.method,
+                path=request.url.path,
+                status_code=500,
+                duration_ms=duration_ms,
+            )
+            logger.error(
+                "HTTP request exception",
+                extra={
+                    "event": "http_request_exception",
+                    "requestId": request_id,
+                    "method": request.method,
+                    "path": request.url.path,
+                    "durationMs": duration_ms,
+                    "clientIp": request.client.host if request.client else None,
+                },
+            )
             raise
+        finally:
+            request_id_ctx.reset(ctx_token)
 
         duration_ms = round((time.perf_counter() - start_time) * 1000, 2)
+
+        # Record RED telemetry metrics
+        telemetry.record_request(
+            method=request.method,
+            path=request.url.path,
+            status_code=response.status_code,
+            duration_ms=duration_ms,
+        )
 
         # Inject correlation and timing headers into response
         response.headers["X-Request-ID"] = request_id
         response.headers["X-Response-Time"] = f"{duration_ms}ms"
 
-        # Structured JSON access log
-        log_payload = {
-            "event": "http_request",
-            "requestId": request_id,
-            "method": request.method,
-            "path": request.url.path,
-            "statusCode": response.status_code,
-            "durationMs": duration_ms,
-            "clientIp": request.client.host if request.client else None,
-        }
-        logger.info(json.dumps(log_payload))
+        # Structured access log
+        logger.info(
+            "HTTP request completed: %s %s -> %d (%.2fms)",
+            request.method,
+            request.url.path,
+            response.status_code,
+            duration_ms,
+            extra={
+                "event": "http_request",
+                "requestId": request_id,
+                "method": request.method,
+                "path": request.url.path,
+                "statusCode": response.status_code,
+                "durationMs": duration_ms,
+                "clientIp": request.client.host if request.client else None,
+            },
+        )
 
         return response
 

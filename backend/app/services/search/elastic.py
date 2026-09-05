@@ -493,6 +493,26 @@ class ElasticsearchService(BaseSearchEngine):
         if include_facets and "aggregations" in response:
             facets_data = self._parse_facets(response["aggregations"])
 
+        exec_ms = round(duration_ms, 2)
+        from app.core.telemetry import telemetry
+        telemetry.record_query("elasticsearch", exec_ms)
+
+        logger.info(
+            "Elasticsearch search completed in %.2fms (hits=%d, page=%d)",
+            exec_ms,
+            total_items,
+            page,
+            extra={
+                "event": "query_executed",
+                "engine": "elasticsearch",
+                "durationMs": exec_ms,
+                "totalHits": total_items,
+                "page": page,
+                "limit": limit,
+                "filtersCount": len(filters) if filters else 0,
+            },
+        )
+
         return SearchResponse(
             data=results,
             pagination=PaginationMeta(
@@ -505,7 +525,7 @@ class ElasticsearchService(BaseSearchEngine):
             ),
             meta=SearchExecutionMeta(
                 engine="elasticsearch",
-                executionTimeMs=round(duration_ms, 2),
+                executionTimeMs=exec_ms,
             ),
             facets=facets_data,
         )

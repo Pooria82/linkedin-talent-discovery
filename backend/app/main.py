@@ -22,6 +22,10 @@ from app.core.middleware import (
 from app.etl.parser import MultiFormatParser
 from app.etl.sanitizer import ProfileSanitizer
 from app.services.search.strategy import search_manager
+from app.core.telemetry import configure_logging
+
+# Configure structured JSON logging
+configure_logging(getattr(settings, "LOG_LEVEL", "INFO"))
 
 logger = logging.getLogger("app.main")
 

@@ -102,8 +102,15 @@ class SearchStrategyManager(BaseSearchEngine):
 
         # 4. Fallback condition: Elasticsearch is requested but unhealthy
         if allow_fallback:
+            from app.core.telemetry import telemetry
+            telemetry.record_failover()
             logger.warning(
-                "Elasticsearch engine is unreachable. Gracefully falling back to SQLite database engine."
+                "Elasticsearch engine is unreachable. Gracefully falling back to SQLite database engine.",
+                extra={
+                    "event": "engine_fallback_triggered",
+                    "fromEngine": "elasticsearch",
+                    "toEngine": "database",
+                },
             )
             return self.sqlite_service, SearchEngineType.DATABASE, True
 

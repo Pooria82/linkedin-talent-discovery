@@ -217,6 +217,7 @@ class HealthResponse(BaseModel):
     active_engine: str = Field(..., alias="activeEngine")
     version: str
     services: Dict[str, Any]
+    telemetry: Optional[Dict[str, Any]] = None
 
 
 class ErrorDetail(BaseModel):
