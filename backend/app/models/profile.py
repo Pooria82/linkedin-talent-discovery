@@ -1,10 +1,10 @@
-from typing import List, Optional, Dict, Any
-from pydantic import BaseModel, Field
+from typing import Any, Dict, List, Optional
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class ContactEmail(BaseModel):
     address: str
-    type: str = "unknown"
+    type: Optional[str] = "unknown"
 
 
 class SocialProfile(BaseModel):
@@ -15,6 +15,8 @@ class SocialProfile(BaseModel):
 
 
 class ExperienceItem(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     company_name: str = Field(..., alias="companyName")
     company_id: Optional[str] = Field(None, alias="companyId")
     company_website: Optional[str] = Field(None, alias="companyWebsite")
@@ -30,11 +32,10 @@ class ExperienceItem(BaseModel):
     location: Optional[str] = None
     summary: Optional[str] = None
 
-    class Config:
-        populate_by_name = True
-
 
 class EducationItem(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     school_name: str = Field(..., alias="schoolName")
     degrees: List[str] = Field(default_factory=list)
     majors: List[str] = Field(default_factory=list)
@@ -43,9 +44,6 @@ class EducationItem(BaseModel):
     end_date: Optional[str] = Field(None, alias="endDate")
     gpa: Optional[str] = None
     summary: Optional[str] = None
-
-    class Config:
-        populate_by_name = True
 
 
 class LocationCoordinates(BaseModel):
@@ -64,6 +62,8 @@ class LocationInfo(BaseModel):
 
 
 class CanonicalProfile(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     id: str
     full_name: str = Field(..., alias="fullName")
     first_name: Optional[str] = Field(None, alias="firstName")
@@ -112,11 +112,10 @@ class CanonicalProfile(BaseModel):
     search_blob: Optional[str] = Field(None, alias="searchBlob")
     last_updated: Optional[str] = Field(None, alias="lastUpdated")
 
-    class Config:
-        populate_by_name = True
-
 
 class ProfileSummaryResponse(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     id: str
     full_name: str = Field(..., alias="fullName")
     primary_job_title: Optional[str] = Field(None, alias="primaryJobTitle")
@@ -128,11 +127,10 @@ class ProfileSummaryResponse(BaseModel):
     skills: List[str] = Field(default_factory=list)
     highlights: Optional[Dict[str, List[str]]] = None
 
-    class Config:
-        populate_by_name = True
-
 
 class PaginationMeta(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     page: int
     limit: int
     total_items: int = Field(..., alias="totalItems")
@@ -140,16 +138,12 @@ class PaginationMeta(BaseModel):
     has_next_page: bool = Field(..., alias="hasNextPage")
     has_prev_page: bool = Field(..., alias="hasPrevPage")
 
-    class Config:
-        populate_by_name = True
-
 
 class SearchExecutionMeta(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     engine: str
     execution_time_ms: float = Field(..., alias="executionTimeMs")
-
-    class Config:
-        populate_by_name = True
 
 
 class SearchResponse(BaseModel):
@@ -164,14 +158,13 @@ class FacetBucket(BaseModel):
 
 
 class FacetsData(BaseModel):
+    model_config = ConfigDict(populate_by_name=True)
+
     industries: List[FacetBucket] = Field(default_factory=list)
     skills: List[FacetBucket] = Field(default_factory=list)
     countries: List[FacetBucket] = Field(default_factory=list)
     job_levels: List[FacetBucket] = Field(default_factory=list, alias="jobLevels")
     experience_tiers: List[FacetBucket] = Field(default_factory=list, alias="experienceTiers")
-
-    class Config:
-        populate_by_name = True
 
 
 class FacetsResponse(BaseModel):

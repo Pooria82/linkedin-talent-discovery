@@ -63,13 +63,19 @@ coverage.xml
 coverage/
 .turbo/
 
-# Database & Local storage
+# Database, Local storage & ETL generated outputs
 *.sqlite
 *.sqlite3
 *.db
 esdata/
 pgdata/
 data/raw/
+data/output/
+data/linkedin_clean.*
+data/*_clean.*
+data/sample.csv
+data/sample.json
+
 
 # System & Logs
 logs/
