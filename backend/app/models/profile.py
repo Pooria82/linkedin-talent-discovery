@@ -146,12 +146,6 @@ class SearchExecutionMeta(BaseModel):
     execution_time_ms: float = Field(..., alias="executionTimeMs")
 
 
-class SearchResponse(BaseModel):
-    data: List[ProfileSummaryResponse]
-    pagination: PaginationMeta
-    meta: SearchExecutionMeta
-
-
 class FacetBucket(BaseModel):
     key: str
     count: int
@@ -167,5 +161,13 @@ class FacetsData(BaseModel):
     experience_tiers: List[FacetBucket] = Field(default_factory=list, alias="experienceTiers")
 
 
+class SearchResponse(BaseModel):
+    data: List[ProfileSummaryResponse]
+    pagination: PaginationMeta
+    meta: SearchExecutionMeta
+    facets: Optional[FacetsData] = None
+
+
 class FacetsResponse(BaseModel):
     facets: FacetsData
+

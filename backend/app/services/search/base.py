@@ -49,6 +49,7 @@ class BaseSearchEngine(ABC):
         limit: int = 20,
         sort_by: Optional[str] = None,
         sort_order: str = "desc",
+        include_facets: bool = True,
     ) -> SearchResponse:
         """Execute full-text and faceted search with pagination and sorting."""
         pass

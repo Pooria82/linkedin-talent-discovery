@@ -159,24 +159,93 @@ class ElasticsearchService(BaseSearchEngine):
         must_clauses: List[Dict[str, Any]] = []
         filter_clauses: List[Dict[str, Any]] = []
 
-        # 1. Full-text search clause with multi-field boost and fuzziness
+        # 1. Full-text search clause with multi-field boost, fuzziness, and nested object matching
         clean_query = (query or "").strip()
         if clean_query and clean_query != "*":
             must_clauses.append({
-                "multi_match": {
-                    "query": clean_query,
-                    "fields": [
-                        "full_name^3",
-                        "primary_job_title^2.5",
-                        "primary_company_name^2",
-                        "skills^2",
-                        "location.formatted^1.5",
-                        "search_blob^1",
+                "bool": {
+                    "should": [
+                        {
+                            "multi_match": {
+                                "query": clean_query,
+                                "fields": [
+                                    "full_name^4",
+                                    "primary_job_title^3",
+                                    "primary_company_name^2.5",
+                                    "skills^2.5",
+                                    "location.formatted^1.5",
+                                    "summary^1.5",
+                                    "search_blob^1",
+                                ],
+                                "type": "best_fields",
+                                "fuzziness": "AUTO",
+                                "prefix_length": 2,
+                                "max_expansions": 50,
+                            }
+                        },
+                        {
+                            "nested": {
+                                "path": "experiences",
+                                "query": {
+                                    "multi_match": {
+                                        "query": clean_query,
+                                        "fields": [
+                                            "experiences.title^2.5",
+                                            "experiences.company_name^2",
+                                            "experiences.summary^1",
+                                        ],
+                                        "fuzziness": "AUTO",
+                                        "prefix_length": 2,
+                                    }
+                                },
+                                "score_mode": "max",
+                                "inner_hits": {
+                                    "size": 3,
+                                    "highlight": {
+                                        "fields": {
+                                            "experiences.title": {},
+                                            "experiences.company_name": {},
+                                            "experiences.summary": {},
+                                        },
+                                        "pre_tags": ["<mark>"],
+                                        "post_tags": ["</mark>"],
+                                    },
+                                },
+                            }
+                        },
+                        {
+                            "nested": {
+                                "path": "education",
+                                "query": {
+                                    "multi_match": {
+                                        "query": clean_query,
+                                        "fields": [
+                                            "education.school_name^2",
+                                            "education.degrees^1.5",
+                                            "education.majors^1",
+                                            "education.summary^1",
+                                        ],
+                                        "fuzziness": "AUTO",
+                                        "prefix_length": 2,
+                                    }
+                                },
+                                "score_mode": "max",
+                                "inner_hits": {
+                                    "size": 2,
+                                    "highlight": {
+                                        "fields": {
+                                            "education.school_name": {},
+                                            "education.degrees": {},
+                                            "education.majors": {},
+                                        },
+                                        "pre_tags": ["<mark>"],
+                                        "post_tags": ["</mark>"],
+                                    },
+                                },
+                            }
+                        },
                     ],
-                    "type": "best_fields",
-                    "fuzziness": "AUTO",
-                    "prefix_length": 2,
-                    "max_expansions": 50,
+                    "minimum_should_match": 1,
                 }
             })
         else:
@@ -209,12 +278,38 @@ class ElasticsearchService(BaseSearchEngine):
 
         if filters.get("job_title"):
             filter_clauses.append({
-                "match": {"primary_job_title": str(filters["job_title"])}
+                "bool": {
+                    "should": [
+                        {"match": {"primary_job_title": str(filters["job_title"])}},
+                        {
+                            "nested": {
+                                "path": "experiences",
+                                "query": {
+                                    "match": {"experiences.title": str(filters["job_title"])}
+                                },
+                            }
+                        },
+                    ],
+                    "minimum_should_match": 1,
+                }
             })
 
         if filters.get("company"):
             filter_clauses.append({
-                "match": {"primary_company_name": str(filters["company"])}
+                "bool": {
+                    "should": [
+                        {"match": {"primary_company_name": str(filters["company"])}},
+                        {
+                            "nested": {
+                                "path": "experiences",
+                                "query": {
+                                    "match": {"experiences.company_name": str(filters["company"])}
+                                },
+                            }
+                        },
+                    ],
+                    "minimum_should_match": 1,
+                }
             })
 
         if filters.get("experience_tier"):
@@ -310,6 +405,23 @@ class ElasticsearchService(BaseSearchEngine):
 
         return dsl
 
+    def _parse_facets(self, aggs: Dict[str, Any]) -> FacetsData:
+        """Parse Elasticsearch aggregations dictionary into FacetsData model."""
+        def parse_buckets(agg_key: str) -> List[FacetBucket]:
+            return [
+                FacetBucket(key=str(b["key"]), count=int(b["doc_count"]))
+                for b in aggs.get(agg_key, {}).get("buckets", [])
+                if b.get("key") is not None and str(b["key"]).strip() != ""
+            ]
+
+        return FacetsData(
+            industries=parse_buckets("industries"),
+            skills=parse_buckets("skills"),
+            countries=parse_buckets("countries"),
+            jobLevels=parse_buckets("job_levels"),
+            experienceTiers=parse_buckets("experience_tiers"),
+        )
+
     def search(
         self,
         query: Optional[str] = None,
@@ -318,6 +430,7 @@ class ElasticsearchService(BaseSearchEngine):
         limit: int = 20,
         sort_by: Optional[str] = None,
         sort_order: str = "desc",
+        include_facets: bool = True,
     ) -> SearchResponse:
         """Execute search in Elasticsearch and map to typed SearchResponse."""
         start_time = time.perf_counter()
@@ -328,7 +441,7 @@ class ElasticsearchService(BaseSearchEngine):
             limit=limit,
             sort_by=sort_by,
             sort_order=sort_order,
-            include_facets=False,
+            include_facets=include_facets,
         )
 
         try:
@@ -346,7 +459,18 @@ class ElasticsearchService(BaseSearchEngine):
         results: List[ProfileSummaryResponse] = []
         for hit in hits_data.get("hits", []):
             source = hit.get("_source", {})
-            highlights = hit.get("highlight", {})
+            highlights = dict(hit.get("highlight", {}) or {})
+
+            # Consolidate highlights from nested inner_hits (experiences, education)
+            inner_hits = hit.get("inner_hits", {})
+            if inner_hits:
+                for _path, inner_data in inner_hits.items():
+                    for inner_hit in inner_data.get("hits", {}).get("hits", []):
+                        inner_hl = inner_hit.get("highlight", {})
+                        for field_name, snippets in inner_hl.items():
+                            if field_name not in highlights:
+                                highlights[field_name] = []
+                            highlights[field_name].extend(snippets)
 
             # Construct summary response
             summary = ProfileSummaryResponse(
@@ -363,6 +487,10 @@ class ElasticsearchService(BaseSearchEngine):
             )
             results.append(summary)
 
+        facets_data = None
+        if include_facets and "aggregations" in response:
+            facets_data = self._parse_facets(response["aggregations"])
+
         return SearchResponse(
             data=results,
             pagination=PaginationMeta(
@@ -377,6 +505,7 @@ class ElasticsearchService(BaseSearchEngine):
                 engine="elasticsearch",
                 executionTimeMs=round(duration_ms, 2),
             ),
+            facets=facets_data,
         )
 
     def autocomplete(
@@ -469,20 +598,5 @@ class ElasticsearchService(BaseSearchEngine):
             raise
 
         aggs = response.get("aggregations", {})
-
-        def parse_buckets(agg_key: str) -> List[FacetBucket]:
-            return [
-                FacetBucket(key=str(b["key"]), count=int(b["doc_count"]))
-                for b in aggs.get(agg_key, {}).get("buckets", [])
-                if b["key"]
-            ]
-
-        facets_data = FacetsData(
-            industries=parse_buckets("industries"),
-            skills=parse_buckets("skills"),
-            countries=parse_buckets("countries"),
-            jobLevels=parse_buckets("job_levels"),
-            experienceTiers=parse_buckets("experience_tiers"),
-        )
-
+        facets_data = self._parse_facets(aggs)
         return FacetsResponse(facets=facets_data)

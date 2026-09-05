@@ -110,15 +110,41 @@ class TestDocumentSerialization:
 class TestQueryDSLBuilder:
     """Test constructing query DSL for fuzzy search, filters, ranges, and sorting."""
 
-    def test_fuzzy_multi_match_query(self, es_service: ElasticsearchService):
+    def test_fuzzy_multi_match_and_nested_query(self, es_service: ElasticsearchService):
         dsl = es_service.build_search_query(query="python engineer")
         must_clauses = dsl["query"]["bool"]["must"]
         assert len(must_clauses) == 1
-        multi_match = must_clauses[0]["multi_match"]
-        assert multi_match["query"] == "python engineer"
-        assert multi_match["fuzziness"] == "AUTO"
-        assert "full_name^3" in multi_match["fields"]
-        assert "primary_job_title^2.5" in multi_match["fields"]
+
+        should_clauses = must_clauses[0]["bool"]["should"]
+        assert len(should_clauses) == 3
+
+        # 1. Root multi_match
+        root_multi_match = should_clauses[0]["multi_match"]
+        assert root_multi_match["query"] == "python engineer"
+        assert root_multi_match["fuzziness"] == "AUTO"
+        assert "full_name^4" in root_multi_match["fields"]
+        assert "primary_job_title^3" in root_multi_match["fields"]
+        assert "skills^2.5" in root_multi_match["fields"]
+
+        # 2. Nested experiences query with inner_hits
+        nested_exp = should_clauses[1]["nested"]
+        assert nested_exp["path"] == "experiences"
+        assert nested_exp["score_mode"] == "max"
+        assert "inner_hits" in nested_exp
+        assert "experiences.title" in nested_exp["inner_hits"]["highlight"]["fields"]
+        exp_match = nested_exp["query"]["multi_match"]
+        assert exp_match["query"] == "python engineer"
+        assert "experiences.title^2.5" in exp_match["fields"]
+
+        # 3. Nested education query with inner_hits
+        nested_edu = should_clauses[2]["nested"]
+        assert nested_edu["path"] == "education"
+        assert nested_edu["score_mode"] == "max"
+        assert "inner_hits" in nested_edu
+        assert "education.school_name" in nested_edu["inner_hits"]["highlight"]["fields"]
+        edu_match = nested_edu["query"]["multi_match"]
+        assert edu_match["query"] == "python engineer"
+        assert "education.school_name^2" in edu_match["fields"]
 
     def test_empty_query_matches_all(self, es_service: ElasticsearchService):
         dsl = es_service.build_search_query(query="")
@@ -136,6 +162,8 @@ class TestQueryDSLBuilder:
             "salary_min": 100000,
             "salary_max": 160000,
             "years_experience_min": 5,
+            "job_title": "Engineer",
+            "company": "Google",
         }
         dsl = es_service.build_search_query(query="developer", filters=filters)
         filter_clauses = dsl["query"]["bool"]["filter"]
@@ -150,6 +178,12 @@ class TestQueryDSLBuilder:
         assert any("salary_min" in f.get("range", {}) for f in filter_clauses)
         # Check experience range filter
         assert any("inferred_years_experience" in f.get("range", {}) for f in filter_clauses)
+        # Check job_title matches both primary and nested experiences
+        job_filter = next(f for f in filter_clauses if "bool" in f and any("primary_job_title" in s.get("match", {}) for s in f["bool"]["should"]))
+        assert job_filter is not None
+        # Check company matches both primary and nested experiences
+        company_filter = next(f for f in filter_clauses if "bool" in f and any("primary_company_name" in s.get("match", {}) for s in f["bool"]["should"]))
+        assert company_filter is not None
 
     def test_geo_distance_filter(self, es_service: ElasticsearchService):
         filters = {"lat": 37.77, "lon": -122.41, "radius_km": 50}
@@ -213,7 +247,7 @@ class TestElasticsearchServiceExecution:
             }
         }
 
-        response = es_service.search(query="Alan", page=1, limit=10)
+        response = es_service.search(query="Alan", page=1, limit=10, include_facets=False)
 
         assert response.pagination.total_items == 1
         assert response.pagination.page == 1
@@ -223,6 +257,98 @@ class TestElasticsearchServiceExecution:
         assert result.full_name == "Alan Turing"
         assert result.highlights == {"full_name": ["<mark>Alan</mark> Turing"]}
         assert response.meta.engine == "elasticsearch"
+        assert response.facets is None
+
+    def test_search_execution_with_inline_facets(self, es_service: ElasticsearchService, mock_es_client: MagicMock):
+        mock_es_client.search.return_value = {
+            "hits": {
+                "total": {"value": 2, "relation": "eq"},
+                "hits": [
+                    {
+                        "_id": "id-1",
+                        "_source": {
+                            "full_name": "Ada Lovelace",
+                            "primary_job_title": "Mathematician",
+                        },
+                    }
+                ],
+            },
+            "aggregations": {
+                "industries": {"buckets": [{"key": "Computer Hardware", "doc_count": 5}]},
+                "skills": {"buckets": [{"key": "python", "doc_count": 12}, {"key": "algorithms", "doc_count": 8}]},
+                "countries": {"buckets": [{"key": "united kingdom", "doc_count": 4}]},
+                "job_levels": {"buckets": [{"key": "Senior", "doc_count": 3}]},
+                "experience_tiers": {"buckets": [{"key": "6-10 years (Senior)", "doc_count": 2}]},
+            },
+        }
+
+        response = es_service.search(query="Ada", page=1, limit=10, include_facets=True)
+        assert response.facets is not None
+        assert len(response.facets.industries) == 1
+        assert response.facets.industries[0].key == "Computer Hardware"
+        assert response.facets.industries[0].count == 5
+        assert len(response.facets.skills) == 2
+        assert response.facets.skills[0].key == "python"
+        assert response.facets.skills[0].count == 12
+
+    def test_search_execution_with_nested_highlights(self, es_service: ElasticsearchService, mock_es_client: MagicMock):
+        mock_es_client.search.return_value = {
+            "hits": {
+                "total": {"value": 1, "relation": "eq"},
+                "hits": [
+                    {
+                        "_id": "id-456",
+                        "_source": {
+                            "full_name": "Dennis Ritchie",
+                            "primary_job_title": "Computer Scientist",
+                            "primary_company_name": "Bell Labs",
+                        },
+                        "highlight": {
+                            "full_name": ["<mark>Dennis</mark> Ritchie"]
+                        },
+                        "inner_hits": {
+                            "experiences": {
+                                "hits": {
+                                    "hits": [
+                                        {
+                                            "highlight": {
+                                                "experiences.title": ["<mark>Principal</mark> Researcher"],
+                                                "experiences.summary": ["Worked on the <mark>C</mark> language"],
+                                            }
+                                        }
+                                    ]
+                                }
+                            }
+                        },
+                    }
+                ],
+            }
+        }
+
+        response = es_service.search(query="Dennis C", page=1, limit=10)
+        assert len(response.data) == 1
+        item = response.data[0]
+        assert item.highlights is not None
+        assert "full_name" in item.highlights
+        assert "experiences.title" in item.highlights
+        assert item.highlights["experiences.title"] == ["<mark>Principal</mark> Researcher"]
+        assert "experiences.summary" in item.highlights
+
+    def test_get_facets_standalone(self, es_service: ElasticsearchService, mock_es_client: MagicMock):
+        mock_es_client.search.return_value = {
+            "hits": {"total": {"value": 0}, "hits": []},
+            "aggregations": {
+                "industries": {"buckets": [{"key": "Tech", "doc_count": 10}]},
+                "skills": {"buckets": [{"key": "rust", "doc_count": 7}]},
+                "countries": {"buckets": [{"key": "germany", "doc_count": 3}]},
+                "job_levels": {"buckets": []},
+                "experience_tiers": {"buckets": []},
+            },
+        }
+
+        facets_resp = es_service.get_facets(query="engineer")
+        assert facets_resp.facets.industries[0].key == "Tech"
+        assert facets_resp.facets.skills[0].key == "rust"
 
     def test_autocomplete_parsing(self, es_service: ElasticsearchService, mock_es_client: MagicMock):
         mock_es_client.search.return_value = {
