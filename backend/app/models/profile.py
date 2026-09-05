@@ -144,6 +144,7 @@ class SearchExecutionMeta(BaseModel):
 
     engine: str
     execution_time_ms: float = Field(..., alias="executionTimeMs")
+    fallback_used: bool = Field(False, alias="fallbackUsed")
 
 
 class FacetBucket(BaseModel):
