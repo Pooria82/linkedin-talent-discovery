@@ -6,6 +6,8 @@ import {
   formatExperience,
   formatLocation,
   formatSalary,
+  isValidSalary,
+  getCleanSkills,
   getAvatarColor,
   getInitials,
 } from '../../utils/formatters';
@@ -30,8 +32,26 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
   const titleHighlight = highlights['primary_job_title']?.[0] || highlights['primaryJobTitle']?.[0];
   const summaryHighlight = highlights['summary']?.[0];
 
-  const displayedSkills = (profile.skills || []).slice(0, 4);
-  const remainingSkillsCount = Math.max(0, (profile.skills || []).length - 4);
+  // Defensive sanitization of title and company
+  const cleanTitle =
+    profile.primaryJobTitle &&
+    !profile.primaryJobTitle.startsWith('[') &&
+    !profile.primaryJobTitle.startsWith('{') &&
+    profile.primaryJobTitle !== '[]'
+      ? profile.primaryJobTitle
+      : 'Professional';
+
+  const cleanCompany =
+    profile.primaryCompanyName &&
+    !profile.primaryCompanyName.startsWith('[') &&
+    !profile.primaryCompanyName.startsWith('{') &&
+    profile.primaryCompanyName !== '[]'
+      ? profile.primaryCompanyName
+      : null;
+
+  const cleanSkills = getCleanSkills(profile.skills);
+  const displayedSkills = cleanSkills.slice(0, 4);
+  const remainingSkillsCount = Math.max(0, cleanSkills.length - 4);
 
   return (
     <div
@@ -101,7 +121,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
               }}
             >
               <HighlightText
-                text={titleHighlight || profile.primaryJobTitle || 'Professional'}
+                text={titleHighlight || cleanTitle}
                 highlight={searchQuery}
               />
             </p>
@@ -119,12 +139,15 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
             marginBottom: '0.85rem',
           }}
         >
-          {profile.primaryCompanyName && (
+          {cleanCompany && (
             <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
               <Building2 size={13} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
               <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {profile.primaryCompanyName}
-                {profile.primaryCompanyIndustry && ` • ${profile.primaryCompanyIndustry}`}
+                {cleanCompany}
+                {profile.primaryCompanyIndustry &&
+                  !profile.primaryCompanyIndustry.startsWith('[') &&
+                  !profile.primaryCompanyIndustry.startsWith('{') &&
+                  ` • ${profile.primaryCompanyIndustry}`}
               </span>
             </div>
           )}
@@ -164,7 +187,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
             </span>
           )}
 
-          {profile.inferredSalaryRange && (
+          {profile.inferredSalaryRange && isValidSalary(profile.inferredSalaryRange) && (
             <span className="badge badge-emerald">
               <DollarSign size={11} />
               <span>{formatSalary(profile.inferredSalaryRange)}</span>

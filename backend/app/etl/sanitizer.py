@@ -92,6 +92,20 @@ class ProfileSanitizer:
             if (inner.startswith("[") and inner.endswith("]")) or (inner.startswith("{") and inner.endswith("}")):
                 val_str = inner
 
+        # Fast path for simple string lists: "['a', 'b', 'c']"
+        if val_str.startswith("[") and val_str.endswith("]") and "{" not in val_str and ":" not in val_str:
+            inner = val_str[1:-1].strip()
+            if not inner:
+                return []
+            items = []
+            for part in inner.split(","):
+                p = part.strip()
+                if (p.startswith("'") and p.endswith("'")) or (p.startswith('"') and p.endswith('"')):
+                    items.append(p[1:-1])
+                elif p:
+                    items.append(p)
+            return items
+
         # 1. Standard Python ast.literal_eval
         try:
             return ast.literal_eval(val_str)
@@ -125,12 +139,13 @@ class ProfileSanitizer:
     def parse_salary_range(cls, salary_str: Optional[str]) -> Tuple[Optional[float], Optional[float]]:
         """
         Parse salary ranges, thresholds, or single figures into numeric (min, max).
+        Strictly rejects dates, company size ranges, phone numbers, and arbitrary numbers.
 
         Examples:
             - '85,000-100,000' -> (85000.0, 100000.0)
             - '$120k-$150k' -> (120000.0, 150000.0)
             - '$120,000+' -> (120000.0, None)
-            - 'Under $60,000' -> (None, 60000.0)
+            - '<20,000' -> (None, 20000.0)
             - '$90,000' -> (90000.0, 90000.0)
 
         Args:
@@ -143,6 +158,16 @@ class ProfileSanitizer:
             return None, None
 
         cleaned = salary_str.replace(",", "").strip()
+        if not cleaned or cleaned.lower() in ("none", "null", "nan", "[]", "{}"):
+            return None, None
+
+        # Exclude dates (e.g. 2018-12-01, 2020-11)
+        if re.match(r"^\d{4}-\d{2}(-\d{2})?$", cleaned):
+            return None, None
+
+        # Exclude typical company size representations (e.g. 1-10, 11-50, 10001+)
+        if re.match(r"^(?:1-10|11-50|51-200|201-500|501-1000|1001-5000|5001-10000|10001\+)$", cleaned):
+            return None, None
 
         # 1. Range pattern: 85000-100000 or $85k-$100k
         range_match = cls.SALARY_RANGE_PATTERN.search(cleaned)
@@ -151,39 +176,47 @@ class ProfileSanitizer:
             val_min = float(raw_min)
             val_max = float(raw_max)
 
-            if "k" in salary_str.lower() or val_min < 1000:
+            if "k" in salary_str.lower() or (val_min < 1000 and ("$" in salary_str or "k" in salary_str.lower())):
                 if val_min < 1000:
                     val_min *= 1000
                 if val_max < 1000:
                     val_max *= 1000
 
-            return round(val_min, 2), round(val_max, 2)
+            # Valid salary range in USD should have values >= $10,000
+            if val_min >= 10000 or val_max >= 10000:
+                return round(val_min, 2), round(val_max, 2)
+            return None, None
 
         # 2. Minimum threshold: $120,000+ or Over $100k
         min_match = cls.SALARY_MIN_PATTERN.search(cleaned)
         if min_match:
             raw_val = min_match.group(1) or min_match.group(2)
             val = float(raw_val)
-            if "k" in salary_str.lower() or val < 1000:
+            if "k" in salary_str.lower() or (val < 1000 and ("$" in salary_str or "k" in salary_str.lower())):
                 val *= 1000
-            return round(val, 2), None
+            if val >= 10000:
+                return round(val, 2), None
+            return None, None
 
-        # 3. Maximum threshold: Under $60,000 or Up to 80k
+        # 3. Maximum threshold: Under $60,000 or Up to 80k or <20,000
         max_match = cls.SALARY_MAX_PATTERN.search(cleaned)
         if max_match:
             raw_val = max_match.group(1)
             val = float(raw_val)
-            if "k" in salary_str.lower() or val < 1000:
+            if "k" in salary_str.lower() or (val < 1000 and ("$" in salary_str or "k" in salary_str.lower())):
                 val *= 1000
-            return None, round(val, 2)
+            if val >= 10000:
+                return None, round(val, 2)
+            return None, None
 
-        # 4. Single value figure: $90,000
+        # 4. Single value figure: $90,000 or 90k (Must have explicit $ or k or be a full formatted number >= 15000)
         single_match = cls.SALARY_SINGLE_PATTERN.search(cleaned)
-        if single_match:
+        if single_match and ("$" in salary_str or "k" in salary_str.lower() or "," in salary_str):
             val = float(single_match.group(1))
-            if "k" in salary_str.lower() or val < 1000:
+            if "k" in salary_str.lower() or (val < 1000 and "$" in salary_str):
                 val *= 1000
-            return round(val, 2), round(val, 2)
+            if val >= 10000:
+                return round(val, 2), round(val, 2)
 
         return None, None
 
@@ -557,6 +590,204 @@ class ProfileSanitizer:
         return " ".join(cleaned_parts)
 
     @classmethod
+    def _is_shifted_record(cls, raw: Dict[str, Any]) -> bool:
+        """Fast pre-check to verify if a record has shifted columns before running heavy correction."""
+        skills_str = str(raw.get("skills") or "")
+        if "{'school':" in skills_str or "{'company':" in skills_str or "{'address':" in skills_str or "{'network':" in skills_str:
+            return True
+
+        salary_str = str(raw.get("inferred_salary") or raw.get("inferred_salary_range") or "")
+        if salary_str.startswith("[") or salary_str.startswith("{"):
+            return True
+
+        title = str(raw.get("job_title") or "")
+        company = str(raw.get("job_company_name") or "")
+        if title == "[]" or company == "[]":
+            return True
+
+        fb_id = str(raw.get("facebook_id") or "").lower()
+        if "instructor" in fb_id or "specialist" in fb_id or "manager" in fb_id:
+            return True
+
+        fb_user = str(raw.get("facebook_username") or "").lower()
+        if "president" in fb_user:
+            return True
+
+        country = str(raw.get("location_country") or "")
+        if ("000" in country or "k" in country.lower()) and any(c.isdigit() for c in country):
+            return True
+
+        loc = str(raw.get("location_locality") or "")
+        if "{'school':" in loc or "{'company':" in loc or "{'address':" in loc:
+            return True
+
+        return False
+
+    @classmethod
+    def heal_shifted_record(cls, raw: Dict[str, Any]) -> Dict[str, Any]:
+        """
+        Detect and correct shifted CSV/TXT column mappings caused by irregular upstream exports
+        (e.g., omitted empty fields, unescaped commas, or mismatched delimiter sequences).
+        """
+        if not cls._is_shifted_record(raw):
+            return dict(raw)
+
+        rec = dict(raw)
+
+        # Pre-parse candidate literal structures ONLY for candidate shift keys
+        candidate_shift_keys = (
+            "skills", "interests", "location_locality", "regions", "location_names",
+            "location_name", "inferred_salary", "inferred_salary_range", "location_last_updated",
+            "location_metro", "countries", "linkedin_connections", "job_company_location_locality",
+            "twitter_url", "summary"
+        )
+        all_parsed = {}
+        for k in candidate_shift_keys:
+            v = rec.get(k)
+            if v is not None and v != "" and v != "None":
+                if isinstance(v, (list, dict)):
+                    all_parsed[k] = v
+                elif isinstance(v, str):
+                    s = v.strip()
+                    if s.startswith("[") or s.startswith("{"):
+                        all_parsed[k] = cls.safe_eval_literal(s, default=v)
+                    else:
+                        all_parsed[k] = v
+
+        # 1. Detect Education objects erroneously placed in skills, interests, location_locality, or regions
+        for k, v in list(all_parsed.items()):
+            if isinstance(v, list) and v and isinstance(v[0], dict) and "school" in v[0]:
+                rec["education"] = v
+                if k in ("skills", "interests", "location_locality", "regions"):
+                    rec[k] = None
+
+        # 2. Detect Experience objects erroneously placed in interests, location_names, or location_name
+        for k, v in list(all_parsed.items()):
+            if isinstance(v, list) and v and isinstance(v[0], dict) and "company" in v[0]:
+                rec["experience"] = v
+                if k in ("interests", "location_names", "location_name"):
+                    rec[k] = None
+
+        # 3. Detect Email objects erroneously placed in inferred_salary, location_last_updated, or elsewhere
+        for k, v in list(all_parsed.items()):
+            if isinstance(v, list) and v and isinstance(v[0], dict) and "address" in v[0]:
+                rec["emails"] = v
+                if k in ("inferred_salary", "inferred_salary_range", "location_last_updated"):
+                    rec["inferred_salary"] = None
+                    rec["inferred_salary_range"] = None
+                    rec[k] = None
+
+        # 4. Detect Social profile lists placed in location_metro, location_names, countries
+        for k, v in list(all_parsed.items()):
+            if isinstance(v, list) and v and isinstance(v[0], dict) and "network" in v[0]:
+                for soc in v:
+                    net = soc.get("network")
+                    if net == "linkedin":
+                        rec["linkedin_url"] = soc.get("url") or rec.get("linkedin_url")
+                        rec["linkedin_username"] = soc.get("username") or rec.get("linkedin_username")
+                    elif net == "facebook":
+                        rec["facebook_url"] = soc.get("url") or rec.get("facebook_url")
+                        rec["facebook_username"] = soc.get("username") or rec.get("facebook_username")
+                if k in ("location_metro", "location_names", "countries"):
+                    rec[k] = None
+
+        # 5. Detect Phone number lists (starting with + or digits) in shifted fields
+        for k in ["linkedin_connections", "job_company_location_locality", "twitter_url"]:
+            val = all_parsed.get(k)
+            if isinstance(val, list) and val and isinstance(val[0], str):
+                if any(c.isdigit() for c in val[0]):
+                    rec["phone_numbers"] = val
+                    rec[k] = None
+            elif isinstance(val, str) and val.strip().startswith("+") and sum(c.isdigit() for c in val) >= 7:
+                rec["phone_numbers"] = [val]
+                rec[k] = None
+
+        # 6. Detect true Skills lists in inferred_salary or summary
+        for candidate_key in ["inferred_salary", "inferred_salary_range", "summary", "interests"]:
+            val = all_parsed.get(candidate_key)
+            if isinstance(val, list) and val and isinstance(val[0], str):
+                first_item = val[0].lower().strip()
+                # Skills contain letters and are not locations, phone numbers, or dates
+                if "united states" not in first_item and not any(c.isdigit() for c in first_item) and len(first_item) < 50:
+                    rec["skills"] = val
+                    rec[candidate_key] = None
+                    break
+
+        # 7. Detect valid Salary ranges placed in location and company fields
+        for k in ["location_country", "location_continent", "job_company_facebook_url", "job_company_linkedin_url", "location_region"]:
+            val = str(rec.get(k) or "").strip()
+            min_v, max_v = cls.parse_salary_range(val)
+            if min_v is not None or max_v is not None:
+                rec["inferred_salary_range"] = val
+                rec["inferred_salary"] = val
+                rec[k] = None
+                break
+
+        # 8. Sanitize location_country if it contains numbers, dates, or brackets
+        curr_country = str(rec.get("location_country") or "").strip()
+        if (
+            curr_country.replace(".", "").replace("-", "").isdigit()
+            or curr_country in ("[]", "None", "{}")
+            or cls.parse_salary_range(curr_country) != (None, None)
+        ):
+            rec["location_country"] = None
+
+        # 9. Recover location strings from company location fields if primary location was shifted
+        for k in ["job_company_location_geo", "job_company_founded", "job_company_location_street_address"]:
+            val = str(rec.get(k) or "").strip()
+            if "united states" in val.lower() or "texas" in val.lower() or "colorado" in val.lower() or "north carolina" in val.lower():
+                rec["location_formatted"] = val
+                rec["location_name"] = val
+                parts = [p.strip() for p in val.split(",")]
+                if len(parts) >= 3:
+                    rec["location_locality"] = parts[0]
+                    rec["location_region"] = parts[1]
+                    rec["location_country"] = parts[2]
+                elif len(parts) == 2:
+                    rec["location_locality"] = parts[0]
+                    rec["location_region"] = parts[1]
+                    rec["location_country"] = "United States"
+                break
+
+        # 10. Summary recovery from shifted location_continent or location_last_updated
+        for k in ["location_continent", "job_company_location_name", "location_last_updated"]:
+            val = str(rec.get(k) or "").strip()
+            if len(val) > 30 and not val.startswith("{") and not val.startswith("["):
+                rec["summary"] = val
+                rec[k] = None
+                break
+
+        # 11. Heal job title, industry, and company name from shifted facebook and role fields
+        fb_url = str(rec.get("facebook_url") or "").strip()
+        fb_user = str(rec.get("facebook_username") or "").strip()
+        fb_id = str(rec.get("facebook_id") or "").strip()
+        curr_title = str(rec.get("job_title") or "").strip()
+        curr_role = str(rec.get("job_title_role") or "").strip()
+        curr_levels = str(rec.get("job_title_levels") or "").strip()
+
+        if fb_user and "president" in fb_user.lower() or "instructor" in fb_id.lower() or "specialist" in fb_id.lower() or "manager" in fb_id.lower():
+            if "president" in fb_user.lower():
+                rec["job_title"] = fb_user
+                rec["job_company_name"] = curr_title.title() if curr_title and curr_title != "[]" else None
+                rec["industry"] = fb_url
+                rec["facebook_username"] = None
+                rec["facebook_url"] = None
+            elif fb_id:
+                rec["job_title"] = fb_id
+                rec["facebook_id"] = None
+                if curr_role and curr_role != "[]" and not re.match(r"^\d{4}", curr_role):
+                    rec["job_company_name"] = curr_role.title()
+                elif curr_title and "-" in curr_title and curr_title != "[]":
+                    rec["job_company_name"] = curr_title.replace("-", " ").title()
+                elif curr_levels and curr_levels != "[]" and not re.match(r"^\d{4}", curr_levels):
+                    rec["job_company_name"] = curr_levels.upper()
+                if fb_user and not fb_user.isdigit() and len(fb_user) > 3:
+                    rec["industry"] = fb_user
+                    rec["facebook_username"] = None
+
+        return rec
+
+    @classmethod
     def sanitize_record(cls, raw: Dict[str, Any]) -> CanonicalProfile:
         """
         Transform a raw heterogeneous record dictionary into a validated CanonicalProfile model.
@@ -567,6 +798,8 @@ class ProfileSanitizer:
         Returns:
             CanonicalProfile instance.
         """
+        raw = cls.heal_shifted_record(raw)
+
         # 1. Identity & Name
         first_name = (raw.get("first_name") or "").strip() or None
         last_name = (raw.get("last_name") or "").strip() or None
@@ -614,7 +847,14 @@ class ProfileSanitizer:
         emails, primary_email = cls.sanitize_emails(raw.get("emails"))
         phone_numbers_raw = cls.safe_eval_literal(raw.get("phone_numbers"), default=[])
         phone_numbers = (
-            [str(p).strip() for p in phone_numbers_raw if str(p).strip()]
+            [
+                str(p).strip()
+                for p in phone_numbers_raw
+                if str(p).strip()
+                and sum(c.isdigit() for c in str(p)) >= 6
+                and not str(p).strip().startswith("{")
+                and not str(p).strip().startswith("[")
+            ]
             if isinstance(phone_numbers_raw, list)
             else []
         )
@@ -637,7 +877,18 @@ class ProfileSanitizer:
         years_exp_val = cls.compute_experience_years(years_exp_val, experiences)
 
         salary_range = raw.get("inferred_salary") or raw.get("inferred_salary_range")
+        if salary_range:
+            salary_str = str(salary_range).strip()
+            if salary_str.startswith("[") or salary_str.startswith("{") or salary_str in ("[]", "None", "{}"):
+                salary_range = None
+            else:
+                salary_range = salary_str
+        else:
+            salary_range = None
+
         salary_min, salary_max = cls.parse_salary_range(salary_range)
+        if salary_min is None and salary_max is None:
+            salary_range = None
 
         # Connections
         conns = raw.get("linkedin_connections")
@@ -648,10 +899,20 @@ class ProfileSanitizer:
             except ValueError:
                 conns_val = None
 
-        # 6. Skills & Lists
+        # 6. Skills & Lists (Ensure ONLY clean strings, never dict or list string representations)
         skills_raw = cls.safe_eval_literal(raw.get("skills"), default=[])
         skills_list = (
-            [str(s).strip() for s in skills_raw if str(s).strip()]
+            [
+                str(s).strip()
+                for s in skills_raw
+                if isinstance(s, str)
+                and str(s).strip()
+                and not str(s).strip().startswith("{")
+                and not str(s).strip().startswith("[")
+                and not str(s).strip().startswith("+")
+                and not str(s).strip().replace("-", "").isdigit()
+                and len(str(s).strip()) < 60
+            ]
             if isinstance(skills_raw, list)
             else []
         )
@@ -659,31 +920,58 @@ class ProfileSanitizer:
 
         interests_raw = cls.safe_eval_literal(raw.get("interests"), default=[])
         interests_list = (
-            [str(i).strip() for i in interests_raw if str(i).strip()]
+            [
+                str(i).strip()
+                for i in interests_raw
+                if isinstance(i, str)
+                and str(i).strip()
+                and not str(i).strip().startswith("{")
+                and not str(i).strip().startswith("[")
+            ]
             if isinstance(interests_raw, list)
             else []
         )
 
         languages_raw = cls.safe_eval_literal(raw.get("languages"), default=[])
         languages_list = (
-            [str(l).strip() for l in languages_raw if str(l).strip()]
+            [str(l).strip() for l in languages_raw if str(l).strip() and not str(l).strip().startswith("{")]
             if isinstance(languages_raw, list)
             else []
         )
 
         certifications_raw = cls.safe_eval_literal(raw.get("certifications"), default=[])
         certifications_list = (
-            [str(c).strip() for c in certifications_raw if str(c).strip()]
+            [str(c).strip() for c in certifications_raw if str(c).strip() and not str(c).strip().startswith("{")]
             if isinstance(certifications_raw, list)
             else []
         )
 
         job_levels_raw = cls.safe_eval_literal(raw.get("job_title_levels"), default=[])
         job_levels_list = (
-            [str(lvl).strip() for lvl in job_levels_raw if str(lvl).strip()]
+            [str(lvl).strip() for lvl in job_levels_raw if str(lvl).strip() and not str(lvl).strip().startswith("{")]
             if isinstance(job_levels_raw, list)
             else []
         )
+
+        clean_job_title = raw.get("job_title") or raw.get("primary_job_title")
+        if clean_job_title in ("[]", "None", "{}"):
+            clean_job_title = None
+
+        clean_company_name = raw.get("job_company_name") or raw.get("primary_company_name")
+        if clean_company_name in ("[]", "None", "{}"):
+            clean_company_name = None
+
+        # Fallback to latest experience if title or company is missing or default
+        if (not clean_job_title or clean_job_title.lower() == "professional") and experiences:
+            clean_job_title = experiences[0].title
+        if (not clean_company_name or clean_company_name.lower() == "unknown organization") and experiences:
+            clean_company_name = experiences[0].company_name
+
+        raw_summary = raw.get("summary")
+        if raw_summary and (str(raw_summary).strip().startswith("{") or str(raw_summary).strip().startswith("[")):
+            summary_val = None
+        else:
+            summary_val = raw_summary
 
         # Initialize CanonicalProfile
         profile = CanonicalProfile(
@@ -699,10 +987,10 @@ class ProfileSanitizer:
             emails=emails,
             primaryEmail=primary_email,
             phoneNumbers=phone_numbers,
-            primaryJobTitle=raw.get("job_title") or raw.get("primary_job_title"),
+            primaryJobTitle=clean_job_title,
             primaryJobRole=raw.get("job_title_role") or raw.get("primary_job_role"),
             primaryJobLevels=job_levels_list,
-            primaryCompanyName=raw.get("job_company_name") or raw.get("primary_company_name"),
+            primaryCompanyName=clean_company_name,
             primaryCompanyIndustry=raw.get("job_company_industry") or raw.get("industry"),
             primaryCompanySize=raw.get("job_company_size") or raw.get("primary_company_size"),
             inferredYearsExperience=years_exp_val,
@@ -712,7 +1000,7 @@ class ProfileSanitizer:
             skills=skills_list,
             skillsNormalized=skills_norm,
             interests=interests_list,
-            summary=raw.get("summary"),
+            summary=summary_val,
             experiences=experiences,
             education=education,
             languages=languages_list,

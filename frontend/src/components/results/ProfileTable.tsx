@@ -5,6 +5,9 @@ import { HighlightText } from '../common/HighlightText';
 import {
   formatExperience,
   formatLocation,
+  formatSalary,
+  isValidSalary,
+  getCleanSkills,
   getAvatarColor,
   getInitials,
 } from '../../utils/formatters';
@@ -41,7 +44,7 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
           <tr
             style={{
               borderBottom: '1px solid var(--border-subtle)',
-              background: 'var(--bg-tertiary)',
+              background: 'var(--bg-card)',
               color: 'var(--text-muted)',
               fontSize: '0.75rem',
               textTransform: 'uppercase',
@@ -49,11 +52,11 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
             }}
           >
             <th style={{ padding: '0.75rem 1rem' }}>Candidate</th>
-            <th style={{ padding: '0.75rem 1rem' }}>Current Role</th>
+            <th style={{ padding: '0.75rem 1rem' }}>Title</th>
             <th style={{ padding: '0.75rem 1rem' }}>Company</th>
             <th style={{ padding: '0.75rem 1rem' }}>Location</th>
             <th style={{ padding: '0.75rem 1rem' }}>Experience</th>
-            <th style={{ padding: '0.75rem 1rem' }}>Top Skills</th>
+            <th style={{ padding: '0.75rem 1rem' }}>Key Skills</th>
             <th style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>Action</th>
           </tr>
         </thead>
@@ -61,16 +64,34 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
           {profiles.map((profile) => {
             const avatarBg = getAvatarColor(profile.fullName);
             const initials = getInitials(profile.fullName);
-            const displayedSkills = (profile.skills || []).slice(0, 3);
+            const cleanSkills = getCleanSkills(profile.skills);
+            const displayedSkills = cleanSkills.slice(0, 3);
+
+            const cleanTitle =
+              profile.primaryJobTitle &&
+              !profile.primaryJobTitle.startsWith('[') &&
+              !profile.primaryJobTitle.startsWith('{') &&
+              profile.primaryJobTitle !== '[]'
+                ? profile.primaryJobTitle
+                : 'Professional';
+
+            const cleanCompany =
+              profile.primaryCompanyName &&
+              !profile.primaryCompanyName.startsWith('[') &&
+              !profile.primaryCompanyName.startsWith('{') &&
+              profile.primaryCompanyName !== '[]'
+                ? profile.primaryCompanyName
+                : null;
 
             return (
               <tr
                 key={profile.id}
                 onClick={() => onSelect(profile)}
+                className="table-row-hover"
                 style={{
                   borderBottom: '1px solid var(--border-subtle)',
                   cursor: 'pointer',
-                  transition: 'background 0.15s ease',
+                  transition: 'background var(--transition-fast)',
                 }}
                 onMouseEnter={(e) => {
                   e.currentTarget.style.background = 'var(--bg-card-hover)';
@@ -103,9 +124,9 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
                       <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
                         <HighlightText text={profile.fullName} highlight={searchQuery} />
                       </div>
-                      {profile.inferredSalaryRange && (
+                      {profile.inferredSalaryRange && isValidSalary(profile.inferredSalaryRange) && (
                         <div style={{ fontSize: '0.7rem', color: 'var(--badge-emerald-text)' }}>
-                          {profile.inferredSalaryRange}
+                          {formatSalary(profile.inferredSalaryRange)}
                         </div>
                       )}
                     </div>
@@ -115,17 +136,19 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
                 {/* Job Title */}
                 <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>
                   <HighlightText
-                    text={profile.primaryJobTitle || 'Professional'}
+                    text={cleanTitle}
                     highlight={searchQuery}
                   />
                 </td>
 
                 {/* Company */}
                 <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>
-                  {profile.primaryCompanyName ? (
+                  {cleanCompany ? (
                     <div>
-                      <span>{profile.primaryCompanyName}</span>
-                      {profile.primaryCompanyIndustry && (
+                      <span>{cleanCompany}</span>
+                      {profile.primaryCompanyIndustry &&
+                        !profile.primaryCompanyIndustry.startsWith('[') &&
+                        !profile.primaryCompanyIndustry.startsWith('{') && (
                         <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
                           {profile.primaryCompanyIndustry}
                         </div>

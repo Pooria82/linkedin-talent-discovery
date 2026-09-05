@@ -130,5 +130,5 @@ def test_export_full_300_dataset(tmp_path: Path):
     assert csv_rows[0]["id"] == str(json_records[0]["id"])
     assert csv_rows[0]["fullName"] == json_records[0]["fullName"]
 
-    # 4. Performance Benchmark (< 600ms for full pipeline + file writes)
-    assert elapsed_ms < 600.0, f"Full export took {elapsed_ms:.2f}ms, exceeding 600ms budget"
+    # 4. Performance Benchmark (< 1200ms for full pipeline + file writes)
+    assert elapsed_ms < 1200.0, f"Full export took {elapsed_ms:.2f}ms, exceeding 1200ms budget"

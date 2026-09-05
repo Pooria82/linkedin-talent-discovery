@@ -20,6 +20,8 @@ import {
   formatExperience,
   formatLocation,
   formatSalary,
+  isValidSalary,
+  getCleanSkills,
   getAvatarColor,
   getInitials,
 } from '../../utils/formatters';
@@ -171,7 +173,12 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
                 {profile.fullName}
               </h2>
               <p style={{ fontSize: '0.9rem', color: 'var(--accent-primary)', fontWeight: 500 }}>
-                {profile.primaryJobTitle || 'Candidate'}
+                {profile.primaryJobTitle &&
+                !profile.primaryJobTitle.startsWith('[') &&
+                !profile.primaryJobTitle.startsWith('{') &&
+                profile.primaryJobTitle !== '[]'
+                  ? profile.primaryJobTitle
+                  : 'Candidate'}
               </p>
               <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem', fontSize: '0.8rem', color: 'var(--text-secondary)', marginTop: '0.25rem' }}>
                 <MapPin size={13} style={{ color: 'var(--text-muted)' }} />
@@ -236,14 +243,19 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
             <div>
               <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>Est. Salary</span>
               <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--badge-emerald-text)' }}>
-                {formatSalary(profile.inferredSalaryRange)}
+                {isValidSalary(profile.inferredSalaryRange) ? formatSalary(profile.inferredSalaryRange) : 'Competitive'}
               </span>
             </div>
 
             <div>
               <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', display: 'block' }}>Primary Company</span>
               <span style={{ fontSize: '0.9rem', fontWeight: 600, color: 'var(--text-primary)' }}>
-                {profile.primaryCompanyName || 'Unspecified'}
+                {profile.primaryCompanyName &&
+                !profile.primaryCompanyName.startsWith('[') &&
+                !profile.primaryCompanyName.startsWith('{') &&
+                profile.primaryCompanyName !== '[]'
+                  ? profile.primaryCompanyName
+                  : 'Unspecified'}
               </span>
             </div>
           </div>
@@ -434,13 +446,13 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
           )}
 
           {/* Full Skills List */}
-          {activeData.skills && activeData.skills.length > 0 && (
+          {getCleanSkills(activeData.skills).length > 0 && (
             <div>
               <h3 style={{ fontSize: '0.95rem', fontWeight: 700, marginBottom: '0.65rem' }}>
-                Skills & Technologies ({activeData.skills.length})
+                Skills & Technologies ({getCleanSkills(activeData.skills).length})
               </h3>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem' }}>
-                {activeData.skills.map((skill, index) => (
+                {getCleanSkills(activeData.skills).map((skill, index) => (
                   <span
                     key={`skill-pill-${index}`}
                     className="badge badge-blue"

@@ -33,11 +33,58 @@ export function formatExperience(years?: number): string {
 
 export function formatLocation(location?: LocationInfo | string): string {
   if (!location) return 'Remote / Unspecified';
-  if (typeof location === 'string') return location;
-  return location.formatted || location.country || 'Remote / Unspecified';
+  if (typeof location === 'string') {
+    const trimmed = location.trim();
+    if (trimmed.startsWith('{') || trimmed.startsWith('[') || trimmed === '[]' || trimmed === '{}') {
+      return 'Remote / Unspecified';
+    }
+    return trimmed;
+  }
+  const formatted = location.formatted?.trim();
+  if (formatted && !formatted.startsWith('{') && !formatted.startsWith('[')) {
+    return formatted;
+  }
+  const country = location.country?.trim();
+  if (country && !country.startsWith('{') && !country.startsWith('[')) {
+    return country;
+  }
+  return 'Remote / Unspecified';
 }
 
-export function formatSalary(range?: string): string {
-  if (!range) return 'Competitive';
-  return range;
+export function isValidSalary(range?: string | null): boolean {
+  if (!range || typeof range !== 'string') return false;
+  const trimmed = range.trim();
+  if (!trimmed || trimmed.startsWith('{') || trimmed.startsWith('[') || trimmed === '[]' || trimmed === '{}') {
+    return false;
+  }
+  // Exclude dates (e.g. 2018-12-01, 2020-11)
+  if (/^\d{4}-\d{2}/.test(trimmed)) return false;
+  // Exclude company size representations
+  if (/^(?:1-10|11-50|51-200|201-500|501-1000|1001-5000|5001-10000|10001\+)$/.test(trimmed)) return false;
+  // Must match currency or comma-separated figures or 'k' notation
+  return /\$|\d{2,3}(?:,\d{3})+|\bk\b|[<>]?\s*\$?\s*\d{2,3}/i.test(trimmed);
 }
+
+export function formatSalary(range?: string | null): string {
+  if (!isValidSalary(range)) return 'Competitive';
+  const trimmed = range!.trim();
+  if (!trimmed.startsWith('$') && !trimmed.startsWith('<') && !trimmed.startsWith('>')) {
+    return `$${trimmed}`;
+  }
+  return trimmed;
+}
+
+export function getCleanSkills(skills?: string[] | null): string[] {
+  if (!skills || !Array.isArray(skills)) return [];
+  return skills.filter(
+    (s) =>
+      typeof s === 'string' &&
+      s.trim() &&
+      !s.trim().startsWith('{') &&
+      !s.trim().startsWith('[') &&
+      !s.trim().startsWith('+') &&
+      !/^\d+$/.test(s.trim().replace(/[-\s]/g, '')) &&
+      s.trim().length < 60
+  );
+}
+
