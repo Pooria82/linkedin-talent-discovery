@@ -6,6 +6,7 @@ import {
   FileCode,
   ArrowUpDown,
   Zap,
+  Loader2,
 } from 'lucide-react';
 import { SearchResponse } from '../../types';
 import { exportToCSV, exportToJSON } from '../../utils/export';
@@ -65,29 +66,49 @@ export const StatsBar: React.FC<StatsBarProps> = ({
           </span>
         </div>
 
-        {/* Execution Latency & Engine Pill */}
-        {response && !isLoading && (
+        {/* Execution Latency & Live Refetching Status */}
+        {isLoading ? (
           <div
+            className="chip-animate"
             style={{
               display: 'inline-flex',
               alignItems: 'center',
               gap: '0.35rem',
-              padding: '0.2rem 0.6rem',
-              background: 'var(--bg-tertiary)',
-              border: '1px solid var(--border-subtle)',
+              padding: '0.2rem 0.65rem',
+              background: 'var(--badge-blue-bg)',
+              border: '1px solid rgba(59, 130, 246, 0.25)',
               borderRadius: 'var(--radius-full)',
               fontSize: '0.75rem',
-              color: 'var(--text-muted)',
+              color: 'var(--badge-blue-text)',
             }}
           >
-            <Zap size={12} style={{ color: 'var(--badge-amber-text)' }} />
-            <span>
-              {executionTimeMs.toFixed(1)}ms via{' '}
-              <strong style={{ color: 'var(--text-secondary)' }}>
-                {engine === 'elasticsearch' ? 'Elasticsearch' : 'Database FTS'}
-              </strong>
-            </span>
+            <Loader2 size={12} className="spinner" />
+            <span>Updating...</span>
           </div>
+        ) : (
+          response && (
+            <div
+              style={{
+                display: 'inline-flex',
+                alignItems: 'center',
+                gap: '0.35rem',
+                padding: '0.2rem 0.6rem',
+                background: 'var(--bg-tertiary)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: 'var(--radius-full)',
+                fontSize: '0.75rem',
+                color: 'var(--text-muted)',
+              }}
+            >
+              <Zap size={12} style={{ color: 'var(--badge-amber-text)' }} />
+              <span>
+                {executionTimeMs.toFixed(1)}ms via{' '}
+                <strong style={{ color: 'var(--text-secondary)' }}>
+                  {engine === 'elasticsearch' ? 'Elasticsearch' : 'Database FTS'}
+                </strong>
+              </span>
+            </div>
+          )
         )}
       </div>
 

@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
 import { FacetBucket } from '../../types';
+import { CustomCheckbox } from '../common/CustomCheckbox';
 
 interface FacetGroupProps {
   title: string;
@@ -192,15 +193,11 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
                     if (!isSelected) e.currentTarget.style.background = 'transparent';
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', overflow: 'hidden' }}>
-                    <input
-                      type="checkbox"
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', overflow: 'hidden' }}>
+                    <CustomCheckbox
                       checked={isSelected}
                       onChange={() => onToggle(bucket.key)}
-                      style={{
-                        cursor: 'pointer',
-                        accentColor: 'var(--accent-primary)',
-                      }}
+                      ariaLabel={bucket.displayKey || bucket.key}
                     />
                     <span
                       style={{
@@ -208,6 +205,7 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         maxWidth: '160px',
+                        fontSize: '0.82rem',
                       }}
                       title={bucket.displayKey || bucket.key}
                     >

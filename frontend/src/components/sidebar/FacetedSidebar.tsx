@@ -68,6 +68,24 @@ export const FacetedSidebar: React.FC<FacetedSidebarProps> = ({
   const industryBuckets = facets?.industries || [];
   const countryBuckets = facets?.countries || [];
 
+  const [isResetting, setIsResetting] = React.useState(false);
+
+  const activeCount = [
+    filters.jobTitle,
+    filters.company,
+    filters.industry,
+    filters.country,
+    ...(filters.skills || []),
+    (filters.minExperience && filters.minExperience > 0) || (filters.maxExperience && filters.maxExperience < 30) ? 'exp' : null,
+  ].filter(Boolean).length;
+
+  const handleReset = () => {
+    if (activeCount === 0) return;
+    setIsResetting(true);
+    onClearAll();
+    setTimeout(() => setIsResetting(false), 450);
+  };
+
   return (
     <aside
       className="glass-panel"
@@ -96,16 +114,36 @@ export const FacetedSidebar: React.FC<FacetedSidebarProps> = ({
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
           <Filter size={18} style={{ color: 'var(--accent-primary)' }} />
           <h2 style={{ fontSize: '1rem', fontWeight: 700 }}>Filter Candidates</h2>
+          {activeCount > 0 && (
+            <span
+              className="badge badge-blue chip-animate"
+              style={{
+                fontSize: '0.7rem',
+                padding: '0.12rem 0.48rem',
+                fontWeight: 700,
+                borderRadius: 'var(--radius-full)',
+              }}
+            >
+              {activeCount}
+            </span>
+          )}
         </div>
 
         <button
           type="button"
-          onClick={onClearAll}
+          onClick={handleReset}
+          disabled={activeCount === 0}
           className="btn-ghost"
-          style={{ fontSize: '0.75rem', padding: '0.2rem 0.4rem' }}
-          title="Reset all filters"
+          style={{
+            fontSize: '0.75rem',
+            padding: '0.2rem 0.45rem',
+            opacity: activeCount === 0 ? 0.35 : 1,
+            cursor: activeCount === 0 ? 'default' : 'pointer',
+            transition: 'all 0.15s ease',
+          }}
+          title={activeCount === 0 ? 'No active filters' : 'Reset all filters'}
         >
-          <RotateCcw size={12} />
+          <RotateCcw size={12} className={isResetting ? 'spin-once' : ''} />
           <span>Reset</span>
         </button>
       </div>

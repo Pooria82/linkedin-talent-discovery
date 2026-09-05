@@ -13,23 +13,24 @@ export const ActiveFilters: React.FC<ActiveFiltersProps> = ({
   onRemoveFilter,
   onClearAll,
 }) => {
-  const chips: { key: keyof SearchParams; label: string; value?: string }[] = [];
+  const [removingId, setRemovingId] = React.useState<string | null>(null);
+  const chips: { key: keyof SearchParams; label: string; value?: string; id: string }[] = [];
 
   if (filters.jobTitle) {
-    chips.push({ key: 'jobTitle', label: `Role: ${filters.jobTitle}` });
+    chips.push({ key: 'jobTitle', label: `Role: ${filters.jobTitle}`, id: 'jobTitle' });
   }
   if (filters.company) {
-    chips.push({ key: 'company', label: `Company: ${filters.company}` });
+    chips.push({ key: 'company', label: `Company: ${filters.company}`, id: 'company' });
   }
   if (filters.industry) {
-    chips.push({ key: 'industry', label: `Industry: ${filters.industry}` });
+    chips.push({ key: 'industry', label: `Industry: ${filters.industry}`, id: 'industry' });
   }
   if (filters.country) {
-    chips.push({ key: 'country', label: `Location: ${filters.country}` });
+    chips.push({ key: 'country', label: `Location: ${filters.country}`, id: 'country' });
   }
   if (filters.skills && filters.skills.length > 0) {
     filters.skills.forEach((skill) => {
-      chips.push({ key: 'skills', label: `Skill: ${skill}`, value: skill });
+      chips.push({ key: 'skills', label: `Skill: ${skill}`, value: skill, id: `skill-${skill}` });
     });
   }
   if (
@@ -38,79 +39,96 @@ export const ActiveFilters: React.FC<ActiveFiltersProps> = ({
   ) {
     const min = filters.minExperience || 0;
     const max = filters.maxExperience !== undefined && filters.maxExperience < 30 ? `${filters.maxExperience} yrs` : '30+ yrs';
-    chips.push({ key: 'minExperience', label: `Exp: ${min} - ${max}` });
+    chips.push({ key: 'minExperience', label: `Exp: ${min} - ${max}`, id: 'experience' });
   }
 
-  if (chips.length === 0) return null;
+  const hasChips = chips.length > 0;
+
+  const handleChipRemove = (key: keyof SearchParams, value?: string, id?: string) => {
+    if (id) setRemovingId(id);
+    setTimeout(() => {
+      onRemoveFilter(key, value);
+      setRemovingId(null);
+    }, 150);
+  };
 
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        alignItems: 'center',
-        gap: '0.4rem',
-        padding: '0.6rem 0.8rem',
-        background: 'var(--bg-tertiary)',
-        borderRadius: 'var(--radius-md)',
-        marginBottom: '1rem',
-        border: '1px solid var(--border-subtle)',
-      }}
-    >
-      <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>
-        Active Filters:
-      </span>
-
-      {chips.map((chip, idx) => (
-        <span
-          key={`${chip.key}-${chip.value || idx}`}
-          className="badge badge-blue chip-animate"
+    <div className={`active-filters-collapse ${hasChips ? 'is-open' : ''}`}>
+      <div className="active-filters-inner">
+        <div
           style={{
-            display: 'inline-flex',
+            display: 'flex',
+            flexWrap: 'wrap',
             alignItems: 'center',
-            gap: '0.35rem',
-            padding: '0.25rem 0.6rem',
-            fontSize: '0.75rem',
-            borderRadius: 'var(--radius-full)',
+            gap: '0.4rem',
+            padding: '0.6rem 0.8rem',
+            background: 'var(--bg-tertiary)',
+            borderRadius: 'var(--radius-md)',
+            border: '1px solid var(--border-subtle)',
           }}
         >
-          <span>{chip.label}</span>
+          <span style={{ fontSize: '0.75rem', fontWeight: 600, color: 'var(--text-muted)' }}>
+            Active:
+          </span>
+
+          {chips.map((chip) => {
+            const isRemoving = removingId === chip.id;
+            return (
+              <span
+                key={chip.id}
+                className={`badge badge-blue chip-animate ${isRemoving ? 'chip-exit' : ''}`}
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '0.35rem',
+                  padding: '0.22rem 0.55rem',
+                  fontSize: '0.72rem',
+                  borderRadius: 'var(--radius-full)',
+                  transition: 'all 0.15s cubic-bezier(0.4, 0, 0.2, 1)',
+                  opacity: isRemoving ? 0 : 1,
+                  transform: isRemoving ? 'scale(0.8)' : 'scale(1)',
+                }}
+              >
+                <span>{chip.label}</span>
+                <button
+                  type="button"
+                  onClick={() => handleChipRemove(chip.key, chip.value, chip.id)}
+                  style={{
+                    background: 'none',
+                    border: 'none',
+                    color: 'inherit',
+                    cursor: 'pointer',
+                    display: 'flex',
+                    alignItems: 'center',
+                    padding: 0,
+                  }}
+                  title="Remove filter"
+                >
+                  <X size={12} />
+                </button>
+              </span>
+            );
+          })}
+
           <button
             type="button"
-            onClick={() => onRemoveFilter(chip.key, chip.value)}
+            onClick={onClearAll}
+            className="btn-ghost"
             style={{
-              background: 'none',
-              border: 'none',
-              color: 'inherit',
-              cursor: 'pointer',
-              display: 'flex',
+              fontSize: '0.72rem',
+              padding: '0.2rem 0.45rem',
+              color: 'var(--text-muted)',
+              marginLeft: 'auto',
+              display: 'inline-flex',
               alignItems: 'center',
-              padding: 0,
+              gap: '0.3rem',
             }}
-            title="Remove filter"
           >
-            <X size={12} />
+            <RotateCcw size={11} />
+            <span>Clear all</span>
           </button>
-        </span>
-      ))}
-
-      <button
-        type="button"
-        onClick={onClearAll}
-        className="btn-ghost"
-        style={{
-          fontSize: '0.75rem',
-          padding: '0.2rem 0.5rem',
-          color: 'var(--text-muted)',
-          marginLeft: 'auto',
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '0.3rem',
-        }}
-      >
-        <RotateCcw size={12} />
-        <span>Clear all</span>
-      </button>
+        </div>
+      </div>
     </div>
   );
 };

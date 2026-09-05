@@ -102,8 +102,8 @@ export const App: React.FC = () => {
               isLoading={isLoading}
             />
 
-            {/* Loading State */}
-            {isLoading && (
+            {/* Initial Loading Skeleton */}
+            {isLoading && !response && (
               <SkeletonLoader viewMode={viewMode} count={viewMode === 'grid' ? 6 : 8} />
             )}
 
@@ -124,43 +124,44 @@ export const App: React.FC = () => {
               />
             )}
 
-            {/* Results Grid View */}
-            {!isLoading && !error && profiles.length > 0 && viewMode === 'grid' && (
-              <div
-                style={{
-                  display: 'grid',
-                  gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-                  gap: '1.25rem',
-                  marginBottom: '1.5rem',
-                }}
-              >
-                {profiles.map((profile) => (
-                  <ProfileCard
-                    key={profile.id}
-                    profile={profile}
+            {/* Results Display with Smooth Refetching Transition */}
+            {profiles.length > 0 && (
+              <div className={`results-container ${isLoading ? 'is-refetching' : ''}`}>
+                {viewMode === 'grid' ? (
+                  <div
+                    style={{
+                      display: 'grid',
+                      gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+                      gap: '1.25rem',
+                      marginBottom: '1.5rem',
+                    }}
+                  >
+                    {profiles.map((profile) => (
+                      <ProfileCard
+                        key={profile.id}
+                        profile={profile}
+                        searchQuery={debouncedQuery}
+                        onSelect={selectProfile}
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <ProfileTable
+                    profiles={profiles}
                     searchQuery={debouncedQuery}
                     onSelect={selectProfile}
                   />
-                ))}
+                )}
+
+                {/* Pagination Controls */}
+                {response && response.pagination.totalItems > 0 && (
+                  <Pagination
+                    pagination={response.pagination}
+                    onPageChange={handlePageChange}
+                    onLimitChange={handleLimitChange}
+                  />
+                )}
               </div>
-            )}
-
-            {/* Results Table View */}
-            {!isLoading && !error && profiles.length > 0 && viewMode === 'table' && (
-              <ProfileTable
-                profiles={profiles}
-                searchQuery={debouncedQuery}
-                onSelect={selectProfile}
-              />
-            )}
-
-            {/* Pagination Controls */}
-            {!isLoading && !error && response && response.pagination.totalItems > 0 && (
-              <Pagination
-                pagination={response.pagination}
-                onPageChange={handlePageChange}
-                onLimitChange={handleLimitChange}
-              />
             )}
           </div>
         </div>
