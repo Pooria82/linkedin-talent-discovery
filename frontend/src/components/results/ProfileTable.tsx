@@ -1,5 +1,5 @@
-import React from 'react';
-import { ArrowRight, Briefcase } from 'lucide-react';
+import React, { useState } from 'react';
+import { ArrowRight, Briefcase, ChevronDown, ChevronUp } from 'lucide-react';
 import { ProfileSummary } from '../../types';
 import { HighlightText } from '../common/HighlightText';
 import {
@@ -23,6 +23,15 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
   searchQuery,
   onSelect,
 }) => {
+  const [expandedSkills, setExpandedSkills] = useState<Record<string, boolean>>({});
+
+  const toggleSkillExpansion = (profileId: string, e: React.MouseEvent) => {
+    e.stopPropagation();
+    setExpandedSkills((prev) => ({
+      ...prev,
+      [profileId]: !prev[profileId],
+    }));
+  };
   return (
     <div
       className="glass-panel"
@@ -51,13 +60,13 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
               letterSpacing: '0.05em',
             }}
           >
-            <th style={{ padding: '0.75rem 1rem' }}>Candidate</th>
-            <th style={{ padding: '0.75rem 1rem' }}>Title</th>
-            <th style={{ padding: '0.75rem 1rem' }}>Company</th>
-            <th style={{ padding: '0.75rem 1rem' }}>Location</th>
-            <th style={{ padding: '0.75rem 1rem' }}>Experience</th>
-            <th style={{ padding: '0.75rem 1rem' }}>Key Skills</th>
-            <th style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>Action</th>
+            <th style={{ padding: '0.85rem 1rem', minWidth: '220px' }}>Candidate</th>
+            <th style={{ padding: '0.85rem 1rem', minWidth: '180px' }}>Title</th>
+            <th style={{ padding: '0.85rem 1rem', minWidth: '160px' }}>Company</th>
+            <th style={{ padding: '0.85rem 1rem', minWidth: '160px' }}>Location</th>
+            <th style={{ padding: '0.85rem 1rem', minWidth: '120px' }}>Experience</th>
+            <th style={{ padding: '0.85rem 1rem', minWidth: '320px', width: '32%' }}>Key Skills</th>
+            <th style={{ padding: '0.85rem 1rem', minWidth: '70px', textAlign: 'right' }}>Action</th>
           </tr>
         </thead>
         <tbody>
@@ -65,7 +74,9 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
             const avatarBg = getAvatarColor(profile.fullName);
             const initials = getInitials(profile.fullName);
             const cleanSkills = getCleanSkills(profile.skills);
-            const displayedSkills = cleanSkills.slice(0, 3);
+            const isExpanded = !!expandedSkills[profile.id];
+            const displayedSkills = isExpanded ? cleanSkills : cleanSkills.slice(0, 4);
+            const remainingCount = cleanSkills.length - 4;
 
             const cleanTitle =
               profile.primaryJobTitle &&
@@ -93,39 +104,34 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
                   cursor: 'pointer',
                   transition: 'background var(--transition-fast)',
                 }}
-                onMouseEnter={(e) => {
-                  e.currentTarget.style.background = 'var(--bg-card-hover)';
-                }}
-                onMouseLeave={(e) => {
-                  e.currentTarget.style.background = 'transparent';
-                }}
               >
                 {/* Candidate Name & Avatar */}
-                <td style={{ padding: '0.75rem 1rem' }}>
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.65rem' }}>
+                <td style={{ padding: '0.85rem 1rem' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                     <div
                       style={{
-                        width: '36px',
-                        height: '36px',
+                        width: '38px',
+                        height: '38px',
                         borderRadius: 'var(--radius-full)',
                         background: avatarBg,
                         color: '#ffffff',
                         fontWeight: 700,
-                        fontSize: '0.8rem',
+                        fontSize: '0.85rem',
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
                         flexShrink: 0,
+                        boxShadow: '0 2px 5px rgba(0, 0, 0, 0.2)',
                       }}
                     >
                       {initials}
                     </div>
                     <div>
-                      <div style={{ fontWeight: 600, color: 'var(--text-primary)' }}>
+                      <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.9rem' }}>
                         <HighlightText text={profile.fullName} highlight={searchQuery} />
                       </div>
                       {profile.inferredSalaryRange && isValidSalary(profile.inferredSalaryRange) && (
-                        <div style={{ fontSize: '0.7rem', color: 'var(--badge-emerald-text)' }}>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--badge-emerald-text)', fontWeight: 600, marginTop: '2px' }}>
                           {formatSalary(profile.inferredSalaryRange)}
                         </div>
                       )}
@@ -134,22 +140,24 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
                 </td>
 
                 {/* Job Title */}
-                <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>
-                  <HighlightText
-                    text={cleanTitle}
-                    highlight={searchQuery}
-                  />
+                <td style={{ padding: '0.85rem 1rem', color: 'var(--text-secondary)' }}>
+                  <span title={cleanTitle} style={{ fontWeight: 500 }}>
+                    <HighlightText
+                      text={cleanTitle}
+                      highlight={searchQuery}
+                    />
+                  </span>
                 </td>
 
                 {/* Company */}
-                <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)' }}>
+                <td style={{ padding: '0.85rem 1rem', color: 'var(--text-secondary)' }}>
                   {cleanCompany ? (
                     <div>
-                      <span>{cleanCompany}</span>
+                      <span style={{ fontWeight: 500, color: 'var(--text-primary)' }} title={cleanCompany}>{cleanCompany}</span>
                       {profile.primaryCompanyIndustry &&
                         !profile.primaryCompanyIndustry.startsWith('[') &&
                         !profile.primaryCompanyIndustry.startsWith('{') && (
-                        <div style={{ fontSize: '0.7rem', color: 'var(--text-muted)' }}>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
                           {profile.primaryCompanyIndustry}
                         </div>
                       )}
@@ -160,15 +168,17 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
                 </td>
 
                 {/* Location */}
-                <td style={{ padding: '0.75rem 1rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-                  {formatLocation(profile.location)}
+                <td style={{ padding: '0.85rem 1rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
+                  <span title={formatLocation(profile.location)}>
+                    {formatLocation(profile.location)}
+                  </span>
                 </td>
 
                 {/* Experience */}
-                <td style={{ padding: '0.75rem 1rem', whiteSpace: 'nowrap' }}>
+                <td style={{ padding: '0.85rem 1rem', whiteSpace: 'nowrap' }}>
                   {profile.inferredYearsExperience !== undefined ? (
-                    <span className="badge badge-amber">
-                      <Briefcase size={11} />
+                    <span className="badge badge-amber" style={{ padding: '0.25rem 0.6rem', fontWeight: 600 }}>
+                      <Briefcase size={12} />
                       <span>{formatExperience(profile.inferredYearsExperience)}</span>
                     </span>
                   ) : (
@@ -176,28 +186,78 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
                   )}
                 </td>
 
-                {/* Skills */}
-                <td style={{ padding: '0.75rem 1rem' }}>
-                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.25rem' }}>
-                    {displayedSkills.map((s, idx) => (
-                      <span
-                        key={`${s}-${idx}`}
-                        className="badge badge-blue"
-                        style={{ fontSize: '0.7rem', padding: '0.1rem 0.35rem' }}
-                      >
-                        <HighlightText text={s} highlight={searchQuery} />
-                      </span>
-                    ))}
-                  </div>
+                {/* Key Skills */}
+                <td style={{ padding: '0.85rem 1rem' }}>
+                  {cleanSkills.length > 0 ? (
+                    <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '0.35rem' }}>
+                      {displayedSkills.map((s, idx) => (
+                        <span
+                          key={`${s}-${idx}`}
+                          className="badge badge-blue table-skill-pill"
+                          style={{
+                            fontSize: '0.75rem',
+                            padding: '0.22rem 0.6rem',
+                            borderRadius: 'var(--radius-full)',
+                            whiteSpace: 'nowrap',
+                            border: '1px solid rgba(59, 130, 246, 0.25)',
+                          }}
+                          title={s}
+                        >
+                          <HighlightText text={s} highlight={searchQuery} />
+                        </span>
+                      ))}
+
+                      {cleanSkills.length > 4 && (
+                        <button
+                          type="button"
+                          onClick={(e) => toggleSkillExpansion(profile.id, e)}
+                          className="badge table-skill-pill"
+                          style={{
+                            fontSize: '0.72rem',
+                            padding: '0.22rem 0.6rem',
+                            borderRadius: 'var(--radius-full)',
+                            background: isExpanded ? 'var(--bg-tertiary)' : 'var(--badge-purple-bg)',
+                            color: isExpanded ? 'var(--text-secondary)' : 'var(--badge-purple-text)',
+                            border: isExpanded ? '1px solid var(--border-subtle)' : '1px solid rgba(139, 92, 246, 0.35)',
+                            cursor: 'pointer',
+                            fontWeight: 600,
+                            whiteSpace: 'nowrap',
+                            display: 'inline-flex',
+                            alignItems: 'center',
+                            gap: '0.25rem',
+                          }}
+                          title={isExpanded ? 'Click to show fewer skills' : `Click to view all ${cleanSkills.length} skills`}
+                        >
+                          {isExpanded ? (
+                            <>
+                              <span>Show less</span>
+                              <ChevronUp size={12} />
+                            </>
+                          ) : (
+                            <>
+                              <span>+{remainingCount} more</span>
+                              <ChevronDown size={12} />
+                            </>
+                          )}
+                        </button>
+                      )}
+                    </div>
+                  ) : (
+                    <span style={{ color: 'var(--text-muted)', fontSize: '0.75rem' }}>Not specified</span>
+                  )}
                 </td>
 
                 {/* Action */}
-                <td style={{ padding: '0.75rem 1rem', textAlign: 'right' }}>
+                <td style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>
                   <button
                     type="button"
                     className="btn-ghost"
-                    style={{ padding: '0.25rem 0.5rem', color: 'var(--accent-primary)' }}
-                    title="View candidate details"
+                    style={{
+                      padding: '0.35rem 0.6rem',
+                      color: 'var(--accent-primary)',
+                      borderRadius: 'var(--radius-sm)',
+                    }}
+                    title="View candidate profile"
                   >
                     <ArrowRight size={16} />
                   </button>

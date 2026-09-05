@@ -64,7 +64,7 @@ export const ActiveFilters: React.FC<ActiveFiltersProps> = ({
       {chips.map((chip, idx) => (
         <span
           key={`${chip.key}-${chip.value || idx}`}
-          className="badge badge-blue"
+          className="badge badge-blue chip-animate"
           style={{
             display: 'inline-flex',
             alignItems: 'center',

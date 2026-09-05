@@ -415,7 +415,12 @@ class ElasticsearchService(BaseSearchEngine):
             return [
                 FacetBucket(key=str(b["key"]), count=int(b["doc_count"]))
                 for b in aggs.get(agg_key, {}).get("buckets", [])
-                if b.get("key") is not None and str(b["key"]).strip() != ""
+                if b.get("key") is not None
+                and str(b["key"]).strip() != ""
+                and str(b["key"]).strip() != "[]"
+                and not str(b["key"]).strip().startswith("{")
+                and not str(b["key"]).strip().startswith("[")
+                and len(str(b["key"]).strip()) < 60
             ]
 
         return FacetsData(

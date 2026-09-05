@@ -701,13 +701,19 @@ class SqliteSearchService(BaseSearchEngine):
                 SELECT LOWER(value) AS key, COUNT(*) AS count
                 FROM filtered, json_each(filtered.skills_json)
                 WHERE value IS NOT NULL AND trim(value) != ''
+                  AND value NOT LIKE '{{%' AND value NOT LIKE '[%'
+                  AND length(value) < 60
                 GROUP BY key
                 ORDER BY count DESC
                 LIMIT 25;
                 """,
                 count_params,
             )
-            skills = [FacetBucket(key=str(r["key"]), count=int(r["count"])) for r in cursor.fetchall()]
+            skills = [
+                FacetBucket(key=str(r["key"]), count=int(r["count"]))
+                for r in cursor.fetchall()
+                if not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
+            ]
 
             # 6. Job Titles
             cursor.execute(
@@ -716,13 +722,19 @@ class SqliteSearchService(BaseSearchEngine):
                 SELECT primary_job_title AS key, COUNT(*) AS count
                 FROM filtered
                 WHERE primary_job_title IS NOT NULL AND trim(primary_job_title) != ''
+                  AND primary_job_title NOT LIKE '{{%' AND primary_job_title NOT LIKE '[%'
+                  AND primary_job_title != '[]'
                 GROUP BY primary_job_title
                 ORDER BY count DESC
                 LIMIT 15;
                 """,
                 count_params,
             )
-            job_titles = [FacetBucket(key=str(r["key"]), count=int(r["count"])) for r in cursor.fetchall()]
+            job_titles = [
+                FacetBucket(key=str(r["key"]), count=int(r["count"]))
+                for r in cursor.fetchall()
+                if str(r["key"]) != "[]" and not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
+            ]
 
             # 7. Companies
             cursor.execute(
@@ -731,13 +743,19 @@ class SqliteSearchService(BaseSearchEngine):
                 SELECT primary_company_name AS key, COUNT(*) AS count
                 FROM filtered
                 WHERE primary_company_name IS NOT NULL AND trim(primary_company_name) != ''
+                  AND primary_company_name NOT LIKE '{{%' AND primary_company_name NOT LIKE '[%'
+                  AND primary_company_name != '[]'
                 GROUP BY primary_company_name
                 ORDER BY count DESC
                 LIMIT 15;
                 """,
                 count_params,
             )
-            companies = [FacetBucket(key=str(r["key"]), count=int(r["count"])) for r in cursor.fetchall()]
+            companies = [
+                FacetBucket(key=str(r["key"]), count=int(r["count"]))
+                for r in cursor.fetchall()
+                if str(r["key"]) != "[]" and not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
+            ]
 
         return FacetsResponse(
             facets=FacetsData(

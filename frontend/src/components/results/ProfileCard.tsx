@@ -201,19 +201,30 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
             {displayedSkills.map((skill, index) => (
               <span
                 key={`${skill}-${index}`}
-                className="badge badge-blue"
-                style={{ fontSize: '0.7rem', padding: '0.15rem 0.45rem' }}
+                className="badge badge-blue table-skill-pill"
+                style={{
+                  fontSize: '0.72rem',
+                  padding: '0.18rem 0.5rem',
+                  borderRadius: 'var(--radius-full)',
+                  border: '1px solid rgba(59, 130, 246, 0.25)',
+                }}
+                title={skill}
               >
                 <HighlightText text={skill} highlight={searchQuery} />
               </span>
             ))}
             {remainingSkillsCount > 0 && (
               <span
+                className="badge badge-purple table-skill-pill"
                 style={{
-                  fontSize: '0.7rem',
-                  color: 'var(--text-muted)',
-                  padding: '0.15rem 0.35rem',
+                  fontSize: '0.72rem',
+                  padding: '0.18rem 0.5rem',
+                  borderRadius: 'var(--radius-full)',
+                  border: '1px solid rgba(139, 92, 246, 0.3)',
+                  fontWeight: 600,
+                  cursor: 'pointer',
                 }}
+                title={`Additional skills:\n${cleanSkills.slice(4).join(', ')}`}
               >
                 +{remainingSkillsCount} more
               </span>

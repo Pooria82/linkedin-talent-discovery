@@ -184,7 +184,7 @@ export const OmniSearchBar: React.FC<OmniSearchBarProps> = ({
       {/* Dropdown for Recent Searches & Suggestions */}
       {isOpen && (
         <div
-          className="glass-panel animate-fade-in"
+          className="glass-panel dropdown-animate"
           style={{
             position: 'absolute',
             top: 'calc(100% + 8px)',

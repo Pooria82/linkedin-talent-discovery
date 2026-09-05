@@ -290,12 +290,98 @@ mark.highlight {
   }
 }
 
+@keyframes scaleDownFadeIn {
+  from {
+    opacity: 0;
+    transform: translateY(-8px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes chipPopIn {
+  from {
+    opacity: 0;
+    transform: scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
 .animate-fade-in {
   animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
 }
 
 .animate-slide-in-right {
   animation: slideInRight 0.3s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.dropdown-animate {
+  animation: scaleDownFadeIn 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+  transform-origin: top center;
+}
+
+.chip-animate {
+  animation: chipPopIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* ==========================================================================
+   Smooth Accordion Animation System (Zero-jank Grid Technique)
+   ========================================================================== */
+
+.accordion-collapse {
+  display: grid;
+  grid-template-rows: 0fr;
+  opacity: 0;
+  transition: grid-template-rows 280ms cubic-bezier(0.4, 0, 0.2, 1),
+              opacity 220ms cubic-bezier(0.4, 0, 0.2, 1),
+              margin 240ms ease;
+  overflow: hidden;
+  margin-top: 0;
+}
+
+.accordion-collapse.is-open {
+  grid-template-rows: 1fr;
+  opacity: 1;
+  margin-top: 0.5rem;
+}
+
+.accordion-inner {
+  min-height: 0;
+  overflow: hidden;
+}
+
+.accordion-chevron {
+  transition: transform 260ms cubic-bezier(0.4, 0, 0.2, 1), color 0.15s ease;
+}
+
+.accordion-chevron.is-open {
+  transform: rotate(180deg);
+}
+
+/* Table Row & Cell Enhancements */
+.table-row-hover {
+  transition: background 0.15s ease, transform 0.15s ease;
+}
+
+.table-row-hover:hover {
+  background: var(--bg-card-hover) !important;
+}
+
+.table-skill-pill {
+  transition: all 0.15s ease;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+}
+
+.table-skill-pill:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 2px 6px rgba(59, 130, 246, 0.25);
 }
 
 /* Custom Scrollbars */
@@ -316,3 +402,4 @@ mark.highlight {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--text-muted);
 }
+

@@ -1,5 +1,5 @@
 import React, { useState } from 'react';
-import { ChevronDown, ChevronUp, Search } from 'lucide-react';
+import { ChevronDown, Search } from 'lucide-react';
 import { FacetBucket } from '../../types';
 
 interface FacetGroupProps {
@@ -10,6 +10,15 @@ interface FacetGroupProps {
   searchable?: boolean;
   defaultOpen?: boolean;
   initialLimit?: number;
+}
+
+function isValidFacetKey(key: string): boolean {
+  if (!key) return false;
+  const k = key.trim();
+  if (k.startsWith('{') || k.startsWith('[') || k.includes("{'") || k.includes('{"')) return false;
+  if (k === '[]' || k === '{}' || k.toLowerCase() === 'unknown' || k.toLowerCase() === 'none') return false;
+  if (k.length > 60) return false;
+  return true;
 }
 
 function cleanFacetKey(key: string): string {
@@ -37,8 +46,9 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
   const [isExpanded, setIsExpanded] = useState(false);
 
   const validBuckets = buckets
+    .filter((b) => isValidFacetKey(b.key))
     .map((b) => ({ ...b, displayKey: cleanFacetKey(b.key) }))
-    .filter((b) => b.displayKey && b.displayKey !== '[]' && b.displayKey.toLowerCase() !== 'unknown');
+    .filter((b) => isValidFacetKey(b.displayKey));
 
   const filteredBuckets = validBuckets.filter((b) =>
     b.displayKey.toLowerCase().includes(searchTerm.toLowerCase().trim())
@@ -60,7 +70,7 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
         marginBottom: '0.85rem',
       }}
     >
-      {/* Header */}
+      {/* Header Button with Smooth Interaction */}
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
@@ -71,13 +81,22 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
           width: '100%',
           background: 'none',
           border: 'none',
-          padding: '0.35rem 0',
+          padding: '0.4rem 0.2rem',
+          borderRadius: 'var(--radius-xs)',
           cursor: 'pointer',
           color: 'var(--text-primary)',
           fontWeight: 600,
           fontSize: '0.875rem',
           textAlign: 'left',
+          transition: 'color 0.15s ease',
         }}
+        onMouseEnter={(e) => {
+          e.currentTarget.style.color = 'var(--accent-primary)';
+        }}
+        onMouseLeave={(e) => {
+          e.currentTarget.style.color = 'var(--text-primary)';
+        }}
+        aria-expanded={isOpen}
       >
         <span>{title}</span>
         <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
@@ -88,8 +107,9 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
                 color: '#ffffff',
                 fontSize: '0.7rem',
                 fontWeight: 700,
-                width: '18px',
+                minWidth: '18px',
                 height: '18px',
+                padding: '0 4px',
                 borderRadius: '9999px',
                 display: 'flex',
                 alignItems: 'center',
@@ -99,25 +119,31 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
               {selectedValues.length}
             </span>
           )}
-          {isOpen ? <ChevronUp size={16} color="var(--text-muted)" /> : <ChevronDown size={16} color="var(--text-muted)" />}
+          <ChevronDown
+            size={16}
+            className={`accordion-chevron ${isOpen ? 'is-open' : ''}`}
+            style={{ color: 'var(--text-muted)' }}
+          />
         </div>
       </button>
 
-      {/* Body */}
-      {isOpen && (
-        <div style={{ marginTop: '0.5rem' }}>
+      {/* Animated Accordion Body */}
+      <div className={`accordion-collapse ${isOpen ? 'is-open' : ''}`}>
+        <div className="accordion-inner">
           {/* Search within facet */}
-          {searchable && buckets.length > 6 && (
+          {searchable && validBuckets.length > 6 && (
             <div
               style={{
                 display: 'flex',
                 alignItems: 'center',
                 gap: '0.4rem',
-                padding: '0.3rem 0.5rem',
+                padding: '0.35rem 0.55rem',
                 background: 'var(--bg-tertiary)',
                 borderRadius: 'var(--radius-sm)',
+                marginTop: '0.35rem',
                 marginBottom: '0.5rem',
                 border: '1px solid var(--border-subtle)',
+                transition: 'border-color 0.15s ease, box-shadow 0.15s ease',
               }}
             >
               <Search size={13} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
@@ -139,7 +165,7 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
           )}
 
           {/* List of buckets */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.3rem' }}>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', marginTop: '0.35rem' }}>
             {displayedBuckets.map((bucket) => {
               const isSelected = selectedValues.includes(bucket.key);
               return (
@@ -153,11 +179,17 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
                     color: isSelected ? 'var(--text-primary)' : 'var(--text-secondary)',
                     fontWeight: isSelected ? 600 : 400,
                     cursor: 'pointer',
-                    padding: '0.25rem 0.35rem',
+                    padding: '0.28rem 0.4rem',
                     borderRadius: 'var(--radius-xs)',
                     background: isSelected ? 'var(--bg-tertiary)' : 'transparent',
                     userSelect: 'none',
-                    transition: 'background 0.1s ease',
+                    transition: 'all 0.12s ease',
+                  }}
+                  onMouseEnter={(e) => {
+                    if (!isSelected) e.currentTarget.style.background = 'var(--border-subtle)';
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!isSelected) e.currentTarget.style.background = 'transparent';
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', overflow: 'hidden' }}>
@@ -186,10 +218,11 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
                     style={{
                       fontSize: '0.7rem',
                       color: isSelected ? 'var(--accent-primary)' : 'var(--text-muted)',
-                      padding: '0.1rem 0.35rem',
+                      padding: '0.1rem 0.4rem',
                       background: isSelected ? 'var(--badge-blue-bg)' : 'var(--bg-primary)',
                       borderRadius: 'var(--radius-sm)',
                       flexShrink: 0,
+                      fontWeight: 600,
                     }}
                   >
                     {bucket.count}
@@ -199,7 +232,7 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
             })}
 
             {displayedBuckets.length === 0 && (
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', padding: '0.25rem' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', padding: '0.4rem' }}>
                 No matches found
               </span>
             )}
@@ -217,16 +250,19 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
                 fontSize: '0.75rem',
                 fontWeight: 600,
                 cursor: 'pointer',
-                marginTop: '0.4rem',
-                padding: '0.2rem 0',
+                marginTop: '0.45rem',
+                padding: '0.25rem 0',
                 display: 'block',
+                transition: 'opacity 0.15s ease',
               }}
+              onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.8')}
+              onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
             >
               {isExpanded ? 'Show less' : `+ Show ${filteredBuckets.length - initialLimit} more`}
             </button>
           )}
         </div>
-      )}
+      </div>
     </div>
   );
 };
