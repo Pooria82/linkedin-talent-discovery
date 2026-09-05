@@ -4,7 +4,9 @@ Observability and security middleware components.
 Provides:
 - RequestTracingMiddleware: Correlation ID generation/propagation, latency measurement,
   and structured access logging.
-- SecurityHeadersMiddleware: Defensive HTTP response headers mitigating common web vulnerabilities.
+- SecurityHeadersMiddleware: Defensive HTTP response headers (CSP, HSTS, X-Content-Type-Options,
+  Permissions-Policy) mitigating common web vulnerabilities.
+- RateLimitMiddleware: Sliding-window rate limiter per client IP protecting against brute-force and DoS.
 
 Documentation references:
 - FastAPI Middleware: https://fastapi.tiangolo.com/tutorial/middleware/
@@ -18,9 +20,14 @@ import time
 import uuid
 from starlette.middleware.base import BaseHTTPMiddleware, RequestResponseEndpoint
 from starlette.requests import Request
-from starlette.responses import Response
+from starlette.responses import JSONResponse, Response
+
+from app.core.security import RateLimitExceeded, SlidingWindowRateLimiter
 
 logger = logging.getLogger("app.access")
+
+# Global singleton rate limiter instance
+global_rate_limiter = SlidingWindowRateLimiter(default_limit=120, window_seconds=60)
 
 
 class RequestTracingMiddleware(BaseHTTPMiddleware):
@@ -76,15 +83,67 @@ class RequestTracingMiddleware(BaseHTTPMiddleware):
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """
     Middleware that enforces baseline defense-in-depth security response headers
-    protecting against MIME sniffing, clickjacking, and XSS.
+    protecting against MIME sniffing, clickjacking, XSS, and unauthorized feature access.
     """
 
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         response = await call_next(request)
 
+        # Anti-sniffing & framing defenses
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["X-XSS-Protection"] = "1; mode=block"
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
 
+        # Content-Security-Policy
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            "img-src 'self' data: https:; "
+            "style-src 'self' 'unsafe-inline'; "
+            "script-src 'self'; "
+            "connect-src 'self' http: https: ws:;"
+        )
+
+        # Permissions Policy restricting unused browser APIs
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+
         return response
+
+
+class RateLimitMiddleware(BaseHTTPMiddleware):
+    """
+    Sliding-window rate limiter per client IP address.
+    Applies stricter limits to resource-heavy endpoints (e.g. /ingest).
+    """
+
+    def __init__(self, app, limiter: SlidingWindowRateLimiter = global_rate_limiter) -> None:
+        super().__init__(app)
+        self.limiter = limiter
+
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        # Ignore docs and openapi schemas from rate limiting
+        path = request.url.path
+        if path.startswith("/docs") or path.startswith("/openapi.json") or path.startswith("/redoc"):
+            return await call_next(request)
+
+        client_ip = request.client.host if request.client else "unknown"
+
+        # Stricter quota on data ingestion (15 req/min) vs standard endpoints (self.limiter.default_limit)
+        limit = min(15, self.limiter.default_limit) if "/ingest" in path else self.limiter.default_limit
+
+        if not self.limiter.is_allowed(client_ip, limit=limit):
+            retry_after = self.limiter.get_retry_after(client_ip)
+            logger.warning("Rate limit exceeded for client %s on %s", client_ip, path)
+            return JSONResponse(
+                status_code=429,
+                content={
+                    "error": {
+                        "code": "TOO_MANY_REQUESTS",
+                        "message": f"Rate limit exceeded. Please retry in {retry_after} seconds.",
+                        "details": {"retryAfter": retry_after},
+                    }
+                },
+                headers={"Retry-After": str(retry_after)},
+            )
+
+        return await call_next(request)

@@ -11,6 +11,7 @@ Documentation references:
 from typing import Optional
 from fastapi import APIRouter, Header, HTTPException, Path, Query, status
 
+from app.core.security import validate_safe_id
 from app.models.profile import CanonicalProfile
 from app.services.search.strategy import search_manager
 
@@ -23,6 +24,9 @@ router = APIRouter()
     summary="Get Profile Details",
     description="Retrieve the complete canonical profile data by unique identifier.",
     responses={
+        400: {
+            "description": "Invalid identifier or path traversal detected",
+        },
         404: {
             "description": "Profile not found",
             "content": {
@@ -36,22 +40,24 @@ router = APIRouter()
                     }
                 }
             },
-        }
+        },
     },
 )
 async def get_profile_by_id(
-    id: str = Path(..., description="Unique profile identifier"),
-    engine: Optional[str] = Query(None, description="Engine override: elasticsearch, database, or auto"),
-    x_search_engine: Optional[str] = Header(None, alias="X-Search-Engine", description="Engine override header"),
+    id: str = Path(..., min_length=1, max_length=128, description="Unique profile identifier"),
+    engine: Optional[str] = Query(None, max_length=50, description="Engine override: elasticsearch, database, or auto"),
+    x_search_engine: Optional[str] = Header(None, alias="X-Search-Engine", max_length=50, description="Engine override header"),
 ) -> CanonicalProfile:
-    """Retrieve full canonical profile by ID with fallback support."""
+    """Retrieve full canonical profile by ID with input hardening and fallback support."""
+    safe_id = validate_safe_id(id)
+
     effective_engine = x_search_engine or engine
-    profile = search_manager.get_profile(id, engine=effective_engine)
+    profile = search_manager.get_profile(safe_id, engine=effective_engine)
 
     if profile is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Profile with id '{id}' was not found.",
+            detail=f"Profile with id '{safe_id}' was not found.",
         )
 
     return profile

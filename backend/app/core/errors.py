@@ -16,11 +16,13 @@ Documentation references:
 """
 
 import logging
-from typing import Any, Dict
-from fastapi import FastAPI, Request, status
+from typing import Any, Dict, List
+from fastapi import FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
+
+from app.core.security import RateLimitExceeded
 
 logger = logging.getLogger("app.errors")
 
@@ -67,7 +69,15 @@ async def http_exception_handler(request: Request, exc: StarletteHTTPException) 
 
 async def validation_exception_handler(request: Request, exc: RequestValidationError) -> JSONResponse:
     """Standardized handler for Pydantic input validation failures."""
-    details: Any = exc.errors()
+    formatted_details: List[Dict[str, Any]] = []
+    for err in exc.errors():
+        loc_str = " -> ".join(str(x) for x in err.get("loc", []))
+        formatted_details.append({
+            "field": str(err.get("loc", ["unknown"])[-1]),
+            "location": loc_str,
+            "message": err.get("msg", "Invalid parameter"),
+            "type": err.get("type", "value_error"),
+        })
 
     return JSONResponse(
         status_code=422,
@@ -75,9 +85,52 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
             "error": {
                 "code": "VALIDATION_ERROR",
                 "message": "Input validation failed for request parameters or body.",
-                "details": details,
+                "details": formatted_details,
             }
         },
+    )
+
+
+async def value_error_handler(request: Request, exc: ValueError) -> JSONResponse:
+    """Handle boundary validation failures (e.g. invalid ID format, path traversal)."""
+    return JSONResponse(
+        status_code=400,
+        content={
+            "error": {
+                "code": "BAD_REQUEST",
+                "message": str(exc),
+                "details": None,
+            }
+        },
+    )
+
+
+async def key_error_handler(request: Request, exc: KeyError) -> JSONResponse:
+    """Handle missing key parameters cleanly."""
+    return JSONResponse(
+        status_code=400,
+        content={
+            "error": {
+                "code": "BAD_REQUEST",
+                "message": f"Missing required parameter: {str(exc)}",
+                "details": None,
+            }
+        },
+    )
+
+
+async def rate_limit_handler(request: Request, exc: RateLimitExceeded) -> JSONResponse:
+    """Handle rate limit breach with Retry-After header."""
+    return JSONResponse(
+        status_code=429,
+        content={
+            "error": {
+                "code": "TOO_MANY_REQUESTS",
+                "message": exc.message,
+                "details": {"retryAfter": exc.retry_after},
+            }
+        },
+        headers={"Retry-After": str(exc.retry_after)},
     )
 
 
@@ -87,7 +140,7 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
     logger.exception("Unhandled server exception for request %s: %s", request_id, exc)
 
     return JSONResponse(
-        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        status_code=500,
         content={
             "error": {
                 "code": "INTERNAL_SERVER_ERROR",
@@ -102,4 +155,7 @@ def register_error_handlers(app: FastAPI) -> None:
     """Register custom exception handlers with the FastAPI application."""
     app.add_exception_handler(StarletteHTTPException, http_exception_handler)
     app.add_exception_handler(RequestValidationError, validation_exception_handler)
+    app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
+    app.add_exception_handler(ValueError, value_error_handler)
+    app.add_exception_handler(KeyError, key_error_handler)
     app.add_exception_handler(Exception, unhandled_exception_handler)

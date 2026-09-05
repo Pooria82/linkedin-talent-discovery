@@ -14,7 +14,11 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.router import api_router
 from app.core.config import settings
 from app.core.errors import register_error_handlers
-from app.core.middleware import RequestTracingMiddleware, SecurityHeadersMiddleware
+from app.core.middleware import (
+    RateLimitMiddleware,
+    RequestTracingMiddleware,
+    SecurityHeadersMiddleware,
+)
 from app.etl.parser import MultiFormatParser
 from app.etl.sanitizer import ProfileSanitizer
 from app.services.search.strategy import search_manager
@@ -69,20 +73,25 @@ app = FastAPI(
     version="1.0.0",
     lifespan=lifespan,
 )
+# 1. Rate Limiting Middleware
+app.add_middleware(RateLimitMiddleware)
 
-# 1. Security Headers Middleware
+# 2. Security Headers Middleware
 app.add_middleware(SecurityHeadersMiddleware)
 
-# 2. Observability & Tracing Middleware
+# 3. Observability & Tracing Middleware
 app.add_middleware(RequestTracingMiddleware)
 
-# 3. CORS Configuration
+# 4. Defensive CORS Configuration
 if settings.cors_origins:
+    origins = [str(origin) for origin in settings.cors_origins]
+    # Restrict credentials if wildcard is configured to prevent CORS misconfiguration vulnerability
+    has_wildcard = "*" in origins
     app.add_middleware(
         CORSMiddleware,
-        allow_origins=[str(origin) for origin in settings.cors_origins],
-        allow_credentials=True,
-        allow_methods=["*"],
+        allow_origins=origins,
+        allow_credentials=not has_wildcard,
+        allow_methods=["GET", "POST", "PUT", "DELETE", "OPTIONS", "HEAD"],
         allow_headers=["*"],
     )
 

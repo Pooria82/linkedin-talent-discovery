@@ -14,6 +14,7 @@ Documentation references:
 from typing import Any, Dict, Optional
 from fastapi import APIRouter, Header, Query
 
+from app.core.security import sanitize_text
 from app.models.profile import FacetsResponse, SearchResponse
 from app.services.search.strategy import search_manager
 
@@ -37,28 +38,35 @@ def build_filter_dict(
     lon: Optional[float] = None,
     radius_km: Optional[float] = None,
 ) -> Dict[str, Any]:
-    """Assemble structured query filter dictionary from request parameters."""
+    """Assemble and sanitize structured query filter dictionary from request parameters."""
     filters: Dict[str, Any] = {}
 
     if skills:
-        parsed_skills = [s.strip() for s in skills.split(",") if s.strip()]
-        if parsed_skills:
-            filters["skills"] = parsed_skills
+        cleaned_skills = sanitize_text(skills, max_len=500)
+        if cleaned_skills:
+            parsed = [s.strip() for s in cleaned_skills.split(",") if s.strip()]
+            if parsed:
+                filters["skills"] = parsed
 
-    if job_title:
-        filters["job_title"] = job_title.strip()
+    cleaned_title = sanitize_text(job_title, max_len=150)
+    if cleaned_title:
+        filters["job_title"] = cleaned_title
 
-    if company:
-        filters["company"] = company.strip()
+    cleaned_company = sanitize_text(company, max_len=150)
+    if cleaned_company:
+        filters["company"] = cleaned_company
 
-    if industry:
-        filters["industry"] = industry.strip()
+    cleaned_industry = sanitize_text(industry, max_len=150)
+    if cleaned_industry:
+        filters["industry"] = cleaned_industry
 
-    if country:
-        filters["country"] = country.strip()
+    cleaned_country = sanitize_text(country, max_len=100)
+    if cleaned_country:
+        filters["country"] = cleaned_country
 
-    if locality:
-        filters["locality"] = locality.strip()
+    cleaned_locality = sanitize_text(locality, max_len=100)
+    if cleaned_locality:
+        filters["locality"] = cleaned_locality
 
     if min_experience is not None:
         filters["min_experience"] = min_experience
@@ -72,11 +80,13 @@ def build_filter_dict(
     if salary_max is not None:
         filters["salary_max"] = salary_max
 
-    if gender:
-        filters["gender"] = gender.strip()
+    cleaned_gender = sanitize_text(gender, max_len=50)
+    if cleaned_gender:
+        filters["gender"] = cleaned_gender
 
-    if experience_tier:
-        filters["experience_tier"] = experience_tier.strip()
+    cleaned_tier = sanitize_text(experience_tier, max_len=100)
+    if cleaned_tier:
+        filters["experience_tier"] = cleaned_tier
 
     if lat is not None and lon is not None:
         filters["location"] = {
@@ -95,19 +105,19 @@ def build_filter_dict(
     description="Full-text and faceted search across profiles with highlights, pagination, and sorting.",
 )
 async def search_profiles(
-    q: Optional[str] = Query(None, description="Full-text search keyword"),
-    skills: Optional[str] = Query(None, description="Comma-separated skill names (e.g. 'Python,Docker')"),
-    job_title: Optional[str] = Query(None, alias="jobTitle", description="Primary or historical job title"),
-    company: Optional[str] = Query(None, description="Company name filter"),
-    industry: Optional[str] = Query(None, description="Industry sector filter"),
-    country: Optional[str] = Query(None, description="Country filter"),
-    locality: Optional[str] = Query(None, description="City / locality filter"),
+    q: Optional[str] = Query(None, max_length=250, description="Full-text search keyword"),
+    skills: Optional[str] = Query(None, max_length=500, description="Comma-separated skill names (e.g. 'Python,Docker')"),
+    job_title: Optional[str] = Query(None, alias="jobTitle", max_length=150, description="Primary or historical job title"),
+    company: Optional[str] = Query(None, max_length=150, description="Company name filter"),
+    industry: Optional[str] = Query(None, max_length=150, description="Industry sector filter"),
+    country: Optional[str] = Query(None, max_length=100, description="Country filter"),
+    locality: Optional[str] = Query(None, max_length=100, description="City / locality filter"),
     min_experience: Optional[float] = Query(None, alias="minExperience", ge=0, description="Minimum experience years"),
     max_experience: Optional[float] = Query(None, alias="maxExperience", ge=0, description="Maximum experience years"),
     salary_min: Optional[float] = Query(None, alias="salaryMin", ge=0, description="Minimum inferred salary"),
     salary_max: Optional[float] = Query(None, alias="salaryMax", ge=0, description="Maximum inferred salary"),
-    gender: Optional[str] = Query(None, description="Gender filter"),
-    experience_tier: Optional[str] = Query(None, alias="experienceTier", description="Experience tier (junior, mid, senior, lead, executive)"),
+    gender: Optional[str] = Query(None, max_length=50, description="Gender filter"),
+    experience_tier: Optional[str] = Query(None, alias="experienceTier", max_length=100, description="Experience tier"),
     lat: Optional[float] = Query(None, ge=-90, le=90, description="Latitude for geo-distance search"),
     lon: Optional[float] = Query(None, ge=-180, le=180, description="Longitude for geo-distance search"),
     radius_km: Optional[float] = Query(None, alias="radiusKm", gt=0, description="Radius in kilometers"),
@@ -116,10 +126,12 @@ async def search_profiles(
     page: int = Query(1, ge=1, description="Page number (1-based)"),
     limit: int = Query(20, ge=1, le=100, description="Page size limit (1-100)"),
     include_facets: bool = Query(True, alias="includeFacets", description="Whether to include aggregations"),
-    engine: Optional[str] = Query(None, description="Engine override: elasticsearch, database, or auto"),
-    x_search_engine: Optional[str] = Header(None, alias="X-Search-Engine", description="Engine override header"),
+    engine: Optional[str] = Query(None, max_length=50, description="Engine override: elasticsearch, database, or auto"),
+    x_search_engine: Optional[str] = Header(None, alias="X-Search-Engine", max_length=50, description="Engine override header"),
 ) -> SearchResponse:
     """Execute profile search with specified query, filters, sorting, and pagination."""
+    sanitized_q = sanitize_text(q, max_len=250)
+
     filters = build_filter_dict(
         skills=skills,
         job_title=job_title,
@@ -141,7 +153,7 @@ async def search_profiles(
     effective_engine = x_search_engine or engine
 
     return search_manager.search(
-        query=q,
+        query=sanitized_q,
         filters=filters,
         page=page,
         limit=limit,
@@ -159,26 +171,28 @@ async def search_profiles(
     description="Retrieve dynamic aggregation distributions and counts for sidebar filters.",
 )
 async def get_filter_facets(
-    q: Optional[str] = Query(None, description="Full-text search keyword"),
-    skills: Optional[str] = Query(None, description="Comma-separated skill names"),
-    job_title: Optional[str] = Query(None, alias="jobTitle", description="Job title filter"),
-    company: Optional[str] = Query(None, description="Company name filter"),
-    industry: Optional[str] = Query(None, description="Industry sector filter"),
-    country: Optional[str] = Query(None, description="Country filter"),
-    locality: Optional[str] = Query(None, description="City / locality filter"),
+    q: Optional[str] = Query(None, max_length=250, description="Full-text search keyword"),
+    skills: Optional[str] = Query(None, max_length=500, description="Comma-separated skill names"),
+    job_title: Optional[str] = Query(None, alias="jobTitle", max_length=150, description="Job title filter"),
+    company: Optional[str] = Query(None, max_length=150, description="Company name filter"),
+    industry: Optional[str] = Query(None, max_length=150, description="Industry sector filter"),
+    country: Optional[str] = Query(None, max_length=100, description="Country filter"),
+    locality: Optional[str] = Query(None, max_length=100, description="City / locality filter"),
     min_experience: Optional[float] = Query(None, alias="minExperience", ge=0),
     max_experience: Optional[float] = Query(None, alias="maxExperience", ge=0),
     salary_min: Optional[float] = Query(None, alias="salaryMin", ge=0),
     salary_max: Optional[float] = Query(None, alias="salaryMax", ge=0),
-    gender: Optional[str] = Query(None),
-    experience_tier: Optional[str] = Query(None, alias="experienceTier"),
+    gender: Optional[str] = Query(None, max_length=50),
+    experience_tier: Optional[str] = Query(None, alias="experienceTier", max_length=100),
     lat: Optional[float] = Query(None, ge=-90, le=90),
     lon: Optional[float] = Query(None, ge=-180, le=180),
     radius_km: Optional[float] = Query(None, alias="radiusKm", gt=0),
-    engine: Optional[str] = Query(None, description="Engine override: elasticsearch, database, or auto"),
-    x_search_engine: Optional[str] = Header(None, alias="X-Search-Engine", description="Engine override header"),
+    engine: Optional[str] = Query(None, max_length=50, description="Engine override: elasticsearch, database, or auto"),
+    x_search_engine: Optional[str] = Header(None, alias="X-Search-Engine", max_length=50, description="Engine override header"),
 ) -> FacetsResponse:
     """Compute and return facet counts matching current query parameters."""
+    sanitized_q = sanitize_text(q, max_len=250)
+
     filters = build_filter_dict(
         skills=skills,
         job_title=job_title,
@@ -200,7 +214,7 @@ async def get_filter_facets(
     effective_engine = x_search_engine or engine
 
     return search_manager.get_facets(
-        query=q,
+        query=sanitized_q,
         filters=filters,
         engine=effective_engine,
     )
