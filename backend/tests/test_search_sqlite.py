@@ -391,11 +391,16 @@ class TestSqliteFacetsAndAutocomplete:
         assert len(resp.facets.industries) >= 1
 
     def test_standalone_get_facets(self, sqlite_service: SqliteSearchService):
+        # Disjunctive faceting preserves alternative options in the same dimension
         facets_resp = sqlite_service.get_facets(filters={"country": "United Kingdom"})
         facets = facets_resp.facets
-        assert len(facets.countries) == 1
-        assert facets.countries[0].key == "United Kingdom"
-        assert facets.countries[0].count == 2
+        uk_bucket = next((b for b in facets.countries if b.key == "United Kingdom"), None)
+        assert uk_bucket is not None
+        assert uk_bucket.count == 2
+        # Alternative country options remain visible with disjunctive faceting
+        assert any(b.key == "United States" for b in facets.countries)
+        # Cross-dimension facets reflect the active country filter
+        assert len(facets.industries) >= 1
 
     def test_autocomplete_people(self, sqlite_service: SqliteSearchService):
         suggestions = sqlite_service.autocomplete("Ada", limit=5)

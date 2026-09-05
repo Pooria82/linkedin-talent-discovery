@@ -593,39 +593,66 @@ class SqliteSearchService(BaseSearchEngine):
             facets=facets_data,
         )
 
-    def get_facets(
+    def _build_filtered_cte(
         self,
         query: Optional[str] = None,
         filters: Optional[Dict[str, Any]] = None,
-    ) -> FacetsResponse:
-        """Calculate dynamic faceted aggregations in SQL matching the search criteria."""
+        exclude_filter_keys: Optional[List[str]] = None,
+    ) -> Tuple[str, List[Any]]:
+        """Construct dimension-specific CTE excluding specified filters for disjunctive faceting."""
+        effective_filters = dict(filters) if filters else {}
+        if exclude_filter_keys:
+            for k in exclude_filter_keys:
+                effective_filters.pop(k, None)
+
         _sel_sql, _sel_params, count_sql, count_params, is_fts_active = self.build_search_query(
             query=query,
-            filters=filters,
+            filters=effective_filters,
         )
 
-        # Build CTE representing the filtered set
-        where_match = re.search(r'FROM profiles\s+(JOIN profiles_fts[^\n]*\s+)?(WHERE\s+.*?);?$', count_sql, re.DOTALL | re.IGNORECASE)
+        where_match = re.search(
+            r'FROM profiles\s+(JOIN profiles_fts[^\n]*\s+)?(WHERE\s+.*?);?$',
+            count_sql,
+            re.DOTALL | re.IGNORECASE,
+        )
         join_clause = "JOIN profiles_fts ON profiles.id = profiles_fts.id" if is_fts_active else ""
         where_clause = ""
         if where_match and where_match.group(2):
             where_clause = where_match.group(2).rstrip(";")
 
-        filtered_cte = f"""
+        cte = f"""
             WITH filtered AS (
                 SELECT profiles.*
                 FROM profiles {join_clause}
                 {where_clause}
             )
         """
+        return cte, count_params
+
+    def get_facets(
+        self,
+        query: Optional[str] = None,
+        filters: Optional[Dict[str, Any]] = None,
+    ) -> FacetsResponse:
+        """
+        Calculate dynamic faceted aggregations in SQL matching the search criteria.
+        Uses disjunctive faceting: each dimension excludes its own active filter so that
+        alternative options and accurate multi-select counts remain visible and stable.
+        """
+        loc_stop_words = {
+            "united states", "district of columbia", "north america", "europe",
+            "south america", "asia", "africa", "australia", "unknown location",
+            "afghanistan", "israel", "jordan", "canada", "united kingdom", "county",
+        }
 
         with self.get_connection() as conn:
             cursor = conn.cursor()
 
-            # 1. Industries
+            # 1. Industries (disjunctive: exclude 'industry')
+            cte_ind, params_ind = self._build_filtered_cte(query, filters, ["industry"])
             cursor.execute(
                 f"""
-                {filtered_cte}
+                {cte_ind}
                 SELECT primary_company_industry AS key, COUNT(*) AS count
                 FROM filtered
                 WHERE primary_company_industry IS NOT NULL AND trim(primary_company_industry) != ''
@@ -633,14 +660,19 @@ class SqliteSearchService(BaseSearchEngine):
                 ORDER BY count DESC
                 LIMIT 15;
                 """,
-                count_params,
+                params_ind,
             )
-            industries = [FacetBucket(key=str(r["key"]), count=int(r["count"])) for r in cursor.fetchall()]
+            industries = [
+                FacetBucket(key=str(r["key"]).strip().strip("'\""), count=int(r["count"]))
+                for r in cursor.fetchall()
+                if str(r["key"]).strip() and not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
+            ]
 
-            # 2. Countries
+            # 2. Countries (disjunctive: exclude 'country')
+            cte_country, params_country = self._build_filtered_cte(query, filters, ["country"])
             cursor.execute(
                 f"""
-                {filtered_cte}
+                {cte_country}
                 SELECT country AS key, COUNT(*) AS count
                 FROM filtered
                 WHERE country IS NOT NULL AND trim(country) != ''
@@ -648,14 +680,19 @@ class SqliteSearchService(BaseSearchEngine):
                 ORDER BY count DESC
                 LIMIT 15;
                 """,
-                count_params,
+                params_country,
             )
-            countries = [FacetBucket(key=str(r["key"]), count=int(r["count"])) for r in cursor.fetchall()]
+            countries = [
+                FacetBucket(key=str(r["key"]).strip().strip("'\""), count=int(r["count"]))
+                for r in cursor.fetchall()
+                if str(r["key"]).strip() and not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
+            ]
 
-            # 3. Experience Tiers
+            # 3. Experience Tiers (disjunctive: exclude 'experience_tier')
+            cte_exp, params_exp = self._build_filtered_cte(query, filters, ["experience_tier"])
             cursor.execute(
                 f"""
-                {filtered_cte}
+                {cte_exp}
                 SELECT experience_tier AS key, COUNT(*) AS count
                 FROM filtered
                 WHERE experience_tier IS NOT NULL AND trim(experience_tier) != ''
@@ -663,14 +700,19 @@ class SqliteSearchService(BaseSearchEngine):
                 ORDER BY count DESC
                 LIMIT 5;
                 """,
-                count_params,
+                params_exp,
             )
-            experience_tiers = [FacetBucket(key=str(r["key"]), count=int(r["count"])) for r in cursor.fetchall()]
+            experience_tiers = [
+                FacetBucket(key=str(r["key"]).strip().strip("'\""), count=int(r["count"]))
+                for r in cursor.fetchall()
+                if str(r["key"]).strip()
+            ]
 
-            # 4. Job Levels
+            # 4. Job Levels (disjunctive: exclude 'job_level', 'job_levels')
+            cte_lvl, params_lvl = self._build_filtered_cte(query, filters, ["job_level", "job_levels"])
             cursor.execute(
                 f"""
-                {filtered_cte}
+                {cte_lvl}
                 SELECT value AS key, COUNT(*) AS count
                 FROM filtered, json_each(filtered.job_levels_json)
                 WHERE value IS NOT NULL AND trim(value) != ''
@@ -678,14 +720,19 @@ class SqliteSearchService(BaseSearchEngine):
                 ORDER BY count DESC
                 LIMIT 10;
                 """,
-                count_params,
+                params_lvl,
             )
-            job_levels = [FacetBucket(key=str(r["key"]), count=int(r["count"])) for r in cursor.fetchall()]
+            job_levels = [
+                FacetBucket(key=str(r["key"]).strip().strip("'\""), count=int(r["count"]))
+                for r in cursor.fetchall()
+                if str(r["key"]).strip() and not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
+            ]
 
-            # 5. Skills
+            # 5. Skills (disjunctive: exclude 'skills')
+            cte_sk, params_sk = self._build_filtered_cte(query, filters, ["skills"])
             cursor.execute(
                 f"""
-                {filtered_cte}
+                {cte_sk}
                 SELECT LOWER(value) AS key, COUNT(*) AS count
                 FROM filtered, json_each(filtered.skills_json)
                 WHERE value IS NOT NULL AND trim(value) != ''
@@ -695,18 +742,24 @@ class SqliteSearchService(BaseSearchEngine):
                 ORDER BY count DESC
                 LIMIT 25;
                 """,
-                count_params,
+                params_sk,
             )
             skills = [
-                FacetBucket(key=str(r["key"]), count=int(r["count"]))
+                FacetBucket(key=str(r["key"]).strip().strip("'\""), count=int(r["count"]))
                 for r in cursor.fetchall()
-                if not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
+                if (
+                    str(r["key"]).strip().strip("'\"")
+                    and str(r["key"]).strip().strip("'\"") not in loc_stop_words
+                    and not str(r["key"]).startswith("{")
+                    and not str(r["key"]).startswith("[")
+                )
             ]
 
-            # 6. Job Titles
+            # 6. Job Titles (disjunctive: exclude 'job_title', 'jobTitle')
+            cte_jt, params_jt = self._build_filtered_cte(query, filters, ["job_title", "jobTitle"])
             cursor.execute(
                 f"""
-                {filtered_cte}
+                {cte_jt}
                 SELECT primary_job_title AS key, COUNT(*) AS count
                 FROM filtered
                 WHERE primary_job_title IS NOT NULL AND trim(primary_job_title) != ''
@@ -716,18 +769,19 @@ class SqliteSearchService(BaseSearchEngine):
                 ORDER BY count DESC
                 LIMIT 15;
                 """,
-                count_params,
+                params_jt,
             )
             job_titles = [
-                FacetBucket(key=str(r["key"]), count=int(r["count"]))
+                FacetBucket(key=str(r["key"]).strip().strip("'\""), count=int(r["count"]))
                 for r in cursor.fetchall()
-                if str(r["key"]) != "[]" and not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
+                if str(r["key"]).strip() != "[]" and not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
             ]
 
-            # 7. Companies
+            # 7. Companies (disjunctive: exclude 'company')
+            cte_co, params_co = self._build_filtered_cte(query, filters, ["company"])
             cursor.execute(
                 f"""
-                {filtered_cte}
+                {cte_co}
                 SELECT primary_company_name AS key, COUNT(*) AS count
                 FROM filtered
                 WHERE primary_company_name IS NOT NULL AND trim(primary_company_name) != ''
@@ -737,12 +791,12 @@ class SqliteSearchService(BaseSearchEngine):
                 ORDER BY count DESC
                 LIMIT 15;
                 """,
-                count_params,
+                params_co,
             )
             companies = [
-                FacetBucket(key=str(r["key"]), count=int(r["count"]))
+                FacetBucket(key=str(r["key"]).strip().strip("'\""), count=int(r["count"]))
                 for r in cursor.fetchall()
-                if str(r["key"]) != "[]" and not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
+                if str(r["key"]).strip() != "[]" and not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
             ]
 
         return FacetsResponse(
