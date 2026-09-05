@@ -46,12 +46,24 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
   const [searchTerm, setSearchTerm] = useState('');
   const [isExpanded, setIsExpanded] = useState(false);
 
+  // Ensure selected values remain accessible even if not in returned top buckets
   const validBuckets = buckets
     .filter((b) => isValidFacetKey(b.key))
     .map((b) => ({ ...b, displayKey: cleanFacetKey(b.key) }))
     .filter((b) => isValidFacetKey(b.displayKey));
 
-  const filteredBuckets = validBuckets.filter((b) =>
+  const bucketKeys = new Set(validBuckets.map((b) => b.key));
+  const missingSelectedBuckets = selectedValues
+    .filter((val) => !bucketKeys.has(val) && isValidFacetKey(val))
+    .map((val) => ({
+      key: val,
+      displayKey: cleanFacetKey(val),
+      count: 0,
+    }));
+
+  const allBuckets = [...validBuckets, ...missingSelectedBuckets];
+
+  const filteredBuckets = allBuckets.filter((b) =>
     b.displayKey.toLowerCase().includes(searchTerm.toLowerCase().trim())
   );
 
@@ -60,8 +72,6 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
     : filteredBuckets.slice(0, initialLimit);
 
   const hasMore = filteredBuckets.length > initialLimit;
-
-  if (validBuckets.length === 0) return null;
 
   return (
     <div
@@ -240,8 +250,8 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
             })}
 
             {displayedBuckets.length === 0 && (
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', padding: '0.4rem' }}>
-                No matches found
+              <span style={{ fontSize: '0.78rem', color: 'var(--text-muted)', padding: '0.4rem', fontStyle: 'italic' }}>
+                {searchTerm ? 'No matches found' : 'No matching options'}
               </span>
             )}
           </div>

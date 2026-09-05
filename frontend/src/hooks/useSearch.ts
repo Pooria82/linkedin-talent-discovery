@@ -66,21 +66,34 @@ export const useSearch = () => {
         fetchFacets(activeParams, engine, controller.signal),
       ]);
 
+      // If aborted while in flight, discard results and do not touch state
+      if (controller.signal.aborted) {
+        return;
+      }
+
       if (searchRes.status === 'fulfilled') {
         setResponse(searchRes.value);
-      } else if (searchRes.reason?.name !== 'AbortError') {
-        throw new Error(searchRes.reason?.message || 'Search execution failed');
+        setError(null);
+      } else {
+        const isAbort =
+          searchRes.reason?.name === 'AbortError' ||
+          searchRes.reason?.message?.includes('aborted');
+        if (!isAbort) {
+          setError(searchRes.reason?.message || 'Search execution failed');
+        }
       }
 
       if (facetsRes.status === 'fulfilled') {
         setFacets(facetsRes.value.facets);
       }
     } catch (err: any) {
-      if (err.name !== 'AbortError') {
+      if (!controller.signal.aborted && err.name !== 'AbortError') {
         setError(err.message || 'Unable to connect to search service');
       }
     } finally {
-      setIsLoading(false);
+      if (!controller.signal.aborted) {
+        setIsLoading(false);
+      }
     }
   }, [debouncedQuery, filters, engine]);
 

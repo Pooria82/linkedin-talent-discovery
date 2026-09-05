@@ -17,8 +17,8 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
     'Data Scientist',
     'Product Manager',
     'Python',
-    'React',
-    'United States',
+    'Leadership',
+    'Management',
   ];
 
   return (
@@ -52,9 +52,12 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         <SearchX size={36} style={{ color: 'var(--accent-primary)' }} />
       </div>
 
-      <h3 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '0.5rem', color: 'var(--text-primary)' }}>
+      <h3 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
         No matching candidates found
       </h3>
+      <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.85rem', direction: 'rtl' }}>
+        هیچ کاندیدایی مطابق با ترکیب فیلترهای انتخابی یافت نشد.
+      </p>
 
       <p
         style={{
@@ -73,7 +76,7 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
           'No candidate profiles match your selected filter criteria.'
         )}
         <br />
-        Try loosening your experience range or removing some skills.
+        Try loosening your experience or salary range, removing some filters, or resetting all filters below.
       </p>
 
       {/* Suggested Queries */}
