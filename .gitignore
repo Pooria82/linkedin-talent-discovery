@@ -52,6 +52,7 @@ lerna-debug.log*
 .next/
 out/
 .cache/
+*.tsbuildinfo
 
 # Testing & Coverage
 .pytest_cache/
@@ -88,3 +89,6 @@ Desktop.ini
 *.swp
 *.swo
 *~
+
+
+.agents/
