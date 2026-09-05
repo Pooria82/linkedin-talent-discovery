@@ -1,0 +1,140 @@
+import { FacetsResponse, FullProfile, SearchResponse } from '../types';
+
+const API_BASE = '/api/v1';
+
+export interface SearchParams {
+  q?: string;
+  page?: number;
+  limit?: number;
+  skills?: string[];
+  jobTitle?: string;
+  company?: string;
+  industry?: string;
+  country?: string;
+  minExperience?: number;
+  maxExperience?: number;
+  salaryMin?: number;
+  salaryMax?: number;
+  sortBy?: 'relevance' | 'experience_desc' | 'experience_asc' | 'salary_desc' | 'name_asc';
+}
+
+function buildQueryString(params: SearchParams, engine?: 'elasticsearch' | 'database'): string {
+  const query = new URLSearchParams();
+
+  if (params.q?.trim()) query.set('q', params.q.trim());
+  if (params.page && params.page > 1) query.set('page', String(params.page));
+  if (params.sortBy && params.sortBy !== 'relevance') {
+    if (params.sortBy.includes('_')) {
+      const [field, order] = params.sortBy.split('_');
+      query.set('sort_by', field);
+      query.set('sort_order', order);
+    } else {
+      query.set('sort_by', params.sortBy);
+    }
+  }
+
+  if (params.skills && params.skills.length > 0) {
+    query.set('skills', params.skills.join(','));
+  }
+  if (params.jobTitle?.trim()) query.set('job_title', params.jobTitle.trim());
+  if (params.company?.trim()) query.set('company', params.company.trim());
+  if (params.industry?.trim()) query.set('industry', params.industry.trim());
+  if (params.country?.trim()) query.set('country', params.country.trim());
+
+  if (params.minExperience !== undefined && params.minExperience > 0) {
+    query.set('min_experience', String(params.minExperience));
+  }
+  if (params.maxExperience !== undefined && params.maxExperience < 30) {
+    query.set('max_experience', String(params.maxExperience));
+  }
+  if (params.salaryMin !== undefined && params.salaryMin > 0) {
+    query.set('salary_min', String(params.salaryMin));
+  }
+  if (params.salaryMax !== undefined) {
+    query.set('salary_max', String(params.salaryMax));
+  }
+
+  if (engine) {
+    query.set('engine', engine === 'elasticsearch' ? 'elasticsearch' : 'db');
+  }
+
+  return query.toString();
+}
+
+export async function searchProfiles(
+  params: SearchParams,
+  engine: 'elasticsearch' | 'database',
+  signal?: AbortSignal
+): Promise<SearchResponse> {
+  const qs = buildQueryString(params, engine);
+  const response = await fetch(`${API_BASE}/search?${qs}`, {
+    method: 'GET',
+    headers: {
+      'Accept': 'application/json',
+      'X-Search-Engine': engine === 'elasticsearch' ? 'elasticsearch' : 'db',
+    },
+    signal,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData?.error?.message || `Search request failed with status ${response.status}`);
+  }
+
+  return response.json();
+}
+
+export async function fetchFacets(
+  params: SearchParams,
+  engine: 'elasticsearch' | 'database',
+  signal?: AbortSignal
+): Promise<FacetsResponse> {
+  const qs = buildQueryString(params, engine);
+  const response = await fetch(`${API_BASE}/facets?${qs}`, {
+    method: 'GET',
+    headers: {
+      'Accept': 'application/json',
+      'X-Search-Engine': engine === 'elasticsearch' ? 'elasticsearch' : 'db',
+    },
+    signal,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData?.error?.message || `Facets request failed with status ${response.status}`);
+  }
+
+  return response.json();
+}
+
+export async function fetchProfileById(id: string, signal?: AbortSignal): Promise<FullProfile> {
+  const response = await fetch(`${API_BASE}/profiles/${encodeURIComponent(id)}`, {
+    method: 'GET',
+    headers: {
+      'Accept': 'application/json',
+    },
+    signal,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    throw new Error(errorData?.error?.message || `Failed to fetch profile with status ${response.status}`);
+  }
+
+  return response.json();
+}
+
+export async function fetchHealth(): Promise<any> {
+  const response = await fetch(`${API_BASE}/health`, {
+    method: 'GET',
+    headers: {
+      'Accept': 'application/json',
+    },
+  });
+
+  if (!response.ok) {
+    throw new Error('Health check failed');
+  }
+
+  return response.json();
+}

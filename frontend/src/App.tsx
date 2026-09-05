@@ -1,134 +1,177 @@
-import React, { useState, useEffect } from 'react';
-import { Search, Moon, Sun, Database, Cpu, Layers } from 'lucide-react';
+import React from 'react';
+import { useTheme } from './hooks/useTheme';
+import { useSearch } from './hooks/useSearch';
+import { Navbar } from './components/layout/Navbar';
+import { OmniSearchBar } from './components/search/OmniSearchBar';
+import { FacetedSidebar } from './components/sidebar/FacetedSidebar';
+import { StatsBar } from './components/layout/StatsBar';
+import { ProfileCard } from './components/results/ProfileCard';
+import { ProfileTable } from './components/results/ProfileTable';
+import { ProfileDrawer } from './components/results/ProfileDrawer';
+import { Pagination } from './components/results/Pagination';
+import { SkeletonLoader } from './components/common/SkeletonLoader';
+import { EmptyState } from './components/common/EmptyState';
+import { ErrorState } from './components/common/ErrorState';
 
 export const App: React.FC = () => {
-  const [theme, setTheme] = useState<'dark' | 'light'>('dark');
-  const [searchEngine, setSearchEngine] = useState<'elasticsearch' | 'database'>('elasticsearch');
+  const { theme, toggleTheme } = useTheme();
+  const {
+    query,
+    setQuery,
+    debouncedQuery,
+    engine,
+    setEngine,
+    viewMode,
+    setViewMode,
+    filters,
+    updateFilters,
+    clearAllFilters,
+    response,
+    facets,
+    isLoading,
+    error,
+    isHealthy,
+    selectedProfile,
+    isDrawerOpen,
+    selectProfile,
+    closeDrawer,
+    handlePageChange,
+    handleLimitChange,
+    handleSortChange,
+    refetch,
+  } = useSearch();
 
-  useEffect(() => {
-    document.documentElement.setAttribute('data-theme', theme);
-  }, [theme]);
-
-  const toggleTheme = () => {
-    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'));
-  };
+  const profiles = response?.data || [];
 
   return (
     <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
       {/* Top Navbar */}
-      <header
+      <Navbar
+        theme={theme}
+        onToggleTheme={toggleTheme}
+        searchEngine={engine}
+        onSearchEngineChange={setEngine}
+        isBackendHealthy={isHealthy}
+      />
+
+      {/* Main Container */}
+      <main
         style={{
-          borderBottom: '1px solid var(--border-subtle)',
-          padding: '1rem 2rem',
-          display: 'flex',
-          justifyContent: 'space-between',
-          alignItems: 'center',
-          background: 'var(--bg-secondary)',
+          flex: 1,
+          width: '100%',
+          maxWidth: '1440px',
+          margin: '0 auto',
+          padding: '1.5rem 2rem 3rem',
         }}
       >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-          <Layers style={{ color: 'var(--accent-primary)', width: 24, height: 24 }} />
-          <div>
-            <h1 style={{ fontSize: '1.25rem', fontWeight: 700 }}>LinkedIn Talent Explorer</h1>
-            <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-              Dual-Engine Search & Intelligence Platform
-            </p>
-          </div>
-        </div>
+        {/* Omni Search Section */}
+        <section style={{ marginBottom: '1.75rem' }}>
+          <OmniSearchBar
+            query={query}
+            onQueryChange={setQuery}
+            isLoading={isLoading}
+            onSearchSubmit={() => updateFilters({ page: 1 })}
+          />
+        </section>
 
-        <div style={{ display: 'flex', alignItems: 'center', gap: '1rem' }}>
-          {/* Search Engine Switcher */}
-          <div
-            style={{
-              display: 'flex',
-              background: 'var(--bg-primary)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '0.25rem',
-              border: '1px solid var(--border-subtle)',
-            }}
-          >
-            <button
-              type="button"
-              onClick={() => setSearchEngine('elasticsearch')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.35rem 0.75rem',
-                borderRadius: 'var(--radius-sm)',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                background: searchEngine === 'elasticsearch' ? 'var(--accent-primary)' : 'transparent',
-                color: searchEngine === 'elasticsearch' ? '#ffffff' : 'var(--text-secondary)',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <Cpu size={14} /> Elasticsearch
-            </button>
-            <button
-              type="button"
-              onClick={() => setSearchEngine('database')}
-              style={{
-                display: 'flex',
-                alignItems: 'center',
-                gap: '0.35rem',
-                padding: '0.35rem 0.75rem',
-                borderRadius: 'var(--radius-sm)',
-                border: 'none',
-                cursor: 'pointer',
-                fontSize: '0.8rem',
-                fontWeight: 600,
-                background: searchEngine === 'database' ? 'var(--accent-primary)' : 'transparent',
-                color: searchEngine === 'database' ? '#ffffff' : 'var(--text-secondary)',
-                transition: 'all 0.15s ease',
-              }}
-            >
-              <Database size={14} /> Database FTS
-            </button>
-          </div>
-
-          {/* Theme Toggle Button */}
-          <button
-            type="button"
-            onClick={toggleTheme}
-            style={{
-              background: 'var(--bg-primary)',
-              border: '1px solid var(--border-subtle)',
-              color: 'var(--text-primary)',
-              borderRadius: 'var(--radius-sm)',
-              padding: '0.5rem',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-            }}
-            title="Toggle theme"
-          >
-            {theme === 'dark' ? <Sun size={18} /> : <Moon size={18} />}
-          </button>
-        </div>
-      </header>
-
-      {/* Main Content Scaffold */}
-      <main style={{ flex: 1, padding: '2rem', maxWidth: '1440px', width: '100%', margin: '0 auto' }}>
+        {/* Content Layout: Sidebar + Results */}
         <div
-          className="glass-panel"
           style={{
-            padding: '2rem',
-            textAlign: 'center',
-            maxWidth: '680px',
-            margin: '4rem auto 0',
+            display: 'flex',
+            gap: '1.75rem',
+            alignItems: 'flex-start',
           }}
         >
-          <Search size={40} style={{ color: 'var(--accent-primary)', marginBottom: '1rem' }} />
-          <h2 style={{ fontSize: '1.5rem', marginBottom: '0.5rem' }}>Project Scaffolding Ready</h2>
-          <p style={{ color: 'var(--text-secondary)', fontSize: '0.95rem', lineHeight: 1.6 }}>
-            Frontend client initialized with React 18, TypeScript, design tokens, and dual-engine strategy switcher.
-          </p>
+          {/* Faceted Filter Sidebar */}
+          <FacetedSidebar
+            facets={facets}
+            filters={filters}
+            onFilterChange={updateFilters}
+            onClearAll={clearAllFilters}
+          />
+
+          {/* Results Area */}
+          <div style={{ flex: 1, minWidth: 0 }}>
+            {/* Stats Bar (Sort, View Mode, Latency, Export) */}
+            <StatsBar
+              response={response}
+              viewMode={viewMode}
+              onViewModeChange={setViewMode}
+              sortBy={filters.sortBy || 'relevance'}
+              onSortChange={handleSortChange}
+              isLoading={isLoading}
+            />
+
+            {/* Loading State */}
+            {isLoading && (
+              <SkeletonLoader viewMode={viewMode} count={viewMode === 'grid' ? 6 : 8} />
+            )}
+
+            {/* Error State */}
+            {!isLoading && error && (
+              <ErrorState message={error} onRetry={refetch} />
+            )}
+
+            {/* Empty State */}
+            {!isLoading && !error && profiles.length === 0 && (
+              <EmptyState
+                onResetFilters={clearAllFilters}
+                onSuggestionClick={(suggestion) => {
+                  setQuery(suggestion);
+                  updateFilters({ page: 1 });
+                }}
+                searchQuery={debouncedQuery}
+              />
+            )}
+
+            {/* Results Grid View */}
+            {!isLoading && !error && profiles.length > 0 && viewMode === 'grid' && (
+              <div
+                style={{
+                  display: 'grid',
+                  gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+                  gap: '1.25rem',
+                  marginBottom: '1.5rem',
+                }}
+              >
+                {profiles.map((profile) => (
+                  <ProfileCard
+                    key={profile.id}
+                    profile={profile}
+                    searchQuery={debouncedQuery}
+                    onSelect={selectProfile}
+                  />
+                ))}
+              </div>
+            )}
+
+            {/* Results Table View */}
+            {!isLoading && !error && profiles.length > 0 && viewMode === 'table' && (
+              <ProfileTable
+                profiles={profiles}
+                searchQuery={debouncedQuery}
+                onSelect={selectProfile}
+              />
+            )}
+
+            {/* Pagination Controls */}
+            {!isLoading && !error && response && response.pagination.totalItems > 0 && (
+              <Pagination
+                pagination={response.pagination}
+                onPageChange={handlePageChange}
+                onLimitChange={handleLimitChange}
+              />
+            )}
+          </div>
         </div>
       </main>
+
+      {/* Slide-over Full Profile Drawer */}
+      <ProfileDrawer
+        profile={selectedProfile}
+        isOpen={isDrawerOpen}
+        onClose={closeDrawer}
+      />
     </div>
   );
 };

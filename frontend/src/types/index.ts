@@ -95,8 +95,10 @@ export interface FacetsResponse {
     industries: FacetBucket[];
     skills: FacetBucket[];
     countries: FacetBucket[];
-    jobLevels: FacetBucket[];
-    experienceTiers: FacetBucket[];
+    jobLevels?: FacetBucket[];
+    experienceTiers?: FacetBucket[];
+    companies?: FacetBucket[];
+    jobTitles?: FacetBucket[];
   };
 }
 
