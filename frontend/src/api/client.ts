@@ -36,21 +36,28 @@ function buildQueryString(params: SearchParams, engine?: 'elasticsearch' | 'data
   if (params.skills && params.skills.length > 0) {
     query.set('skills', params.skills.join(','));
   }
-  if (params.jobTitle?.trim()) query.set('job_title', params.jobTitle.trim());
+  if (params.jobTitle?.trim()) {
+    query.set('jobTitle', params.jobTitle.trim());
+    query.set('job_title', params.jobTitle.trim());
+  }
   if (params.company?.trim()) query.set('company', params.company.trim());
   if (params.industry?.trim()) query.set('industry', params.industry.trim());
   if (params.country?.trim()) query.set('country', params.country.trim());
 
   if (params.minExperience !== undefined && params.minExperience > 0) {
+    query.set('minExperience', String(params.minExperience));
     query.set('min_experience', String(params.minExperience));
   }
   if (params.maxExperience !== undefined && params.maxExperience < 30) {
+    query.set('maxExperience', String(params.maxExperience));
     query.set('max_experience', String(params.maxExperience));
   }
   if (params.salaryMin !== undefined && params.salaryMin > 0) {
+    query.set('salaryMin', String(params.salaryMin));
     query.set('salary_min', String(params.salaryMin));
   }
   if (params.salaryMax !== undefined) {
+    query.set('salaryMax', String(params.salaryMax));
     query.set('salary_max', String(params.salaryMax));
   }
 

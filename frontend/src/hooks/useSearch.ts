@@ -7,7 +7,7 @@ export const useSearch = () => {
   const [query, setQuery] = useState('');
   const debouncedQuery = useDebounce(query, 300);
 
-  const [engine, setEngine] = useState<'elasticsearch' | 'database'>('elasticsearch');
+  const [engine, setEngine] = useState<'elasticsearch' | 'database'>('database');
   const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
 
   const [filters, setFilters] = useState<SearchParams>({
@@ -21,6 +21,7 @@ export const useSearch = () => {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [isHealthy, setIsHealthy] = useState(true);
+  const [isElasticHealthy, setIsElasticHealthy] = useState(false);
 
   const [selectedProfile, setSelectedProfile] = useState<ProfileSummary | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
@@ -32,9 +33,11 @@ export const useSearch = () => {
     fetchHealth()
       .then((res) => {
         setIsHealthy(res.status === 'healthy' || res.status === 'degraded');
+        setIsElasticHealthy(res.services?.elasticsearch?.status === 'healthy');
       })
       .catch(() => {
         setIsHealthy(false);
+        setIsElasticHealthy(false);
       });
   }, []);
 
@@ -151,6 +154,7 @@ export const useSearch = () => {
     isLoading,
     error,
     isHealthy,
+    isElasticHealthy,
     selectedProfile,
     isDrawerOpen,
     selectProfile,

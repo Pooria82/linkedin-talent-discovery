@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import {
   LayoutGrid,
   List,
@@ -7,6 +7,8 @@ import {
   ArrowUpDown,
   Zap,
   Loader2,
+  ChevronDown,
+  Check,
 } from 'lucide-react';
 import { SearchResponse } from '../../types';
 import { exportToCSV, exportToJSON } from '../../utils/export';
@@ -20,6 +22,14 @@ interface StatsBarProps {
   isLoading?: boolean;
 }
 
+const SORT_OPTIONS = [
+  { value: 'relevance', label: 'Best Match' },
+  { value: 'experience_desc', label: 'Most Experienced' },
+  { value: 'experience_asc', label: 'Least Experienced' },
+  { value: 'salary_desc', label: 'Highest Salary' },
+  { value: 'name_asc', label: 'Name (A-Z)' },
+];
+
 export const StatsBar: React.FC<StatsBarProps> = ({
   response,
   viewMode,
@@ -30,15 +40,47 @@ export const StatsBar: React.FC<StatsBarProps> = ({
 }) => {
   const totalItems = response?.pagination.totalItems ?? 0;
   const executionTimeMs = response?.meta.executionTimeMs ?? 0;
-  const engine = response?.meta.engine ?? 'elasticsearch';
+  const engine = response?.meta.engine ?? 'database';
+  const fallbackUsed = response?.meta.fallback_used ?? false;
   const profiles = response?.data || [];
 
+  const [isSortOpen, setIsSortOpen] = useState(false);
+  const [exportedType, setExportedType] = useState<'csv' | 'json' | null>(null);
+  const sortRef = useRef<HTMLDivElement>(null);
+
+  // Close sort menu when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (event: MouseEvent) => {
+      if (sortRef.current && !sortRef.current.contains(event.target as Node)) {
+        setIsSortOpen(false);
+      }
+    };
+    document.addEventListener('mousedown', handleClickOutside);
+    return () => document.removeEventListener('mousedown', handleClickOutside);
+  }, []);
+
+  const currentSortLabel =
+    SORT_OPTIONS.find((opt) => opt.value === sortBy)?.label || 'Best Match';
+
   const handleExportJSON = () => {
-    if (profiles.length > 0) exportToJSON(profiles);
+    if (profiles.length > 0) {
+      exportToJSON(profiles);
+      setExportedType('json');
+      setTimeout(() => setExportedType(null), 1800);
+    }
   };
 
   const handleExportCSV = () => {
-    if (profiles.length > 0) exportToCSV(profiles);
+    if (profiles.length > 0) {
+      exportToCSV(profiles);
+      setExportedType('csv');
+      setTimeout(() => setExportedType(null), 1800);
+    }
+  };
+
+  const handleSelectSort = (value: string) => {
+    onSortChange(value);
+    setIsSortOpen(false);
   };
 
   return (
@@ -53,10 +95,12 @@ export const StatsBar: React.FC<StatsBarProps> = ({
         marginBottom: '1.25rem',
         gap: '0.75rem',
         borderRadius: 'var(--radius-md)',
+        position: 'relative',
+        zIndex: 20,
       }}
     >
       {/* Left: Total items & latency badge */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
         <div>
           <span style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
             {totalItems.toLocaleString()}
@@ -106,46 +150,118 @@ export const StatsBar: React.FC<StatsBarProps> = ({
                 <strong style={{ color: 'var(--text-secondary)' }}>
                   {engine === 'elasticsearch' ? 'Elasticsearch' : 'Database FTS'}
                 </strong>
+                {fallbackUsed && (
+                  <span
+                    style={{
+                      marginLeft: '0.35rem',
+                      padding: '0.1rem 0.35rem',
+                      borderRadius: 'var(--radius-xs)',
+                      background: 'var(--badge-amber-bg)',
+                      color: 'var(--badge-amber-text)',
+                      fontSize: '0.65rem',
+                      fontWeight: 600,
+                    }}
+                  >
+                    failover
+                  </span>
+                )}
               </span>
             </div>
           )
         )}
       </div>
 
-      {/* Right: Sort, View Switcher & 1-Click Export */}
+      {/* Right: Sort Dropdown, View Switcher & Export */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
-        {/* Sort Dropdown */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.35rem',
-            background: 'var(--bg-tertiary)',
-            padding: '0.3rem 0.6rem',
-            borderRadius: 'var(--radius-sm)',
-            border: '1px solid var(--border-subtle)',
-          }}
-        >
-          <ArrowUpDown size={14} style={{ color: 'var(--text-muted)' }} />
-          <select
-            value={sortBy}
-            onChange={(e) => onSortChange(e.target.value)}
+        {/* Custom Glassmorphic Sort Dropdown */}
+        <div ref={sortRef} style={{ position: 'relative' }}>
+          <button
+            type="button"
+            onClick={() => setIsSortOpen(!isSortOpen)}
             style={{
-              background: 'transparent',
-              border: 'none',
-              outline: 'none',
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.45rem',
+              background: 'var(--bg-tertiary)',
+              padding: '0.35rem 0.75rem',
+              borderRadius: 'var(--radius-sm)',
+              border: '1px solid var(--border-subtle)',
               color: 'var(--text-primary)',
               fontSize: '0.8rem',
-              fontWeight: 500,
+              fontWeight: 600,
               cursor: 'pointer',
+              transition: 'all 0.15s ease',
             }}
+            aria-haspopup="listbox"
+            aria-expanded={isSortOpen}
           >
-            <option value="relevance">Best Match</option>
-            <option value="experience_desc">Most Experienced</option>
-            <option value="experience_asc">Least Experienced</option>
-            <option value="salary_desc">Highest Salary</option>
-            <option value="name_asc">Name (A-Z)</option>
-          </select>
+            <ArrowUpDown size={13} style={{ color: 'var(--accent-primary)' }} />
+            <span>{currentSortLabel}</span>
+            <ChevronDown
+              size={14}
+              style={{
+                color: 'var(--text-muted)',
+                transform: isSortOpen ? 'rotate(180deg)' : 'rotate(0deg)',
+                transition: 'transform 0.2s ease',
+              }}
+            />
+          </button>
+
+          {/* Floating Dropdown Menu */}
+          {isSortOpen && (
+            <div
+              className="chip-animate"
+              style={{
+                position: 'absolute',
+                top: 'calc(100% + 6px)',
+                right: 0,
+                minWidth: '185px',
+                background: 'var(--bg-secondary)',
+                border: '1px solid var(--border-subtle)',
+                borderRadius: 'var(--radius-md)',
+                boxShadow: 'var(--shadow-lg)',
+                padding: '0.35rem',
+                zIndex: 50,
+                backdropFilter: 'blur(16px)',
+                WebkitBackdropFilter: 'blur(16px)',
+              }}
+              role="listbox"
+            >
+              {SORT_OPTIONS.map((option) => {
+                const isSelected = option.value === sortBy;
+                return (
+                  <div
+                    key={option.value}
+                    role="option"
+                    aria-selected={isSelected}
+                    onClick={() => handleSelectSort(option.value)}
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      padding: '0.45rem 0.7rem',
+                      borderRadius: 'var(--radius-xs)',
+                      fontSize: '0.8rem',
+                      fontWeight: isSelected ? 600 : 400,
+                      color: isSelected ? 'var(--accent-primary)' : 'var(--text-primary)',
+                      background: isSelected ? 'var(--badge-blue-bg)' : 'transparent',
+                      cursor: 'pointer',
+                      transition: 'all 0.12s ease',
+                    }}
+                    onMouseEnter={(e) => {
+                      if (!isSelected) e.currentTarget.style.background = 'var(--bg-tertiary)';
+                    }}
+                    onMouseLeave={(e) => {
+                      if (!isSelected) e.currentTarget.style.background = 'transparent';
+                    }}
+                  >
+                    <span>{option.label}</span>
+                    {isSelected && <Check size={14} style={{ color: 'var(--accent-primary)' }} />}
+                  </div>
+                );
+              })}
+            </div>
+          )}
         </div>
 
         {/* View Switcher: Grid vs Table */}
@@ -196,7 +312,7 @@ export const StatsBar: React.FC<StatsBarProps> = ({
           </button>
         </div>
 
-        {/* 1-Click Export Buttons */}
+        {/* 1-Click Export Buttons with Status Confirmation */}
         <div style={{ display: 'flex', gap: '0.35rem' }}>
           <button
             type="button"
@@ -206,12 +322,13 @@ export const StatsBar: React.FC<StatsBarProps> = ({
             style={{
               fontSize: '0.75rem',
               padding: '0.35rem 0.65rem',
-              opacity: profiles.length === 0 ? 0.5 : 1,
+              opacity: profiles.length === 0 ? 0.45 : 1,
+              cursor: profiles.length === 0 ? 'not-allowed' : 'pointer',
             }}
             title="Export filtered results to CSV"
           >
             <FileSpreadsheet size={14} style={{ color: 'var(--badge-emerald-text)' }} />
-            <span>CSV</span>
+            <span>{exportedType === 'csv' ? 'Exported!' : 'CSV'}</span>
           </button>
 
           <button
@@ -222,12 +339,13 @@ export const StatsBar: React.FC<StatsBarProps> = ({
             style={{
               fontSize: '0.75rem',
               padding: '0.35rem 0.65rem',
-              opacity: profiles.length === 0 ? 0.5 : 1,
+              opacity: profiles.length === 0 ? 0.45 : 1,
+              cursor: profiles.length === 0 ? 'not-allowed' : 'pointer',
             }}
             title="Export filtered results to JSON"
           >
             <FileCode size={14} style={{ color: 'var(--badge-blue-text)' }} />
-            <span>JSON</span>
+            <span>{exportedType === 'json' ? 'Exported!' : 'JSON'}</span>
           </button>
         </div>
       </div>

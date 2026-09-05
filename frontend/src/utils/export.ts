@@ -15,12 +15,28 @@ function downloadBlob(blob: Blob, filename: string) {
 }
 
 /**
- * Export array of profiles to formatted JSON file
+ * Export array of profiles to formatted JSON file with metadata
  */
 export function exportToJSON(profiles: ProfileSummary[], customName?: string) {
+  if (!profiles || profiles.length === 0) return;
   const timestamp = new Date().toISOString().slice(0, 10);
   const filename = customName || `linkedin_talent_export_${timestamp}.json`;
-  const jsonString = JSON.stringify(profiles, null, 2);
+  const exportPayload = {
+    exportedAt: new Date().toISOString(),
+    totalExported: profiles.length,
+    candidates: profiles.map((p) => ({
+      id: p.id,
+      fullName: p.fullName,
+      primaryJobTitle: p.primaryJobTitle || null,
+      primaryCompanyName: p.primaryCompanyName || null,
+      primaryCompanyIndustry: p.primaryCompanyIndustry || null,
+      location: p.location || null,
+      inferredYearsExperience: p.inferredYearsExperience ?? null,
+      inferredSalaryRange: p.inferredSalaryRange || null,
+      skills: p.skills || [],
+    })),
+  };
+  const jsonString = JSON.stringify(exportPayload, null, 2);
   const blob = new Blob([jsonString], { type: 'application/json;charset=utf-8;' });
   downloadBlob(blob, filename);
 }
@@ -35,14 +51,15 @@ function escapeCSVValue(val: any): string {
 }
 
 /**
- * Export array of profiles to CSV file
+ * Export array of profiles to CSV file with UTF-8 BOM for Microsoft Excel compatibility
  */
 export function exportToCSV(profiles: ProfileSummary[], customName?: string) {
+  if (!profiles || profiles.length === 0) return;
   const timestamp = new Date().toISOString().slice(0, 10);
   const filename = customName || `linkedin_talent_export_${timestamp}.csv`;
 
   const headers = [
-    'ID',
+    'Candidate ID',
     'Full Name',
     'Primary Job Title',
     'Company',
@@ -60,12 +77,13 @@ export function exportToCSV(profiles: ProfileSummary[], customName?: string) {
     escapeCSVValue(p.primaryCompanyName || ''),
     escapeCSVValue(p.primaryCompanyIndustry || ''),
     escapeCSVValue(p.location?.formatted || ''),
-    escapeCSVValue(p.inferredYearsExperience !== undefined ? p.inferredYearsExperience : ''),
+    escapeCSVValue(p.inferredYearsExperience !== undefined && p.inferredYearsExperience !== null ? p.inferredYearsExperience : ''),
     escapeCSVValue(p.inferredSalaryRange || ''),
     escapeCSVValue((p.skills || []).join('; ')),
   ]);
 
-  const csvContent = [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n');
+  // Prepend UTF-8 BOM (\uFEFF) so Excel and spreadsheet apps decode UTF-8 correctly
+  const csvContent = '\uFEFF' + [headers.join(','), ...rows.map((r) => r.join(','))].join('\r\n');
   const blob = new Blob([csvContent], { type: 'text/csv;charset=utf-8;' });
   downloadBlob(blob, filename);
 }

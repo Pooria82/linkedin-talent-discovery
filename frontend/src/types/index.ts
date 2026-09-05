@@ -117,5 +117,7 @@ export interface SearchResponse {
   meta: {
     engine: 'elasticsearch' | 'database';
     executionTimeMs: number;
+    fallbackUsed?: boolean;
+    fallback_used?: boolean;
   };
 }

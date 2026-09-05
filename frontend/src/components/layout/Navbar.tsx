@@ -14,6 +14,7 @@ interface NavbarProps {
   searchEngine: 'elasticsearch' | 'database';
   onSearchEngineChange: (engine: 'elasticsearch' | 'database') => void;
   isBackendHealthy?: boolean;
+  isElasticHealthy?: boolean;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -22,6 +23,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   searchEngine,
   onSearchEngineChange,
   isBackendHealthy = true,
+  isElasticHealthy = false,
 }) => {
   return (
     <header
@@ -140,9 +142,29 @@ export const Navbar: React.FC<NavbarProps> = ({
               color: searchEngine === 'elasticsearch' ? '#ffffff' : 'var(--text-secondary)',
               transition: 'all 0.15s ease',
             }}
+            title={
+              isElasticHealthy
+                ? 'Elasticsearch 8.x Cluster Online'
+                : 'Elasticsearch Cluster Unreachable on port 9200 (Auto-fallback to SQLite FTS5)'
+            }
           >
             <Cpu size={14} />
             <span>Elasticsearch</span>
+            {!isElasticHealthy && (
+              <span
+                style={{
+                  fontSize: '0.62rem',
+                  padding: '0.05rem 0.35rem',
+                  borderRadius: 'var(--radius-xs)',
+                  background: searchEngine === 'elasticsearch' ? 'rgba(255, 255, 255, 0.25)' : 'var(--badge-amber-bg)',
+                  color: searchEngine === 'elasticsearch' ? '#ffffff' : 'var(--badge-amber-text)',
+                  fontWeight: 700,
+                  marginLeft: '0.15rem',
+                }}
+              >
+                Offline
+              </span>
+            )}
           </button>
 
           <button

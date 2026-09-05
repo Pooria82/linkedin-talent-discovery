@@ -52,19 +52,31 @@ class ElasticsearchService(BaseSearchEngine):
         else:
             self.client = Elasticsearch(
                 hosts=[self.url],
-                request_timeout=10.0,
-                max_retries=3,
-                retry_on_timeout=True,
+                request_timeout=5.0,
+                max_retries=1,
+                retry_on_timeout=False,
             )
+        self._last_health_check_time: float = 0.0
+        self._cached_health_status: bool = False
+        self._health_cache_ttl: float = 5.0
 
-    def is_healthy(self) -> bool:
-        """Check if Elasticsearch cluster is responsive with fast failover timeout."""
+    def is_healthy(self, force: bool = False) -> bool:
+        """Check if Elasticsearch cluster is responsive with cached result and fast failover timeout."""
+        now = time.time()
+        if not force and (now - self._last_health_check_time) < self._health_cache_ttl:
+            return self._cached_health_status
+
+        self._last_health_check_time = now
         try:
             if isinstance(self.client, Elasticsearch):
-                return bool(self.client.options(request_timeout=0.5, max_retries=0).ping())
-            return bool(self.client.ping())
+                status = bool(self.client.options(request_timeout=0.2, max_retries=0).ping())
+            else:
+                status = bool(self.client.ping())
+            self._cached_health_status = status
+            return status
         except (ESConnectionError, TransportError, Exception) as err:
             logger.debug("Elasticsearch health check failed: %s", err)
+            self._cached_health_status = False
             return False
 
     def create_index_if_not_exists(self) -> bool:
@@ -335,8 +347,8 @@ class ElasticsearchService(BaseSearchEngine):
                 range_filter["lte"] = float(salary_max)
             filter_clauses.append({"range": {"salary_min": range_filter}})
 
-        exp_min = filters.get("years_experience_min")
-        exp_max = filters.get("years_experience_max")
+        exp_min = filters.get("years_experience_min") if filters.get("years_experience_min") is not None else filters.get("min_experience")
+        exp_max = filters.get("years_experience_max") if filters.get("years_experience_max") is not None else filters.get("max_experience")
         if exp_min is not None or exp_max is not None:
             exp_range: Dict[str, Any] = {}
             if exp_min is not None:

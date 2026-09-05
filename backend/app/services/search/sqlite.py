@@ -386,8 +386,8 @@ class SqliteSearchService(BaseSearchEngine):
             params.append(float(salary_max))
 
         # Experience range filters
-        exp_min = filters.get("years_experience_min")
-        exp_max = filters.get("years_experience_max")
+        exp_min = filters.get("years_experience_min") if filters.get("years_experience_min") is not None else filters.get("min_experience")
+        exp_max = filters.get("years_experience_max") if filters.get("years_experience_max") is not None else filters.get("max_experience")
         if exp_min is not None:
             where_conditions.append("profiles.inferred_years_experience >= ?")
             params.append(float(exp_min))

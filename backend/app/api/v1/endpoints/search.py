@@ -70,9 +70,11 @@ def build_filter_dict(
 
     if min_experience is not None:
         filters["min_experience"] = min_experience
+        filters["years_experience_min"] = min_experience
 
     if max_experience is not None:
         filters["max_experience"] = max_experience
+        filters["years_experience_max"] = max_experience
 
     if salary_min is not None:
         filters["salary_min"] = salary_min
@@ -108,14 +110,19 @@ async def search_profiles(
     q: Optional[str] = Query(None, max_length=250, description="Full-text search keyword"),
     skills: Optional[str] = Query(None, max_length=500, description="Comma-separated skill names (e.g. 'Python,Docker')"),
     job_title: Optional[str] = Query(None, alias="jobTitle", max_length=150, description="Primary or historical job title"),
+    job_title_alt: Optional[str] = Query(None, alias="job_title", max_length=150, description="Job title alternative alias"),
     company: Optional[str] = Query(None, max_length=150, description="Company name filter"),
     industry: Optional[str] = Query(None, max_length=150, description="Industry sector filter"),
     country: Optional[str] = Query(None, max_length=100, description="Country filter"),
     locality: Optional[str] = Query(None, max_length=100, description="City / locality filter"),
     min_experience: Optional[float] = Query(None, alias="minExperience", ge=0, description="Minimum experience years"),
+    min_experience_alt: Optional[float] = Query(None, alias="min_experience", ge=0, description="Minimum experience years alternative"),
     max_experience: Optional[float] = Query(None, alias="maxExperience", ge=0, description="Maximum experience years"),
+    max_experience_alt: Optional[float] = Query(None, alias="max_experience", ge=0, description="Maximum experience years alternative"),
     salary_min: Optional[float] = Query(None, alias="salaryMin", ge=0, description="Minimum inferred salary"),
+    salary_min_alt: Optional[float] = Query(None, alias="salary_min", ge=0, description="Minimum inferred salary alternative"),
     salary_max: Optional[float] = Query(None, alias="salaryMax", ge=0, description="Maximum inferred salary"),
+    salary_max_alt: Optional[float] = Query(None, alias="salary_max", ge=0, description="Maximum inferred salary alternative"),
     gender: Optional[str] = Query(None, max_length=50, description="Gender filter"),
     experience_tier: Optional[str] = Query(None, alias="experienceTier", max_length=100, description="Experience tier"),
     lat: Optional[float] = Query(None, ge=-90, le=90, description="Latitude for geo-distance search"),
@@ -132,17 +139,23 @@ async def search_profiles(
     """Execute profile search with specified query, filters, sorting, and pagination."""
     sanitized_q = sanitize_text(q, max_len=250)
 
+    effective_job_title = job_title or job_title_alt
+    effective_min_exp = min_experience if min_experience is not None else min_experience_alt
+    effective_max_exp = max_experience if max_experience is not None else max_experience_alt
+    effective_salary_min = salary_min if salary_min is not None else salary_min_alt
+    effective_salary_max = salary_max if salary_max is not None else salary_max_alt
+
     filters = build_filter_dict(
         skills=skills,
-        job_title=job_title,
+        job_title=effective_job_title,
         company=company,
         industry=industry,
         country=country,
         locality=locality,
-        min_experience=min_experience,
-        max_experience=max_experience,
-        salary_min=salary_min,
-        salary_max=salary_max,
+        min_experience=effective_min_exp,
+        max_experience=effective_max_exp,
+        salary_min=effective_salary_min,
+        salary_max=effective_salary_max,
         gender=gender,
         experience_tier=experience_tier,
         lat=lat,
@@ -174,14 +187,19 @@ async def get_filter_facets(
     q: Optional[str] = Query(None, max_length=250, description="Full-text search keyword"),
     skills: Optional[str] = Query(None, max_length=500, description="Comma-separated skill names"),
     job_title: Optional[str] = Query(None, alias="jobTitle", max_length=150, description="Job title filter"),
+    job_title_alt: Optional[str] = Query(None, alias="job_title", max_length=150, description="Job title alternative alias"),
     company: Optional[str] = Query(None, max_length=150, description="Company name filter"),
     industry: Optional[str] = Query(None, max_length=150, description="Industry sector filter"),
     country: Optional[str] = Query(None, max_length=100, description="Country filter"),
     locality: Optional[str] = Query(None, max_length=100, description="City / locality filter"),
     min_experience: Optional[float] = Query(None, alias="minExperience", ge=0),
+    min_experience_alt: Optional[float] = Query(None, alias="min_experience", ge=0),
     max_experience: Optional[float] = Query(None, alias="maxExperience", ge=0),
+    max_experience_alt: Optional[float] = Query(None, alias="max_experience", ge=0),
     salary_min: Optional[float] = Query(None, alias="salaryMin", ge=0),
+    salary_min_alt: Optional[float] = Query(None, alias="salary_min", ge=0),
     salary_max: Optional[float] = Query(None, alias="salaryMax", ge=0),
+    salary_max_alt: Optional[float] = Query(None, alias="salary_max", ge=0),
     gender: Optional[str] = Query(None, max_length=50),
     experience_tier: Optional[str] = Query(None, alias="experienceTier", max_length=100),
     lat: Optional[float] = Query(None, ge=-90, le=90),
@@ -193,17 +211,23 @@ async def get_filter_facets(
     """Compute and return facet counts matching current query parameters."""
     sanitized_q = sanitize_text(q, max_len=250)
 
+    effective_job_title = job_title or job_title_alt
+    effective_min_exp = min_experience if min_experience is not None else min_experience_alt
+    effective_max_exp = max_experience if max_experience is not None else max_experience_alt
+    effective_salary_min = salary_min if salary_min is not None else salary_min_alt
+    effective_salary_max = salary_max if salary_max is not None else salary_max_alt
+
     filters = build_filter_dict(
         skills=skills,
-        job_title=job_title,
+        job_title=effective_job_title,
         company=company,
         industry=industry,
         country=country,
         locality=locality,
-        min_experience=min_experience,
-        max_experience=max_experience,
-        salary_min=salary_min,
-        salary_max=salary_max,
+        min_experience=effective_min_exp,
+        max_experience=effective_max_exp,
+        salary_min=effective_salary_min,
+        salary_max=effective_salary_max,
         gender=gender,
         experience_tier=experience_tier,
         lat=lat,

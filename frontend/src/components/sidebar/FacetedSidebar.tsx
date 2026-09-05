@@ -56,6 +56,8 @@ export const FacetedSidebar: React.FC<FacetedSidebarProps> = ({
     if (key === 'skills' && value) {
       const updated = (filters.skills || []).filter((s) => s !== value);
       onFilterChange({ skills: updated, page: 1 });
+    } else if (key === 'minExperience' || key === 'maxExperience') {
+      onFilterChange({ minExperience: undefined, maxExperience: undefined, page: 1 });
     } else {
       onFilterChange({ [key]: undefined, page: 1 });
     }

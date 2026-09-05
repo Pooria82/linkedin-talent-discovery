@@ -31,6 +31,7 @@ export const App: React.FC = () => {
     isLoading,
     error,
     isHealthy,
+    isElasticHealthy,
     selectedProfile,
     isDrawerOpen,
     selectProfile,
@@ -52,6 +53,7 @@ export const App: React.FC = () => {
         searchEngine={engine}
         onSearchEngineChange={setEngine}
         isBackendHealthy={isHealthy}
+        isElasticHealthy={isElasticHealthy}
       />
 
       {/* Main Container */}

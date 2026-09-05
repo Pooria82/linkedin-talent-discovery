@@ -170,8 +170,17 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
             {displayedBuckets.map((bucket) => {
               const isSelected = selectedValues.includes(bucket.key);
               return (
-                <label
+                <div
                   key={bucket.key}
+                  role="button"
+                  tabIndex={0}
+                  onClick={() => onToggle(bucket.key)}
+                  onKeyDown={(e) => {
+                    if (e.key === ' ' || e.key === 'Enter') {
+                      e.preventDefault();
+                      onToggle(bucket.key);
+                    }
+                  }}
                   style={{
                     display: 'flex',
                     alignItems: 'center',
@@ -193,10 +202,10 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
                     if (!isSelected) e.currentTarget.style.background = 'transparent';
                   }}
                 >
-                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', overflow: 'hidden' }}>
+                  <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', overflow: 'hidden', pointerEvents: 'none' }}>
                     <CustomCheckbox
                       checked={isSelected}
-                      onChange={() => onToggle(bucket.key)}
+                      onChange={() => {}}
                       ariaLabel={bucket.displayKey || bucket.key}
                     />
                     <span
@@ -221,11 +230,12 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
                       borderRadius: 'var(--radius-sm)',
                       flexShrink: 0,
                       fontWeight: 600,
+                      pointerEvents: 'none',
                     }}
                   >
                     {bucket.count}
                   </span>
-                </label>
+                </div>
               );
             })}
 
