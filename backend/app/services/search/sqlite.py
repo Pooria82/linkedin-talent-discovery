@@ -353,27 +353,15 @@ class SqliteSearchService(BaseSearchEngine):
                     )
                     params.append(skill.strip())
 
-        # Job title filter (matches primary job or previous experiences)
+        # Job title filter (aligns with primary job title facet)
         if filters.get("job_title"):
-            title_pattern = f"%{str(filters['job_title']).strip()}%"
-            where_conditions.append(
-                """(
-                    profiles.primary_job_title LIKE ? OR
-                    EXISTS (SELECT 1 FROM experiences WHERE experiences.profile_id = profiles.id AND experiences.title LIKE ?)
-                )"""
-            )
-            params.extend([title_pattern, title_pattern])
+            where_conditions.append("LOWER(profiles.primary_job_title) = LOWER(?)")
+            params.append(str(filters["job_title"]).strip())
 
-        # Company filter (matches primary company or previous experiences)
+        # Company filter (aligns with primary company facet)
         if filters.get("company"):
-            company_pattern = f"%{str(filters['company']).strip()}%"
-            where_conditions.append(
-                """(
-                    profiles.primary_company_name LIKE ? OR
-                    EXISTS (SELECT 1 FROM experiences WHERE experiences.profile_id = profiles.id AND experiences.company_name LIKE ?)
-                )"""
-            )
-            params.extend([company_pattern, company_pattern])
+            where_conditions.append("LOWER(profiles.primary_company_name) = LOWER(?)")
+            params.append(str(filters["company"]).strip())
 
         # Salary range filters
         salary_min = filters.get("salary_min")

@@ -317,15 +317,15 @@ class TestSqliteFilters:
         assert resp.pagination.total_items == 1
         assert resp.data[0].full_name == "Alan Turing"
 
-    def test_filter_by_experience_nested_job_title(self, sqlite_service: SqliteSearchService):
-        # Alan Turing has primaryJobTitle "Lead Cryptanalyst" and past title "Cryptanalyst"
-        resp = sqlite_service.search(filters={"job_title": "Cryptanalyst"})
+    def test_filter_by_primary_job_title(self, sqlite_service: SqliteSearchService):
+        # Alan Turing has primaryJobTitle "Lead Cryptanalyst"
+        resp = sqlite_service.search(filters={"job_title": "Lead Cryptanalyst"})
         assert resp.pagination.total_items == 1
         assert resp.data[0].full_name == "Alan Turing"
 
-    def test_filter_by_experience_nested_company(self, sqlite_service: SqliteSearchService):
-        # Ada Lovelace has past experience in "Charles Babbage Lab"
-        resp = sqlite_service.search(filters={"company": "Babbage Lab"})
+    def test_filter_by_primary_company(self, sqlite_service: SqliteSearchService):
+        # Ada Lovelace has primaryCompanyName "Babbage Computing Systems"
+        resp = sqlite_service.search(filters={"company": "Babbage Computing Systems"})
         assert resp.pagination.total_items == 1
         assert resp.data[0].full_name == "Ada Lovelace"
 
