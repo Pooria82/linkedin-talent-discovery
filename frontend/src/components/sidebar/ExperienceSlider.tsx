@@ -98,7 +98,7 @@ export const ExperienceSlider: React.FC<ExperienceSliderProps> = ({
       <div className={`accordion-collapse ${isOpen ? 'is-open' : ''}`}>
         <div className="accordion-inner" style={{ paddingTop: '0.5rem' }}>
           {/* Preset Buttons */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.3rem', marginBottom: '0.75rem' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '1rem' }}>
             {presets.map((p) => {
               const isActive = minExperience === p.min && maxExperience === p.max;
               return (
@@ -107,15 +107,27 @@ export const ExperienceSlider: React.FC<ExperienceSliderProps> = ({
                   type="button"
                   onClick={() => onChange(p.min === 0 ? undefined : p.min, p.max === 30 ? undefined : p.max)}
                   style={{
-                    background: isActive ? 'var(--accent-primary)' : 'var(--bg-tertiary)',
+                    background: isActive ? 'var(--accent-primary)' : 'var(--bg-secondary)',
                     color: isActive ? '#ffffff' : 'var(--text-secondary)',
-                    border: '1px solid var(--border-subtle)',
-                    borderRadius: 'var(--radius-xs)',
-                    padding: '0.2rem 0.45rem',
-                    fontSize: '0.7rem',
+                    border: isActive ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
+                    borderRadius: '20px',
+                    padding: '0.3rem 0.75rem',
+                    fontSize: '0.75rem',
                     fontWeight: isActive ? 600 : 500,
                     cursor: 'pointer',
-                    transition: 'all 0.1s ease',
+                    transition: 'all 0.2s ease',
+                  }}
+                  onMouseEnter={(e) => {
+                    if (!isActive) {
+                      e.currentTarget.style.background = 'var(--bg-tertiary)';
+                      e.currentTarget.style.borderColor = 'var(--text-muted)';
+                    }
+                  }}
+                  onMouseLeave={(e) => {
+                    if (!isActive) {
+                      e.currentTarget.style.background = 'var(--bg-secondary)';
+                      e.currentTarget.style.borderColor = 'var(--border-subtle)';
+                    }
                   }}
                 >
                   {p.label}
@@ -125,35 +137,35 @@ export const ExperienceSlider: React.FC<ExperienceSliderProps> = ({
           </div>
 
           {/* Sliders */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', width: '28px' }}>Min</span>
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem', padding: '0 0.2rem' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', width: '35px' }}>
+                <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Min</span>
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-primary)', fontWeight: 600 }}>{minExperience}y</span>
+              </div>
               <input
                 type="range"
                 min={0}
                 max={25}
                 value={minExperience}
                 onChange={handleMinChange}
-                style={{ flex: 1, accentColor: 'var(--accent-primary)', cursor: 'pointer' }}
+                style={{ flex: 1, accentColor: 'var(--accent-primary)', cursor: 'pointer', height: '4px' }}
               />
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', width: '30px', textAlign: 'right' }}>
-                {minExperience}y
-              </span>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-              <span style={{ fontSize: '0.7rem', color: 'var(--text-muted)', width: '28px' }}>Max</span>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
+              <div style={{ display: 'flex', flexDirection: 'column', width: '35px' }}>
+                <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Max</span>
+                <span style={{ fontSize: '0.85rem', color: 'var(--text-primary)', fontWeight: 600 }}>{maxExperience >= 30 ? '30+' : `${maxExperience}y`}</span>
+              </div>
               <input
                 type="range"
                 min={5}
                 max={30}
                 value={maxExperience}
                 onChange={handleMaxChange}
-                style={{ flex: 1, accentColor: 'var(--accent-primary)', cursor: 'pointer' }}
+                style={{ flex: 1, accentColor: 'var(--accent-primary)', cursor: 'pointer', height: '4px' }}
               />
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-secondary)', width: '30px', textAlign: 'right' }}>
-                {maxExperience >= 30 ? '30+' : `${maxExperience}y`}
-              </span>
             </div>
           </div>
         </div>

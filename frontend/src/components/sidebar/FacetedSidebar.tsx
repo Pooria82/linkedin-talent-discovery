@@ -4,7 +4,6 @@ import { FacetsResponse } from '../../types';
 import { SearchParams } from '../../api/client';
 import { FacetGroup } from './FacetGroup';
 import { ExperienceSlider } from './ExperienceSlider';
-import { ActiveFilters } from './ActiveFilters';
 
 interface FacetedSidebarProps {
   facets?: FacetsResponse['facets'];
@@ -52,16 +51,7 @@ export const FacetedSidebar: React.FC<FacetedSidebarProps> = ({
     onFilterChange({ minExperience: min, maxExperience: max, page: 1 });
   };
 
-  const handleRemoveFilter = (key: keyof SearchParams, value?: string) => {
-    if (key === 'skills' && value) {
-      const updated = (filters.skills || []).filter((s) => s !== value);
-      onFilterChange({ skills: updated, page: 1 });
-    } else if (key === 'minExperience' || key === 'maxExperience') {
-      onFilterChange({ minExperience: undefined, maxExperience: undefined, page: 1 });
-    } else {
-      onFilterChange({ [key]: undefined, page: 1 });
-    }
-  };
+
 
   // Format facet buckets safely
   const jobTitleBuckets = facets?.jobTitles || [];
@@ -150,12 +140,6 @@ export const FacetedSidebar: React.FC<FacetedSidebarProps> = ({
         </button>
       </div>
 
-      {/* Active Filter Chips */}
-      <ActiveFilters
-        filters={filters}
-        onRemoveFilter={handleRemoveFilter}
-        onClearAll={onClearAll}
-      />
 
       {/* Experience Range Slider */}
       <ExperienceSlider
@@ -172,7 +156,7 @@ export const FacetedSidebar: React.FC<FacetedSidebarProps> = ({
         onToggle={handleToggleJobTitle}
         initialLimit={5}
         searchable={true}
-        defaultOpen={true}
+        defaultOpen={false}
       />
 
       {/* Skills Facets (Multi-select) */}
@@ -183,7 +167,7 @@ export const FacetedSidebar: React.FC<FacetedSidebarProps> = ({
         onToggle={handleToggleSkill}
         initialLimit={6}
         searchable={true}
-        defaultOpen={true}
+        defaultOpen={false}
       />
 
       {/* Company Facets */}

@@ -648,8 +648,8 @@ class SqliteSearchService(BaseSearchEngine):
         with self.get_connection() as conn:
             cursor = conn.cursor()
 
-            # 1. Industries (disjunctive: exclude 'industry')
-            cte_ind, params_ind = self._build_filtered_cte(query, filters, ["industry"])
+            # 1. Industries
+            cte_ind, params_ind = self._build_filtered_cte(query, filters)
             cursor.execute(
                 f"""
                 {cte_ind}
@@ -668,8 +668,8 @@ class SqliteSearchService(BaseSearchEngine):
                 if str(r["key"]).strip() and not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
             ]
 
-            # 2. Countries (disjunctive: exclude 'country')
-            cte_country, params_country = self._build_filtered_cte(query, filters, ["country"])
+            # 2. Countries
+            cte_country, params_country = self._build_filtered_cte(query, filters)
             cursor.execute(
                 f"""
                 {cte_country}
@@ -688,8 +688,8 @@ class SqliteSearchService(BaseSearchEngine):
                 if str(r["key"]).strip() and not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
             ]
 
-            # 3. Experience Tiers (disjunctive: exclude 'experience_tier')
-            cte_exp, params_exp = self._build_filtered_cte(query, filters, ["experience_tier"])
+            # 3. Experience Tiers
+            cte_exp, params_exp = self._build_filtered_cte(query, filters)
             cursor.execute(
                 f"""
                 {cte_exp}
@@ -708,8 +708,8 @@ class SqliteSearchService(BaseSearchEngine):
                 if str(r["key"]).strip()
             ]
 
-            # 4. Job Levels (disjunctive: exclude 'job_level', 'job_levels')
-            cte_lvl, params_lvl = self._build_filtered_cte(query, filters, ["job_level", "job_levels"])
+            # 4. Job Levels
+            cte_lvl, params_lvl = self._build_filtered_cte(query, filters)
             cursor.execute(
                 f"""
                 {cte_lvl}
@@ -728,8 +728,8 @@ class SqliteSearchService(BaseSearchEngine):
                 if str(r["key"]).strip() and not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
             ]
 
-            # 5. Skills (disjunctive: exclude 'skills')
-            cte_sk, params_sk = self._build_filtered_cte(query, filters, ["skills"])
+            # 5. Skills
+            cte_sk, params_sk = self._build_filtered_cte(query, filters)
             cursor.execute(
                 f"""
                 {cte_sk}
@@ -755,8 +755,8 @@ class SqliteSearchService(BaseSearchEngine):
                 )
             ]
 
-            # 6. Job Titles (disjunctive: exclude 'job_title', 'jobTitle')
-            cte_jt, params_jt = self._build_filtered_cte(query, filters, ["job_title", "jobTitle"])
+            # 6. Job Titles
+            cte_jt, params_jt = self._build_filtered_cte(query, filters)
             cursor.execute(
                 f"""
                 {cte_jt}
@@ -777,8 +777,8 @@ class SqliteSearchService(BaseSearchEngine):
                 if str(r["key"]).strip() != "[]" and not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
             ]
 
-            # 7. Companies (disjunctive: exclude 'company')
-            cte_co, params_co = self._build_filtered_cte(query, filters, ["company"])
+            # 7. Companies
+            cte_co, params_co = self._build_filtered_cte(query, filters)
             cursor.execute(
                 f"""
                 {cte_co}

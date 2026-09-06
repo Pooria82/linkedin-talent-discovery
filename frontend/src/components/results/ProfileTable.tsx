@@ -36,7 +36,8 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
     <div
       className="glass-panel"
       style={{
-        overflowX: 'auto',
+        overflow: 'auto',
+        maxHeight: 'calc(100vh - 280px)',
         borderRadius: 'var(--radius-md)',
         marginBottom: '1.5rem',
       }}
@@ -52,12 +53,15 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
         <thead>
           <tr
             style={{
-              borderBottom: '1px solid var(--border-subtle)',
               background: 'var(--bg-card)',
               color: 'var(--text-muted)',
               fontSize: '0.75rem',
               textTransform: 'uppercase',
               letterSpacing: '0.05em',
+              position: 'sticky',
+              top: 0,
+              zIndex: 10,
+              boxShadow: '0 1px 0 var(--border-subtle)',
             }}
           >
             <th style={{ padding: '0.85rem 1rem', minWidth: '220px' }}>Candidate</th>
@@ -141,23 +145,53 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
 
                 {/* Job Title */}
                 <td style={{ padding: '0.85rem 1rem', color: 'var(--text-secondary)' }}>
-                  <span title={cleanTitle} style={{ fontWeight: 500 }}>
+                  <div
+                    title={cleanTitle}
+                    style={{
+                      fontWeight: 500,
+                      maxWidth: '180px',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
                     <HighlightText
                       text={cleanTitle}
                       highlight={searchQuery}
                     />
-                  </span>
+                  </div>
                 </td>
 
                 {/* Company */}
                 <td style={{ padding: '0.85rem 1rem', color: 'var(--text-secondary)' }}>
                   {cleanCompany ? (
-                    <div>
-                      <span style={{ fontWeight: 500, color: 'var(--text-primary)' }} title={cleanCompany}>{cleanCompany}</span>
+                    <div style={{ maxWidth: '160px' }}>
+                      <div
+                        style={{
+                          fontWeight: 500,
+                          color: 'var(--text-primary)',
+                          whiteSpace: 'nowrap',
+                          overflow: 'hidden',
+                          textOverflow: 'ellipsis',
+                        }}
+                        title={cleanCompany}
+                      >
+                        {cleanCompany}
+                      </div>
                       {profile.primaryCompanyIndustry &&
                         !profile.primaryCompanyIndustry.startsWith('[') &&
                         !profile.primaryCompanyIndustry.startsWith('{') && (
-                        <div style={{ fontSize: '0.72rem', color: 'var(--text-muted)', marginTop: '2px' }}>
+                        <div
+                          style={{
+                            fontSize: '0.72rem',
+                            color: 'var(--text-muted)',
+                            marginTop: '2px',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                          }}
+                          title={profile.primaryCompanyIndustry}
+                        >
                           {profile.primaryCompanyIndustry}
                         </div>
                       )}
@@ -168,10 +202,18 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
                 </td>
 
                 {/* Location */}
-                <td style={{ padding: '0.85rem 1rem', color: 'var(--text-secondary)', whiteSpace: 'nowrap' }}>
-                  <span title={formatLocation(profile.location)}>
+                <td style={{ padding: '0.85rem 1rem', color: 'var(--text-secondary)' }}>
+                  <div
+                    title={formatLocation(profile.location)}
+                    style={{
+                      maxWidth: '160px',
+                      whiteSpace: 'nowrap',
+                      overflow: 'hidden',
+                      textOverflow: 'ellipsis',
+                    }}
+                  >
                     {formatLocation(profile.location)}
-                  </span>
+                  </div>
                 </td>
 
                 {/* Experience */}

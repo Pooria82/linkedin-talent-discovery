@@ -295,7 +295,9 @@ export const ProfileDrawer: React.FC<ProfileDrawerProps> = ({
               )}
 
               {/* Other Socials */}
-              {(activeData.socialProfiles || []).map((s, idx) => {
+              {(activeData.socialProfiles || [])
+                .filter((s) => s.network?.toLowerCase() !== 'linkedin')
+                .map((s, idx) => {
                 const isGithub = s.network?.toLowerCase().includes('github');
                 const isTwitter = s.network?.toLowerCase().includes('twitter') || s.network?.toLowerCase().includes('x');
                 const icon = isGithub ? <Github size={14} /> : isTwitter ? <Twitter size={14} /> : <Globe size={14} />;

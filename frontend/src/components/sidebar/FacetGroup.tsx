@@ -63,15 +63,21 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
 
   const allBuckets = [...validBuckets, ...missingSelectedBuckets];
 
-  const filteredBuckets = allBuckets.filter((b) =>
-    b.displayKey.toLowerCase().includes(searchTerm.toLowerCase().trim())
-  );
+  const sortedFilteredBuckets = [...allBuckets]
+    .filter((b) => b.displayKey.toLowerCase().includes(searchTerm.toLowerCase().trim()))
+    .sort((a, b) => {
+      const aSelected = selectedValues.includes(a.key);
+      const bSelected = selectedValues.includes(b.key);
+      if (aSelected && !bSelected) return -1;
+      if (!aSelected && bSelected) return 1;
+      return b.count - a.count;
+    });
 
   const displayedBuckets = isExpanded
-    ? filteredBuckets
-    : filteredBuckets.slice(0, initialLimit);
+    ? sortedFilteredBuckets
+    : sortedFilteredBuckets.slice(0, initialLimit);
 
-  const hasMore = filteredBuckets.length > initialLimit;
+  const hasMore = sortedFilteredBuckets.length > initialLimit;
 
   return (
     <div
@@ -177,11 +183,17 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
 
           {/* List of buckets */}
           <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', marginTop: '0.35rem' }}>
-            {displayedBuckets.map((bucket) => {
+            {displayedBuckets.map((bucket, index) => {
               const isSelected = selectedValues.includes(bucket.key);
+              const prevIsSelected = index > 0 ? selectedValues.includes(displayedBuckets[index - 1].key) : false;
+              const showDivider = !isSelected && prevIsSelected;
+
               return (
+                <React.Fragment key={bucket.key}>
+                  {showDivider && (
+                    <div style={{ borderTop: '1px solid var(--border-subtle)', margin: '0.25rem 0' }} />
+                  )}
                 <div
-                  key={bucket.key}
                   role="button"
                   tabIndex={0}
                   onClick={() => onToggle(bucket.key)}
@@ -225,6 +237,7 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
                         textOverflow: 'ellipsis',
                         maxWidth: '160px',
                         fontSize: '0.82rem',
+                        textTransform: 'capitalize',
                       }}
                       title={bucket.displayKey || bucket.key}
                     >
@@ -246,6 +259,7 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
                     {bucket.count}
                   </span>
                 </div>
+                </React.Fragment>
               );
             })}
 
@@ -276,7 +290,7 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
               onMouseEnter={(e) => (e.currentTarget.style.opacity = '0.8')}
               onMouseLeave={(e) => (e.currentTarget.style.opacity = '1')}
             >
-              {isExpanded ? 'Show less' : `+ Show ${filteredBuckets.length - initialLimit} more`}
+              {isExpanded ? 'Show less' : `+ Show ${sortedFilteredBuckets.length - initialLimit} more`}
             </button>
           )}
         </div>
