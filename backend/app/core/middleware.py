@@ -122,13 +122,24 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         response.headers["Referrer-Policy"] = "strict-origin-when-cross-origin"
 
         # Content-Security-Policy
-        response.headers["Content-Security-Policy"] = (
-            "default-src 'self'; "
-            "img-src 'self' data: https:; "
-            "style-src 'self' 'unsafe-inline'; "
-            "script-src 'self'; "
-            "connect-src 'self' http: https: ws:;"
-        )
+        path = request.url.path
+        if "/docs" in path or "/redoc" in path or "/openapi.json" in path:
+            # Allow Swagger UI and ReDoc to load CDN bundles, styles, and inline scripts
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self' https://cdn.jsdelivr.net; "
+                "img-src 'self' data: https:; "
+                "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://cdn.jsdelivr.net; "
+                "connect-src 'self' http: https: ws:;"
+            )
+        else:
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; "
+                "img-src 'self' data: https:; "
+                "style-src 'self' 'unsafe-inline'; "
+                "script-src 'self'; "
+                "connect-src 'self' http: https: ws:;"
+            )
 
         # Permissions Policy restricting unused browser APIs
         response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
@@ -149,7 +160,7 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         # Ignore docs and openapi schemas from rate limiting
         path = request.url.path
-        if path.startswith("/docs") or path.startswith("/openapi.json") or path.startswith("/redoc"):
+        if "/docs" in path or "/openapi.json" in path or "/redoc" in path:
             return await call_next(request)
 
         client_ip = request.client.host if request.client else "unknown"

@@ -10,6 +10,7 @@ import logging
 import os
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import RedirectResponse
 
 from app.api.v1.router import api_router
 from app.core.config import settings
@@ -129,3 +130,15 @@ async def root():
         "docsUrl": f"{settings.API_V1_STR}/docs",
         "healthUrl": f"{settings.API_V1_STR}/health",
     }
+
+
+@app.get("/docs", include_in_schema=False)
+async def docs_redirect():
+    """Redirect /docs to /api/v1/docs."""
+    return RedirectResponse(url=f"{settings.API_V1_STR}/docs")
+
+
+@app.get("/redoc", include_in_schema=False)
+async def redoc_redirect():
+    """Redirect /redoc to /api/v1/redoc."""
+    return RedirectResponse(url=f"{settings.API_V1_STR}/redoc")
