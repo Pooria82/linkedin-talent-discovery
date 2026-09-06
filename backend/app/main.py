@@ -39,19 +39,31 @@ async def lifespan(app: FastAPI):
     except Exception as err:
         logger.warning("Index initialization encountered an issue: %s", err)
 
-    # 2. Check if local database is empty; if so, attempt seed ingestion
+    # 2. Check if local database or Elasticsearch index is empty; if so, attempt seed ingestion
     try:
-        if search_manager.sqlite_service.count_profiles() == 0:
+        sqlite_count = search_manager.sqlite_service.count_profiles()
+        es_empty = False
+        if search_manager.elasticsearch_service.is_healthy(force=True):
+            try:
+                if search_manager.elasticsearch_service.count_profiles() == 0:
+                    es_empty = True
+            except Exception:
+                pass
+
+        if sqlite_count == 0 or es_empty:
             candidates = [
                 settings.DEFAULT_DATASET_PATH,
-                "./data/sample_input.csv",
-                "../data/sample_input.csv",
+                "/app/data/300 user linkedin.txt",
+                "./data/300 user linkedin.txt",
                 "./300 user linkedin.txt",
                 "../300 user linkedin.txt",
+                "/app/data/sample_input.csv",
+                "./data/sample_input.csv",
+                "../data/sample_input.csv",
             ]
             for candidate in candidates:
                 if candidate and os.path.isfile(candidate):
-                    logger.info("Database is empty. Ingesting seed dataset from: %s", candidate)
+                    logger.info("Search engine(s) need initialization (sqlite=%d, es_empty=%s). Ingesting seed from: %s", sqlite_count, es_empty, candidate)
                     try:
                         parser = MultiFormatParser()
                         raw_rows, _ = parser.parse(candidate)

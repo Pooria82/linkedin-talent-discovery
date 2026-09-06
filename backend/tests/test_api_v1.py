@@ -67,7 +67,7 @@ def seed_test_profile():
             )
         ],
     )
-    search_manager.sqlite_service.index_profiles([profile])
+    search_manager.index_profiles([profile], sync_both=True)
     return profile
 
 

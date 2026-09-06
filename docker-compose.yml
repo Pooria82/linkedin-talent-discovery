@@ -2,6 +2,7 @@ services:
   elasticsearch:
     image: elasticsearch:8.15.1
     container_name: linkedin_elasticsearch
+    restart: unless-stopped
     environment:
       - discovery.type=single-node
       - xpack.security.enabled=false
@@ -15,7 +16,7 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-      start_period: 20s
+      start_period: 30s
     networks:
       - app-network
 
@@ -33,13 +34,21 @@ services:
       - SEARCH_ENGINE=elasticsearch
       - ELASTICSEARCH_URL=http://elasticsearch:9200
       - ELASTICSEARCH_INDEX=linkedin_profiles
-      - DATABASE_URL=sqlite:///./data/linkedin.db
-      - BACKEND_CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173
+      - DATABASE_URL=sqlite:////app/data/linkedin.db
+      - DEFAULT_DATASET_PATH=/app/data/300 user linkedin.txt
+      - BACKEND_CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173
     volumes:
       - ./data:/app/data
+      - ./300 user linkedin.txt:/app/data/300 user linkedin.txt:ro
     depends_on:
       elasticsearch:
         condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "curl -f http://localhost:8000/api/v1/health || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 6
+      start_period: 20s
     networks:
       - app-network
 
@@ -52,7 +61,14 @@ services:
     ports:
       - "3000:80"
     depends_on:
-      - backend
+      backend:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/healthz || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 5s
     networks:
       - app-network
 
