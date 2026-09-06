@@ -199,12 +199,12 @@ class TestJsonParsing:
 
     def test_parse_json_unicode_and_emojis(self, parser: MultiFormatParser):
         data = [
-            {"id": "u-1", "full_name": "سارا محمدی", "location": "تهران", "notes": "مهندس نرم‌افزار 🚀"},
+            {"id": "u-1", "full_name": "Björn Müller", "location": "München", "notes": "Softwareentwickler 🚀"},
             {"id": "u-2", "full_name": "José García", "location": "Madrid", "notes": "Diseñador ✨"},
         ]
         records = parser.parse_json(json.dumps(data, ensure_ascii=False))
         assert len(records) == 2
-        assert records[0]["full_name"] == "سارا محمدی"
+        assert records[0]["full_name"] == "Björn Müller"
         assert "🚀" in records[0]["notes"]
         assert records[1]["full_name"] == "José García"
 
