@@ -76,7 +76,8 @@ docker compose up --build
 |---|---|---|
 | **Frontend Web App** | [http://localhost:3000](http://localhost:3000) | Production React application served via Nginx |
 | **Backend REST API** | [http://localhost:8000](http://localhost:8000) | FastAPI microservice with automated auto-ingestion |
-| **Interactive API Docs** | [http://localhost:8000/api/v1/docs](http://localhost:8000/api/v1/docs) | Swagger UI for interactive endpoint exploration |
+| **Interactive Swagger Docs** | [http://localhost:8000/api/v1/docs](http://localhost:8000/api/v1/docs) *(or [/docs](http://localhost:8000/docs))* | Swagger UI for interactive endpoint exploration |
+| **Alternative ReDoc Specs** | [http://localhost:8000/api/v1/redoc](http://localhost:8000/api/v1/redoc) *(or [/redoc](http://localhost:8000/redoc))* | Comprehensive OpenAPI specifications and schema explorer |
 | **Elasticsearch Cluster** | [http://localhost:9200](http://localhost:9200) | Elasticsearch 8.13 cluster with pre-warmed indices |
 
 > [!TIP]
@@ -238,7 +239,7 @@ Our implementation uses **Disjunctive Faceting**:
 
 ## API Reference & cURL Examples
 
-The REST API runs at `http://localhost:8000/api/v1`.
+The REST API runs at `http://localhost:8000/api/v1`. Interactive documentation is available at [http://localhost:8000/api/v1/docs](http://localhost:8000/api/v1/docs) (Swagger UI) and [http://localhost:8000/api/v1/redoc](http://localhost:8000/api/v1/redoc) (ReDoc).
 
 ### 1. Cluster & Database Health Check
 ```bash
@@ -267,12 +268,12 @@ curl.exe -s http://localhost:8000/api/v1/health
 ### 2. Multi-Criteria Candidate Search
 Search candidates with keyword query, skills, experience level, and engine selection.
 ```bash
-curl.exe -s "http://localhost:8000/api/v1/search?q=Python&engine=elasticsearch&page=1&page_size=2"
+curl.exe -s "http://localhost:8000/api/v1/search?q=Python&engine=elasticsearch&page=1&limit=2"
 ```
 **Response Sample**:
 ```json
 {
-  "items": [
+  "data": [
     {
       "id": "90000001",
       "fullName": "Liam O'Connor",
@@ -284,14 +285,32 @@ curl.exe -s "http://localhost:8000/api/v1/search?q=Python&engine=elasticsearch&p
       "highlights": { "skills": ["<mark>python</mark>"] }
     }
   ],
-  "pagination": { "page": 1, "limit": 2, "totalItems": 15, "totalPages": 8 },
+  "pagination": { "page": 1, "limit": 2, "totalItems": 15, "totalPages": 8, "hasNextPage": true, "hasPrevPage": false },
   "meta": { "engine": "elasticsearch", "executionTimeMs": 11.2, "fallbackUsed": false }
 }
 ```
 
 ---
 
-### 3. Dynamic Facets & Aggregations
+### 3. Typeahead Autocomplete Suggestions
+Rapid instant search-as-you-type prefix matching querying `edge_ngram` analyzers across candidate names, job titles, companies, and skills:
+```bash
+curl.exe -s "http://localhost:8000/api/v1/search/autocomplete?prefix=Data&limit=5"
+```
+**Response Sample**:
+```json
+[
+  { "text": "data analyst", "category": "Job Titles", "id": "444524977" },
+  { "text": "data analysis", "category": "Skills", "id": "444524977" },
+  { "text": "data mining", "category": "Skills", "id": "444524977" },
+  { "text": "Database Administrator", "category": "Job Titles", "id": "90000019" },
+  { "text": "Data Analytics Director", "category": "Job Titles", "id": "90000010" }
+]
+```
+
+---
+
+### 4. Dynamic Facets & Aggregations
 Fetch real-time facet distributions for sidebar filters:
 ```bash
 curl.exe -s "http://localhost:8000/api/v1/facets?engine=elasticsearch"
@@ -299,25 +318,27 @@ curl.exe -s "http://localhost:8000/api/v1/facets?engine=elasticsearch"
 **Response Sample**:
 ```json
 {
-  "skills": [
-    { "key": "python", "count": 14 },
-    { "key": "typescript", "count": 12 },
-    { "key": "react", "count": 10 }
-  ],
-  "jobLevels": [
-    { "key": "senior", "count": 110 },
-    { "key": "mid", "count": 85 }
-  ],
-  "companies": [
-    { "key": "stripe", "count": 1 },
-    { "key": "google", "count": 1 }
-  ]
+  "facets": {
+    "skills": [
+      { "key": "python", "count": 14 },
+      { "key": "typescript", "count": 12 },
+      { "key": "react", "count": 10 }
+    ],
+    "jobLevels": [
+      { "key": "senior", "count": 110 },
+      { "key": "mid", "count": 85 }
+    ],
+    "companies": [
+      { "key": "stripe", "count": 1 },
+      { "key": "google", "count": 1 }
+    ]
+  }
 }
 ```
 
 ---
 
-### 4. Fetch Full Candidate Profile
+### 5. Fetch Full Candidate Profile
 Retrieve detailed work experience, education, certifications, and contact info:
 ```bash
 curl.exe -s http://localhost:8000/api/v1/profiles/90000001
@@ -325,8 +346,8 @@ curl.exe -s http://localhost:8000/api/v1/profiles/90000001
 
 ---
 
-### 5. Ingest New Dataset File
-Upload an arbitrary candidate dump (`.json`, `.csv`, or `.txt`):
+### 6. Ingest New Dataset File
+Upload an arbitrary candidate dump (`.json`, `.csv`, `.txt`, or `.jsonl` up to 15 MB) with synchronous dual-indexing:
 ```bash
 curl.exe -X POST "http://localhost:8000/api/v1/ingest" \
   -H "accept: application/json" \
@@ -335,13 +356,26 @@ curl.exe -X POST "http://localhost:8000/api/v1/ingest" \
 **Response Sample**:
 ```json
 {
-  "filename": "sample_candidates.json",
   "status": "success",
-  "ingestedCount": 5,
-  "skippedCount": 0,
-  "totalProcessed": 5,
-  "executionTimeMs": 142.5
+  "filename": "sample_candidates.json",
+  "detectedFormat": "json",
+  "recordsParsed": 5,
+  "recordsSanitized": 5,
+  "indexed": {
+    "sqlite": { "success": 5, "failed": 0 },
+    "elasticsearch": { "success": 5, "failed": 0 }
+  },
+  "durationMs": 142.5,
+  "message": "Successfully ingested and indexed 5 profiles."
 }
+```
+
+---
+
+### 7. Observability & RED Metrics Snapshot
+Retrieve aggregated RED metrics (Request Rate, Errors, Duration percentiles p50/p95/p99) and query latency histograms:
+```bash
+curl.exe -s http://localhost:8000/api/v1/metrics
 ```
 
 ---
