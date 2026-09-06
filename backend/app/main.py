@@ -53,13 +53,15 @@ async def lifespan(app: FastAPI):
         if sqlite_count == 0 or es_empty:
             candidates = [
                 settings.DEFAULT_DATASET_PATH,
+                "/app/data/candidates_300.txt",
+                "./data/candidates_300.txt",
+                "../data/candidates_300.txt",
+                "/app/data/candidates_300.json",
+                "./data/candidates_300.json",
+                "../data/candidates_300.json",
                 "/app/data/300 user linkedin.txt",
-                "./data/300 user linkedin.txt",
                 "./300 user linkedin.txt",
                 "../300 user linkedin.txt",
-                "/app/data/sample_input.csv",
-                "./data/sample_input.csv",
-                "../data/sample_input.csv",
             ]
             for candidate in candidates:
                 if candidate and os.path.isfile(candidate):

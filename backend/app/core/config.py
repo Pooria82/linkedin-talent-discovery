@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     DATABASE_URL: str = "sqlite:///./data/linkedin.db"
 
     # Dataset path for auto-ingestion
-    DEFAULT_DATASET_PATH: str = "./300 user linkedin.txt"
+    DEFAULT_DATASET_PATH: str = "./data/candidates_300.txt"
 
     # CORS
     BACKEND_CORS_ORIGINS: Union[List[str], str] = [
