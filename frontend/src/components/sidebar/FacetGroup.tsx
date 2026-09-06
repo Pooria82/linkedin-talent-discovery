@@ -1,5 +1,6 @@
 import React, { useState } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
+import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { FacetBucket } from '../../types';
 import { CustomCheckbox } from '../common/CustomCheckbox';
 
@@ -45,6 +46,7 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [searchTerm, setSearchTerm] = useState('');
   const [isExpanded, setIsExpanded] = useState(false);
+  const [animationParent] = useAutoAnimate();
 
   // Ensure selected values remain accessible even if not in returned top buckets
   const validBuckets = buckets
@@ -52,9 +54,11 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
     .map((b) => ({ ...b, displayKey: cleanFacetKey(b.key) }))
     .filter((b) => isValidFacetKey(b.displayKey));
 
-  const bucketKeys = new Set(validBuckets.map((b) => b.key));
+  const lowerSelectedValues = selectedValues.map(v => v.toLowerCase());
+  const bucketKeysLower = new Set(validBuckets.map((b) => b.key.toLowerCase()));
+  
   const missingSelectedBuckets = selectedValues
-    .filter((val) => !bucketKeys.has(val) && isValidFacetKey(val))
+    .filter((val) => !bucketKeysLower.has(val.toLowerCase()) && isValidFacetKey(val))
     .map((val) => ({
       key: val,
       displayKey: cleanFacetKey(val),
@@ -66,8 +70,8 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
   const sortedFilteredBuckets = [...allBuckets]
     .filter((b) => b.displayKey.toLowerCase().includes(searchTerm.toLowerCase().trim()))
     .sort((a, b) => {
-      const aSelected = selectedValues.includes(a.key);
-      const bSelected = selectedValues.includes(b.key);
+      const aSelected = lowerSelectedValues.includes(a.key.toLowerCase());
+      const bSelected = lowerSelectedValues.includes(b.key.toLowerCase());
       if (aSelected && !bSelected) return -1;
       if (!aSelected && bSelected) return 1;
       return b.count - a.count;
@@ -182,10 +186,10 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
           )}
 
           {/* List of buckets */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', marginTop: '0.35rem' }}>
+          <div ref={animationParent as React.LegacyRef<HTMLDivElement>} style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', marginTop: '0.35rem' }}>
             {displayedBuckets.map((bucket, index) => {
-              const isSelected = selectedValues.includes(bucket.key);
-              const prevIsSelected = index > 0 ? selectedValues.includes(displayedBuckets[index - 1].key) : false;
+              const isSelected = lowerSelectedValues.includes(bucket.key.toLowerCase());
+              const prevIsSelected = index > 0 ? lowerSelectedValues.includes(displayedBuckets[index - 1].key.toLowerCase()) : false;
               const showDivider = !isSelected && prevIsSelected;
 
               return (
@@ -256,7 +260,7 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
                       pointerEvents: 'none',
                     }}
                   >
-                    {bucket.count}
+                    {bucket.count > 0 ? bucket.count : '-'}
                   </span>
                 </div>
                 </React.Fragment>

@@ -21,30 +21,31 @@ export const FacetedSidebar: React.FC<FacetedSidebarProps> = ({
   // Handlers for specific facet toggles
   const handleToggleSkill = (skill: string) => {
     const current = filters.skills || [];
-    const updated = current.includes(skill)
-      ? current.filter((s) => s !== skill)
+    const lowerSkill = skill.toLowerCase();
+    const updated = current.some(s => s.toLowerCase() === lowerSkill)
+      ? current.filter((s) => s.toLowerCase() !== lowerSkill)
       : [...current, skill];
     onFilterChange({ skills: updated, page: 1 });
   };
 
   const handleToggleJobTitle = (title: string) => {
-    const updated = filters.jobTitle === title ? undefined : title;
-    onFilterChange({ jobTitle: updated, page: 1 });
+    const isSame = filters.jobTitle && filters.jobTitle.toLowerCase() === title.toLowerCase();
+    onFilterChange({ jobTitle: isSame ? undefined : title, page: 1 });
   };
 
   const handleToggleCompany = (company: string) => {
-    const updated = filters.company === company ? undefined : company;
-    onFilterChange({ company: updated, page: 1 });
+    const isSame = filters.company && filters.company.toLowerCase() === company.toLowerCase();
+    onFilterChange({ company: isSame ? undefined : company, page: 1 });
   };
 
   const handleToggleIndustry = (industry: string) => {
-    const updated = filters.industry === industry ? undefined : industry;
-    onFilterChange({ industry: updated, page: 1 });
+    const isSame = filters.industry && filters.industry.toLowerCase() === industry.toLowerCase();
+    onFilterChange({ industry: isSame ? undefined : industry, page: 1 });
   };
 
   const handleToggleCountry = (country: string) => {
-    const updated = filters.country === country ? undefined : country;
-    onFilterChange({ country: updated, page: 1 });
+    const isSame = filters.country && filters.country.toLowerCase() === country.toLowerCase();
+    onFilterChange({ country: isSame ? undefined : country, page: 1 });
   };
 
   const handleExperienceChange = (min?: number, max?: number) => {
