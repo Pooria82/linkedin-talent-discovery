@@ -218,6 +218,7 @@ class MultiFormatParser:
         reader_kwargs: Dict[str, Any] = {
             "delimiter": delimiter,
             "quotechar": quotechar,
+            "skipinitialspace": True,
         }
         if escapechar:
             reader_kwargs["escapechar"] = escapechar
