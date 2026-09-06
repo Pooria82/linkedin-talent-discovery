@@ -3,6 +3,7 @@ import { ChevronDown, Search } from 'lucide-react';
 import { useAutoAnimate } from '@formkit/auto-animate/react';
 import { FacetBucket } from '../../types';
 import { CustomCheckbox } from '../common/CustomCheckbox';
+import { CustomRadio } from '../common/CustomRadio';
 
 interface FacetGroupProps {
   title: string;
@@ -12,6 +13,7 @@ interface FacetGroupProps {
   searchable?: boolean;
   defaultOpen?: boolean;
   initialLimit?: number;
+  isMulti?: boolean;
 }
 
 function isValidFacetKey(key: string): boolean {
@@ -42,33 +44,44 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
   searchable = true,
   defaultOpen = true,
   initialLimit = 5,
+  isMulti = false,
 }) => {
   const [isOpen, setIsOpen] = useState(defaultOpen);
   const [searchTerm, setSearchTerm] = useState('');
   const [isExpanded, setIsExpanded] = useState(false);
   const [animationParent] = useAutoAnimate();
 
-  // Ensure selected values remain accessible even if not in returned top buckets
+  const toTitleCase = (str: string) => {
+    return str.replace(
+      /\w\S*/g,
+      (text) => text.charAt(0).toUpperCase() + text.substring(1).toLowerCase()
+    );
+  };
+
   const validBuckets = buckets
     .filter((b) => isValidFacetKey(b.key))
     .map((b) => ({ ...b, displayKey: cleanFacetKey(b.key) }))
     .filter((b) => isValidFacetKey(b.displayKey));
 
-  const lowerSelectedValues = selectedValues.map(v => v.toLowerCase());
+  const lowerSelectedValues = selectedValues.map((v) => v.toLowerCase());
   const bucketKeysLower = new Set(validBuckets.map((b) => b.key.toLowerCase()));
   
   const missingSelectedBuckets = selectedValues
     .filter((val) => !bucketKeysLower.has(val.toLowerCase()) && isValidFacetKey(val))
     .map((val) => ({
       key: val,
-      displayKey: cleanFacetKey(val),
+      displayKey: toTitleCase(cleanFacetKey(val)),
       count: 0,
     }));
 
-  const allBuckets = [...validBuckets, ...missingSelectedBuckets];
+  const allBuckets = [
+    ...validBuckets.map(b => ({ ...b, displayKey: toTitleCase(b.displayKey) })), 
+    ...missingSelectedBuckets
+  ];
 
   const sortedFilteredBuckets = [...allBuckets]
     .filter((b) => b.displayKey.toLowerCase().includes(searchTerm.toLowerCase().trim()))
+    .filter((b) => b.count > 0 || lowerSelectedValues.includes(b.key.toLowerCase()))
     .sort((a, b) => {
       const aSelected = lowerSelectedValues.includes(a.key.toLowerCase());
       const bSelected = lowerSelectedValues.includes(b.key.toLowerCase());
@@ -187,16 +200,15 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
 
           {/* List of buckets */}
           <div ref={animationParent as React.LegacyRef<HTMLDivElement>} style={{ display: 'flex', flexDirection: 'column', gap: '0.25rem', marginTop: '0.35rem' }}>
-            {displayedBuckets.map((bucket, index) => {
+            {displayedBuckets.map((bucket, idx) => {
               const isSelected = lowerSelectedValues.includes(bucket.key.toLowerCase());
-              const prevIsSelected = index > 0 ? lowerSelectedValues.includes(displayedBuckets[index - 1].key.toLowerCase()) : false;
-              const showDivider = !isSelected && prevIsSelected;
+              const isNextUnselected =
+                idx < displayedBuckets.length - 1 &&
+                isSelected &&
+                !lowerSelectedValues.includes(displayedBuckets[idx + 1].key.toLowerCase());
 
               return (
                 <React.Fragment key={bucket.key}>
-                  {showDivider && (
-                    <div style={{ borderTop: '1px solid var(--border-subtle)', margin: '0.25rem 0' }} />
-                  )}
                 <div
                   role="button"
                   tabIndex={0}
@@ -229,17 +241,25 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
                   }}
                 >
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', overflow: 'hidden', pointerEvents: 'none' }}>
-                    <CustomCheckbox
-                      checked={isSelected}
-                      onChange={() => {}}
-                      ariaLabel={bucket.displayKey || bucket.key}
-                    />
+                    {isMulti ? (
+                      <CustomCheckbox
+                        checked={isSelected}
+                        onChange={() => {}}
+                        ariaLabel={bucket.displayKey || bucket.key}
+                      />
+                    ) : (
+                      <CustomRadio
+                        checked={isSelected}
+                        onChange={() => {}}
+                        ariaLabel={bucket.displayKey || bucket.key}
+                      />
+                    )}
                     <span
                       style={{
                         whiteSpace: 'nowrap',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
-                        maxWidth: '160px',
+                        maxWidth: isMulti ? '160px' : '180px',
                         fontSize: '0.82rem',
                         textTransform: 'capitalize',
                       }}
@@ -263,6 +283,15 @@ export const FacetGroup: React.FC<FacetGroupProps> = ({
                     {bucket.count > 0 ? bucket.count : '-'}
                   </span>
                 </div>
+                {isNextUnselected && (
+                  <div
+                    style={{
+                      height: '1px',
+                      background: 'rgba(255, 255, 255, 0.18)',
+                      margin: '0.4rem 0',
+                    }}
+                  />
+                )}
                 </React.Fragment>
               );
             })}

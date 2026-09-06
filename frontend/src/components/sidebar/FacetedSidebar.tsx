@@ -169,6 +169,7 @@ export const FacetedSidebar: React.FC<FacetedSidebarProps> = ({
         initialLimit={6}
         searchable={true}
         defaultOpen={false}
+        isMulti={true}
       />
 
       {/* Company Facets */}

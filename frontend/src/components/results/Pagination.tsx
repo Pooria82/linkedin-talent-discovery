@@ -46,7 +46,6 @@ export const Pagination: React.FC<PaginationProps> = ({
       }}
     >
 
-
       {/* Page Navigation */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
         {/* Prev Button */}

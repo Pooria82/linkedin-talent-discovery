@@ -64,13 +64,13 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
               boxShadow: '0 1px 0 var(--border-subtle)',
             }}
           >
-            <th style={{ padding: '0.85rem 1rem', minWidth: '220px' }}>Candidate</th>
+            <th style={{ padding: '0.85rem 1rem', minWidth: '260px', position: 'sticky', left: 0, zIndex: 20, backgroundColor: 'var(--bg-card)', boxShadow: '1px 0 0 var(--border-subtle), 0 1px 0 var(--border-subtle)' }}>Candidate</th>
             <th style={{ padding: '0.85rem 1rem', minWidth: '180px' }}>Title</th>
             <th style={{ padding: '0.85rem 1rem', minWidth: '160px' }}>Company</th>
-            <th style={{ padding: '0.85rem 1rem', minWidth: '160px' }}>Location</th>
+            <th style={{ padding: '0.85rem 1rem', minWidth: '160px', maxWidth: '200px' }}>Location</th>
             <th style={{ padding: '0.85rem 1rem', minWidth: '120px' }}>Experience</th>
             <th style={{ padding: '0.85rem 1rem', minWidth: '320px', width: '32%' }}>Key Skills</th>
-            <th style={{ padding: '0.85rem 1rem', minWidth: '70px', textAlign: 'right' }}>Action</th>
+            <th style={{ padding: '0.85rem 1rem', minWidth: '70px', textAlign: 'right', position: 'sticky', right: 0, zIndex: 20, backgroundColor: 'var(--bg-card)', boxShadow: '-1px 0 0 var(--border-subtle), 0 1px 0 var(--border-subtle)' }}>Action</th>
           </tr>
         </thead>
         <tbody>
@@ -110,7 +110,7 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
                 }}
               >
                 {/* Candidate Name & Avatar */}
-                <td style={{ padding: '0.85rem 1rem' }}>
+                <td style={{ padding: '0.85rem 1rem', position: 'sticky', left: 0, zIndex: 5, backgroundColor: 'var(--bg-card)', boxShadow: '1px 0 0 var(--border-subtle)' }}>
                   <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
                     <div
                       style={{
@@ -130,12 +130,12 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
                     >
                       {initials}
                     </div>
-                    <div>
-                      <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.9rem' }}>
+                    <div style={{ minWidth: 0, overflow: 'hidden' }}>
+                      <div style={{ fontWeight: 600, color: 'var(--text-primary)', fontSize: '0.9rem', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                         <HighlightText text={profile.fullName} highlight={searchQuery} />
                       </div>
                       {profile.inferredSalaryRange && isValidSalary(profile.inferredSalaryRange) && (
-                        <div style={{ fontSize: '0.72rem', color: 'var(--badge-emerald-text)', fontWeight: 600, marginTop: '2px' }}>
+                        <div style={{ fontSize: '0.72rem', color: 'var(--badge-emerald-text)', fontWeight: 600, marginTop: '2px', whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }}>
                           {formatSalary(profile.inferredSalaryRange)}
                         </div>
                       )}
@@ -202,11 +202,10 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
                 </td>
 
                 {/* Location */}
-                <td style={{ padding: '0.85rem 1rem', color: 'var(--text-secondary)' }}>
+                <td style={{ padding: '0.85rem 1rem', color: 'var(--text-secondary)', maxWidth: '200px' }}>
                   <div
                     title={formatLocation(profile.location)}
                     style={{
-                      maxWidth: '160px',
                       whiteSpace: 'nowrap',
                       overflow: 'hidden',
                       textOverflow: 'ellipsis',
@@ -290,7 +289,7 @@ export const ProfileTable: React.FC<ProfileTableProps> = ({
                 </td>
 
                 {/* Action */}
-                <td style={{ padding: '0.85rem 1rem', textAlign: 'right' }}>
+                <td style={{ padding: '0.85rem 1rem', textAlign: 'right', position: 'sticky', right: 0, zIndex: 5, backgroundColor: 'var(--bg-card)', boxShadow: '-1px 0 0 var(--border-subtle)' }}>
                   <button
                     type="button"
                     className="btn-ghost"

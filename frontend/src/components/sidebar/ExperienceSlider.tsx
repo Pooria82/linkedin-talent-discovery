@@ -98,7 +98,7 @@ export const ExperienceSlider: React.FC<ExperienceSliderProps> = ({
       <div className={`accordion-collapse ${isOpen ? 'is-open' : ''}`}>
         <div className="accordion-inner" style={{ paddingTop: '0.5rem' }}>
           {/* Preset Buttons */}
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '1rem' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '1.25rem' }}>
             {presets.map((p) => {
               const isActive = minExperience === p.min && maxExperience === p.max;
               return (
@@ -136,36 +136,71 @@ export const ExperienceSlider: React.FC<ExperienceSliderProps> = ({
             })}
           </div>
 
-          {/* Sliders */}
-          <div style={{ display: 'flex', flexDirection: 'column', gap: '0.8rem', padding: '0 0.2rem' }}>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', width: '35px' }}>
-                <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Min</span>
-                <span style={{ fontSize: '0.85rem', color: 'var(--text-primary)', fontWeight: 600 }}>{minExperience}y</span>
-              </div>
+          {/* Dual Range Slider (CSS Trick) */}
+          <div style={{ position: 'relative', height: '40px', padding: '0 0.5rem', marginBottom: '0.5rem' }}>
+            <div style={{ position: 'relative', height: '100%' }}>
+              {/* Track Background */}
+              <div style={{ position: 'absolute', top: '50%', left: 0, right: 0, height: '4px', background: 'var(--bg-tertiary)', borderRadius: '4px', transform: 'translateY(-50%)' }} />
+              
+              {/* Active Track */}
+              <div style={{ 
+                position: 'absolute', 
+                top: '50%', 
+                height: '4px', 
+                background: 'var(--accent-primary)', 
+                borderRadius: '4px', 
+                transform: 'translateY(-50%)',
+                left: `${(minExperience / 30) * 100}%`,
+                right: `${100 - (maxExperience / 30) * 100}%`
+              }} />
+
+              {/* Min Input */}
               <input
                 type="range"
                 min={0}
-                max={25}
+                max={30}
                 value={minExperience}
                 onChange={handleMinChange}
-                style={{ flex: 1, accentColor: 'var(--accent-primary)', cursor: 'pointer', height: '4px' }}
+                style={{
+                  position: 'absolute',
+                  top: '50%',
+                  left: 0,
+                  width: '100%',
+                  transform: 'translateY(-50%)',
+                  background: 'none',
+                  pointerEvents: 'none',
+                  WebkitAppearance: 'none',
+                  zIndex: minExperience > 28 ? 4 : 3,
+                }}
+                className="dual-slider"
               />
-            </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-              <div style={{ display: 'flex', flexDirection: 'column', width: '35px' }}>
-                <span style={{ fontSize: '0.65rem', color: 'var(--text-muted)', textTransform: 'uppercase', letterSpacing: '0.5px' }}>Max</span>
-                <span style={{ fontSize: '0.85rem', color: 'var(--text-primary)', fontWeight: 600 }}>{maxExperience >= 30 ? '30+' : `${maxExperience}y`}</span>
-              </div>
+              {/* Max Input */}
               <input
                 type="range"
-                min={5}
+                min={0}
                 max={30}
                 value={maxExperience}
                 onChange={handleMaxChange}
-                style={{ flex: 1, accentColor: 'var(--accent-primary)', cursor: 'pointer', height: '4px' }}
+                style={{
+                  position: 'absolute',
+                  top: '50%',
+                  left: 0,
+                  width: '100%',
+                  transform: 'translateY(-50%)',
+                  background: 'none',
+                  pointerEvents: 'none',
+                  WebkitAppearance: 'none',
+                  zIndex: 2,
+                }}
+                className="dual-slider"
               />
+            </div>
+            
+            {/* Labels */}
+            <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.5rem' }}>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500 }}>0 yrs</span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500 }}>30+ yrs</span>
             </div>
           </div>
         </div>
