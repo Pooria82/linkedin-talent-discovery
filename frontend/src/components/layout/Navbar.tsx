@@ -22,7 +22,6 @@ export const Navbar: React.FC<NavbarProps> = ({
   onToggleTheme,
   searchEngine,
   onSearchEngineChange,
-  isBackendHealthy = true,
   isElasticHealthy = false,
 }) => {
   return (
@@ -88,33 +87,6 @@ export const Navbar: React.FC<NavbarProps> = ({
 
       {/* Controls: Engine Switcher, Health & Theme */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-        {/* Backend Health Status Indicator */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            gap: '0.4rem',
-            padding: '0.35rem 0.65rem',
-            background: 'var(--bg-tertiary)',
-            borderRadius: 'var(--radius-full)',
-            border: '1px solid var(--border-subtle)',
-            fontSize: '0.75rem',
-            color: 'var(--text-secondary)',
-          }}
-          title={isBackendHealthy ? 'API & Storage Online' : 'Backend Degraded'}
-        >
-          <span
-            style={{
-              width: '8px',
-              height: '8px',
-              borderRadius: '50%',
-              background: isBackendHealthy ? '#10b981' : '#f59e0b',
-              boxShadow: isBackendHealthy ? '0 0 6px #10b981' : '0 0 6px #f59e0b',
-            }}
-          />
-          <span style={{ fontWeight: 500 }}>{isBackendHealthy ? 'System Online' : 'Degraded'}</span>
-        </div>
-
         {/* Search Engine Switcher */}
         <div
           style={{
@@ -128,6 +100,7 @@ export const Navbar: React.FC<NavbarProps> = ({
           <button
             type="button"
             onClick={() => onSearchEngineChange('elasticsearch')}
+            disabled={!isElasticHealthy}
             style={{
               display: 'flex',
               alignItems: 'center',
@@ -135,7 +108,8 @@ export const Navbar: React.FC<NavbarProps> = ({
               padding: '0.35rem 0.75rem',
               borderRadius: 'var(--radius-xs)',
               border: 'none',
-              cursor: 'pointer',
+              cursor: isElasticHealthy ? 'pointer' : 'not-allowed',
+              opacity: isElasticHealthy ? 1 : 0.6,
               fontSize: '0.8rem',
               fontWeight: 600,
               background: searchEngine === 'elasticsearch' ? 'var(--accent-primary)' : 'transparent',

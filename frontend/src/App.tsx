@@ -30,7 +30,6 @@ export const App: React.FC = () => {
     facets,
     isLoading,
     error,
-    isHealthy,
     isElasticHealthy,
     selectedProfile,
     isDrawerOpen,
@@ -52,7 +51,6 @@ export const App: React.FC = () => {
         onToggleTheme={toggleTheme}
         searchEngine={engine}
         onSearchEngineChange={setEngine}
-        isBackendHealthy={isHealthy}
         isElasticHealthy={isElasticHealthy}
       />
 

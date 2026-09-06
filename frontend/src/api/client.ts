@@ -27,10 +27,10 @@ function buildQueryString(params: SearchParams, engine?: 'elasticsearch' | 'data
   if (params.sortBy && params.sortBy !== 'relevance') {
     if (params.sortBy.includes('_')) {
       const [field, order] = params.sortBy.split('_');
-      query.set('sort_by', field);
-      query.set('sort_order', order);
+      query.set('sortBy', field);
+      query.set('sortOrder', order);
     } else {
-      query.set('sort_by', params.sortBy);
+      query.set('sortBy', params.sortBy);
     }
   }
 
