@@ -425,9 +425,11 @@ class TestSqliteFull300IngestionAndSearch:
 
     def test_index_and_query_full_300_dataset(self, sqlite_service: SqliteSearchService):
         from pathlib import Path
-        raw_dataset_path = Path(__file__).resolve().parent.parent.parent / "300 user linkedin.txt"
+        raw_dataset_path = Path(__file__).resolve().parent.parent.parent / "data" / "candidates_300.txt"
         if not raw_dataset_path.exists():
-            pytest.skip("300 user linkedin.txt not found in workspace")
+            raw_dataset_path = Path(__file__).resolve().parent.parent.parent / "300 user linkedin.txt"
+        if not raw_dataset_path.exists():
+            pytest.skip("candidates_300.txt not found in workspace")
 
         # 1. Parse and sanitize all 300 records
         raw_records, _ = MultiFormatParser().parse(raw_dataset_path)

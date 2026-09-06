@@ -274,9 +274,11 @@ def test_sanitize_full_profile():
 # --- Performance Benchmark ---
 
 def test_performance_benchmark_raw_dataset(parser: MultiFormatParser):
-    dataset_path = Path(__file__).resolve().parent.parent.parent / "300 user linkedin.txt"
+    dataset_path = Path(__file__).resolve().parent.parent.parent / "data" / "candidates_300.txt"
     if not dataset_path.exists():
-        pytest.skip("Raw 300 user linkedin.txt dataset not found in root")
+        dataset_path = Path(__file__).resolve().parent.parent.parent / "300 user linkedin.txt"
+    if not dataset_path.exists():
+        pytest.skip("Raw candidates_300.txt dataset not found")
 
     start_time = time.perf_counter()
     records, metrics = parser.parse(dataset_path)

@@ -435,21 +435,22 @@ class TestElasticsearchDisjunctiveFaceting:
         assert "docker" in skill_keys
         assert facets.skills[0].key == "docker"  # Prioritized because it was selected
 
-    def test_live_disjunctive_faceting_and_count_accuracy(self, es_service: ElasticsearchService):
+    def test_live_disjunctive_faceting_and_count_accuracy(self):
         """If live ES is reachable, verify facet count matches results count."""
-        if not es_service.is_healthy(force=True):
+        live_es = ElasticsearchService(url="http://localhost:9200", index_name="linkedin_profiles")
+        if not live_es.is_healthy(force=True):
             pytest.skip("Elasticsearch cluster not reachable for live integration test")
 
         # Query live ES for facets
-        facets_resp = es_service.get_facets()
+        facets_resp = live_es.get_facets()
         if not facets_resp.facets.job_titles:
-            pytest.skip("No job titles indexed in test ES")
+            pytest.skip("No job titles indexed in live ES")
 
         target_title = facets_resp.facets.job_titles[0].key
         expected_count = facets_resp.facets.job_titles[0].count
 
         # Filter by this job title
-        search_res = es_service.search(filters={"job_title": target_title}, limit=10)
+        search_res = live_es.search(filters={"job_title": target_title}, limit=10)
         assert search_res.pagination.total_items == expected_count, (
             f"Expected {expected_count} hits for job title '{target_title}', but got {search_res.pagination.total_items}"
         )
