@@ -101,6 +101,8 @@ export const App: React.FC = () => {
               onViewModeChange={setViewMode}
               sortBy={filters.sortBy || 'relevance'}
               onSortChange={handleSortChange}
+              limit={filters.limit || 20}
+              onLimitChange={handleLimitChange}
               isLoading={isLoading}
             />
 
@@ -160,7 +162,6 @@ export const App: React.FC = () => {
                   <Pagination
                     pagination={response.pagination}
                     onPageChange={handlePageChange}
-                    onLimitChange={handleLimitChange}
                   />
                 )}
               </div>

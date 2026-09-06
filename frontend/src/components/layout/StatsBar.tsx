@@ -19,6 +19,8 @@ interface StatsBarProps {
   onViewModeChange: (mode: 'grid' | 'table') => void;
   sortBy: string;
   onSortChange: (sort: any) => void;
+  limit: number;
+  onLimitChange: (limit: number) => void;
   isLoading?: boolean;
 }
 
@@ -36,6 +38,8 @@ export const StatsBar: React.FC<StatsBarProps> = ({
   onViewModeChange,
   sortBy,
   onSortChange,
+  limit,
+  onLimitChange,
   isLoading = false,
 }) => {
   const totalItems = response?.pagination.totalItems ?? 0;
@@ -101,12 +105,32 @@ export const StatsBar: React.FC<StatsBarProps> = ({
     >
       {/* Left: Total items & latency badge */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', flexWrap: 'wrap' }}>
-        <div>
+        <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
+          <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>Showing</span>
+          <select
+            value={limit}
+            onChange={(e) => onLimitChange(Number(e.target.value))}
+            style={{
+              background: 'var(--bg-tertiary)',
+              border: '1px solid var(--border-subtle)',
+              color: 'var(--text-primary)',
+              borderRadius: 'var(--radius-sm)',
+              padding: '0.2rem 0.4rem',
+              fontSize: '0.8rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+          >
+            <option value={10}>10</option>
+            <option value={20}>20</option>
+            <option value={50}>50</option>
+          </select>
+          <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>per page of</span>
           <span style={{ fontSize: '1.1rem', fontWeight: 700, color: 'var(--text-primary)' }}>
             {totalItems.toLocaleString()}
           </span>
-          <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)', marginLeft: '0.35rem' }}>
-            candidates found
+          <span style={{ fontSize: '0.85rem', color: 'var(--text-secondary)' }}>
+            candidates
           </span>
         </div>
 

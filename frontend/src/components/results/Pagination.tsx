@@ -5,15 +5,13 @@ import { PaginationInfo } from '../../types';
 interface PaginationProps {
   pagination: PaginationInfo;
   onPageChange: (page: number) => void;
-  onLimitChange: (limit: number) => void;
 }
 
 export const Pagination: React.FC<PaginationProps> = ({
   pagination,
   onPageChange,
-  onLimitChange,
 }) => {
-  const { page, totalPages, hasNextPage, hasPrevPage, limit, totalItems } = pagination;
+  const { page, totalPages, hasNextPage, hasPrevPage, totalItems } = pagination;
 
   if (totalItems === 0) return null;
 
@@ -39,7 +37,7 @@ export const Pagination: React.FC<PaginationProps> = ({
       style={{
         display: 'flex',
         flexWrap: 'wrap',
-        justifyContent: 'space-between',
+        justifyContent: 'center',
         alignItems: 'center',
         padding: '1.25rem 0',
         gap: '1rem',
@@ -47,28 +45,7 @@ export const Pagination: React.FC<PaginationProps> = ({
         borderTop: '1px solid var(--border-subtle)',
       }}
     >
-      {/* Items per page selector */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-        <span>Showing</span>
-        <select
-          value={limit}
-          onChange={(e) => onLimitChange(Number(e.target.value))}
-          style={{
-            background: 'var(--bg-tertiary)',
-            border: '1px solid var(--border-subtle)',
-            color: 'var(--text-primary)',
-            borderRadius: 'var(--radius-sm)',
-            padding: '0.25rem 0.5rem',
-            fontSize: '0.8rem',
-            cursor: 'pointer',
-          }}
-        >
-          <option value={10}>10 per page</option>
-          <option value={20}>20 per page</option>
-          <option value={50}>50 per page</option>
-        </select>
-        <span>of {totalItems.toLocaleString()} candidates</span>
-      </div>
+
 
       {/* Page Navigation */}
       <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>

@@ -23,6 +23,7 @@ function buildQueryString(params: SearchParams, engine?: 'elasticsearch' | 'data
 
   if (params.q?.trim()) query.set('q', params.q.trim());
   if (params.page && params.page > 1) query.set('page', String(params.page));
+  if (params.limit) query.set('limit', String(params.limit));
   if (params.sortBy && params.sortBy !== 'relevance') {
     if (params.sortBy.includes('_')) {
       const [field, order] = params.sortBy.split('_');
