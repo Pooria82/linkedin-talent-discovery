@@ -1,6 +1,14 @@
 # Datasets Directory
 
-This directory contains sample dataset files for testing and evaluation:
-- `sample_input.csv`: Raw sample input dataset containing representative LinkedIn profile records for ingestion testing.
+This directory contains candidate profile datasets and sample files for testing, benchmarking, and real-time ingestion:
 
-> Note: All generated outputs from the ETL pipeline (such as `linkedin_clean.json`, `linkedin_clean.csv`, and search indices) are configured to be generated locally or in output directories and are excluded from version control.
+## Canonical Dataset Files
+- `candidates_300.txt`: The primary canonical dataset containing 300 rich LinkedIn candidate profiles.
+- `candidates_300.json`: The 300 candidate profiles sanitized and formatted into structured JSON.
+- `candidates_300.csv`: The 300 candidate profiles exported in standard CSV format.
+
+## Sample Files (`data/samples/`)
+Distinct, realistic sample files provided for each of the 3 supported file formats:
+- `samples/sample_candidates.json`: Clean sample profiles in JSON format (AI Research, Product Design, SRE, Data Engineering, Cybersecurity).
+- `samples/sample_candidates.csv`: Clean sample profiles in CSV format (iOS Engineering, Frontend Architecture, DevRel, Blockchain, Engineering Leadership).
+- `samples/sample_candidates.txt`: Clean sample profiles in TXT resume format (Backend Development, Robotics, Cloud Architecture, Machine Learning, Technical Recruitment).

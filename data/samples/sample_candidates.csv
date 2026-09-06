@@ -1,0 +1,6 @@
+id,full_name,first_name,last_name,gender,primary_job_title,primary_company_name,primary_company_industry,country,locality,skills,inferred_years_experience,inferred_salary_range
+cand-csv-101,Maya Patel,Maya,Patel,female,Lead iOS Engineer,Apple,Consumer Electronics,United States,Cupertino,"['Swift', 'SwiftUI', 'iOS Architecture', 'Combine', 'CoreData']",8,"$150,000 - $185,000"
+cand-csv-102,Lucas Moreau,Lucas,Moreau,male,Senior Frontend Engineer,Vercel,Internet Software,France,Paris,"['Next.js', 'React', 'TypeScript', 'Tailwind CSS', 'Performance']",6,"$95,000 - $120,000"
+cand-csv-103,Ananya Sharma,Ananya,Sharma,female,Head of Developer Relations,GitHub,Software Development,India,Bengaluru,"['Developer Advocacy', 'Open Source', 'Technical Writing', 'Public Speaking']",9,"$80,000 - $105,000"
+cand-csv-104,Viktor Novak,Viktor,Novak,male,Principal Blockchain Architect,Consensys,Financial Technology,Germany,Munich,"['Solidity', 'Ethereum', 'Smart Contracts', 'Rust', 'EVM']",7,"$130,000 - $160,000"
+cand-csv-105,Emma Watson-Bell,Emma,Watson-Bell,female,Senior Engineering Manager,Shopify,E-Commerce,Canada,Toronto,"['Engineering Leadership', 'Mentorship', 'Agile', 'System Architecture']",11,"$160,000 - $195,000"

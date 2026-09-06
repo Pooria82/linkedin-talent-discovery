@@ -1,0 +1,111 @@
+[
+  {
+    "id": "cand-json-001",
+    "full_name": "Dr. Henrik Lindqvist",
+    "first_name": "Henrik",
+    "last_name": "Lindqvist",
+    "gender": "male",
+    "primary_job_title": "Principal AI Research Scientist",
+    "primary_company_name": "DeepMind Sweden",
+    "primary_company_industry": "Artificial Intelligence",
+    "country": "Sweden",
+    "locality": "Stockholm",
+    "skills": [
+      "PyTorch",
+      "Transformers",
+      "Deep Learning",
+      "Reinforcement Learning",
+      "JAX",
+      "Python"
+    ],
+    "inferred_years_experience": 10,
+    "inferred_salary_range": "$140,000 - $175,000"
+  },
+  {
+    "id": "cand-json-002",
+    "full_name": "Sophia Vance",
+    "first_name": "Sophia",
+    "last_name": "Vance",
+    "gender": "female",
+    "primary_job_title": "VP of Product Design",
+    "primary_company_name": "Figma Global",
+    "primary_company_industry": "Design Software",
+    "country": "United States",
+    "locality": "San Francisco",
+    "skills": [
+      "Product Design",
+      "Design Systems",
+      "UX Research",
+      "Figma",
+      "Prototyping",
+      "Design Leadership"
+    ],
+    "inferred_years_experience": 12,
+    "inferred_salary_range": "$180,000 - $220,000"
+  },
+  {
+    "id": "cand-json-003",
+    "full_name": "Alex Chen",
+    "first_name": "Alex",
+    "last_name": "Chen",
+    "gender": "male",
+    "primary_job_title": "Staff Site Reliability Engineer",
+    "primary_company_name": "Stripe",
+    "primary_company_industry": "Financial Services",
+    "country": "Ireland",
+    "locality": "Dublin",
+    "skills": [
+      "Kubernetes",
+      "Go",
+      "Terraform",
+      "Distributed Systems",
+      "Prometheus",
+      "Linux"
+    ],
+    "inferred_years_experience": 8,
+    "inferred_salary_range": "$135,000 - $165,000"
+  },
+  {
+    "id": "cand-json-004",
+    "full_name": "Isabella Santos",
+    "first_name": "Isabella",
+    "last_name": "Santos",
+    "gender": "female",
+    "primary_job_title": "Lead Data Engineer",
+    "primary_company_name": "Nubank",
+    "primary_company_industry": "Banking",
+    "country": "Brazil",
+    "locality": "São Paulo",
+    "skills": [
+      "Apache Spark",
+      "Snowflake",
+      "Kafka",
+      "Python",
+      "Data Pipelines",
+      "SQL"
+    ],
+    "inferred_years_experience": 7,
+    "inferred_salary_range": "$90,000 - $115,000"
+  },
+  {
+    "id": "cand-json-005",
+    "full_name": "Tariq Mansour",
+    "first_name": "Tariq",
+    "last_name": "Mansour",
+    "gender": "male",
+    "primary_job_title": "Senior Security Engineer",
+    "primary_company_name": "CyberShield",
+    "primary_company_industry": "Computer & Network Security",
+    "country": "United Arab Emirates",
+    "locality": "Dubai",
+    "skills": [
+      "Application Security",
+      "Penetration Testing",
+      "Cryptography",
+      "DevSecOps",
+      "Cloud Security"
+    ],
+    "inferred_years_experience": 6,
+    "inferred_salary_range": "$110,000 - $135,000"
+  }
+]
