@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import { useTheme } from './hooks/useTheme';
 import { useSearch } from './hooks/useSearch';
 import { Navbar } from './components/layout/Navbar';
@@ -12,9 +12,11 @@ import { Pagination } from './components/results/Pagination';
 import { SkeletonLoader } from './components/common/SkeletonLoader';
 import { EmptyState } from './components/common/EmptyState';
 import { ErrorState } from './components/common/ErrorState';
+import { DataImportModal } from './components/ingest/DataImportModal';
 
 export const App: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const {
     query,
     setQuery,
@@ -52,6 +54,7 @@ export const App: React.FC = () => {
         searchEngine={engine}
         onSearchEngineChange={setEngine}
         isElasticHealthy={isElasticHealthy}
+        onOpenImport={() => setIsImportModalOpen(true)}
       />
 
       {/* Main Container */}
@@ -92,7 +95,7 @@ export const App: React.FC = () => {
 
           {/* Results Area */}
           <div style={{ flex: 1, minWidth: 0 }}>
-            {/* Stats Bar (Sort, View Mode, Latency, Export) */}
+            {/* Stats Bar (Sort, View Mode, Latency, Export, Import) */}
             <StatsBar
               response={response}
               viewMode={viewMode}
@@ -102,6 +105,7 @@ export const App: React.FC = () => {
               limit={filters.limit || 20}
               onLimitChange={handleLimitChange}
               isLoading={isLoading}
+              onOpenImport={() => setIsImportModalOpen(true)}
             />
 
             {/* Initial Loading Skeleton */}
@@ -123,6 +127,7 @@ export const App: React.FC = () => {
                   updateFilters({ page: 1 });
                 }}
                 searchQuery={debouncedQuery}
+                onOpenImport={() => setIsImportModalOpen(true)}
               />
             )}
 
@@ -173,6 +178,15 @@ export const App: React.FC = () => {
         profile={selectedProfile}
         isOpen={isDrawerOpen}
         onClose={closeDrawer}
+      />
+
+      {/* Dataset Import Modal (JSON, CSV, TXT) */}
+      <DataImportModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        onSuccess={() => {
+          refetch();
+        }}
       />
     </div>
   );

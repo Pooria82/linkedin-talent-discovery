@@ -1,16 +1,18 @@
 import React from 'react';
-import { SearchX, RotateCcw, Sparkles } from 'lucide-react';
+import { SearchX, RotateCcw, Sparkles, FileUp } from 'lucide-react';
 
 interface EmptyStateProps {
   onResetFilters: () => void;
   onSuggestionClick?: (suggestion: string) => void;
   searchQuery?: string;
+  onOpenImport?: () => void;
 }
 
 export const EmptyState: React.FC<EmptyStateProps> = ({
   onResetFilters,
   onSuggestionClick,
   searchQuery,
+  onOpenImport,
 }) => {
   const suggestions = [
     'Software Engineer',
@@ -55,9 +57,6 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
       <h3 style={{ fontSize: '1.25rem', fontWeight: 700, marginBottom: '0.35rem', color: 'var(--text-primary)' }}>
         No matching candidates found
       </h3>
-      <p style={{ fontSize: '0.85rem', color: 'var(--text-muted)', marginBottom: '0.85rem', direction: 'rtl' }}>
-        هیچ کاندیدایی مطابق با ترکیب فیلترهای انتخابی یافت نشد.
-      </p>
 
       <p
         style={{
@@ -117,16 +116,30 @@ export const EmptyState: React.FC<EmptyStateProps> = ({
         </div>
       </div>
 
-      {/* Reset Action */}
-      <button
-        type="button"
-        onClick={onResetFilters}
-        className="btn-primary"
-        style={{ padding: '0.6rem 1.25rem' }}
-      >
-        <RotateCcw size={16} />
-        <span>Reset All Filters</span>
-      </button>
+      {/* Action Buttons */}
+      <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap', justifyContent: 'center' }}>
+        <button
+          type="button"
+          onClick={onResetFilters}
+          className="btn-primary"
+          style={{ padding: '0.6rem 1.25rem' }}
+        >
+          <RotateCcw size={16} />
+          <span>Reset All Filters</span>
+        </button>
+
+        {onOpenImport && (
+          <button
+            type="button"
+            onClick={onOpenImport}
+            className="btn-secondary"
+            style={{ padding: '0.6rem 1.25rem' }}
+          >
+            <FileUp size={16} style={{ color: 'var(--accent-primary)' }} />
+            <span>Import Dataset (.json, .csv, .txt)</span>
+          </button>
+        )}
+      </div>
     </div>
   );
 };

@@ -4,6 +4,7 @@ import {
   List,
   FileSpreadsheet,
   FileCode,
+  FileUp,
   ArrowUpDown,
   Zap,
   Loader2,
@@ -22,6 +23,7 @@ interface StatsBarProps {
   limit: number;
   onLimitChange: (limit: number) => void;
   isLoading?: boolean;
+  onOpenImport?: () => void;
 }
 
 const SORT_OPTIONS = [
@@ -41,6 +43,7 @@ export const StatsBar: React.FC<StatsBarProps> = ({
   limit,
   onLimitChange,
   isLoading = false,
+  onOpenImport,
 }) => {
   const totalItems = response?.pagination.totalItems ?? 0;
   const executionTimeMs = response?.meta.executionTimeMs ?? 0;
@@ -336,8 +339,26 @@ export const StatsBar: React.FC<StatsBarProps> = ({
           </button>
         </div>
 
-        {/* 1-Click Export Buttons with Status Confirmation */}
+        {/* Action Buttons: Import & Export */}
         <div style={{ display: 'flex', gap: '0.35rem' }}>
+          {onOpenImport && (
+            <button
+              type="button"
+              onClick={onOpenImport}
+              className="btn-secondary"
+              style={{
+                fontSize: '0.75rem',
+                padding: '0.35rem 0.65rem',
+                cursor: 'pointer',
+                color: 'var(--text-primary)',
+              }}
+              title="Import candidate dataset (JSON, CSV, TXT)"
+            >
+              <FileUp size={14} style={{ color: 'var(--accent-primary)' }} />
+              <span>Import</span>
+            </button>
+          )}
+
           <button
             type="button"
             onClick={handleExportCSV}

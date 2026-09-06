@@ -121,3 +121,25 @@ export interface SearchResponse {
     fallback_used?: boolean;
   };
 }
+
+export interface IngestEngineStats {
+  success: number;
+  failed: number;
+}
+
+export interface IngestDualStats {
+  sqlite: IngestEngineStats;
+  elasticsearch: IngestEngineStats;
+}
+
+export interface IngestResponse {
+  status: string;
+  filename: string;
+  detectedFormat: 'json' | 'csv' | 'txt' | 'jsonl' | string;
+  recordsParsed: number;
+  recordsSanitized: number;
+  indexed: IngestDualStats;
+  durationMs: number;
+  message: string;
+}
+

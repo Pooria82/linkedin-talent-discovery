@@ -1,4 +1,4 @@
-import { FacetsResponse, FullProfile, SearchResponse } from '../types';
+import { FacetsResponse, FullProfile, IngestResponse, SearchResponse } from '../types';
 
 const API_BASE = '/api/v1';
 
@@ -146,3 +146,32 @@ export async function fetchHealth(): Promise<any> {
 
   return response.json();
 }
+
+export async function ingestDataset(
+  file: File | Blob,
+  format?: string,
+  filename?: string,
+  signal?: AbortSignal
+): Promise<IngestResponse> {
+  const formData = new FormData();
+  const effectiveFilename = filename || (file instanceof File ? file.name : 'uploaded_dataset');
+  formData.append('file', file, effectiveFilename);
+  if (format && format !== 'auto') {
+    formData.append('format', format);
+  }
+
+  const response = await fetch(`${API_BASE}/ingest`, {
+    method: 'POST',
+    body: formData,
+    signal,
+  });
+
+  if (!response.ok) {
+    const errorData = await response.json().catch(() => ({}));
+    const message = errorData?.detail || errorData?.error?.message || `Ingest failed with status ${response.status}`;
+    throw new Error(message);
+  }
+
+  return response.json();
+}
+

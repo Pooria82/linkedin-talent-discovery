@@ -5,6 +5,7 @@ import {
   Database,
   Moon,
   Sun,
+  FileUp,
 } from 'lucide-react';
 import { Theme } from '../../hooks/useTheme';
 
@@ -15,6 +16,7 @@ interface NavbarProps {
   onSearchEngineChange: (engine: 'elasticsearch' | 'database') => void;
   isBackendHealthy?: boolean;
   isElasticHealthy?: boolean;
+  onOpenImport?: () => void;
 }
 
 export const Navbar: React.FC<NavbarProps> = ({
@@ -23,6 +25,7 @@ export const Navbar: React.FC<NavbarProps> = ({
   searchEngine,
   onSearchEngineChange,
   isElasticHealthy = false,
+  onOpenImport,
 }) => {
   return (
     <header
@@ -163,6 +166,29 @@ export const Navbar: React.FC<NavbarProps> = ({
             <span>Database FTS</span>
           </button>
         </div>
+
+        {/* Import Dataset Button */}
+        {onOpenImport && (
+          <button
+            type="button"
+            onClick={onOpenImport}
+            className="btn-primary"
+            style={{
+              display: 'flex',
+              alignItems: 'center',
+              gap: '0.4rem',
+              padding: '0.4rem 0.85rem',
+              borderRadius: 'var(--radius-sm)',
+              fontSize: '0.8rem',
+              fontWeight: 600,
+              cursor: 'pointer',
+            }}
+            title="Import & Index Dataset (JSON, CSV, TXT)"
+          >
+            <FileUp size={15} />
+            <span>Import Dataset</span>
+          </button>
+        )}
 
         {/* Theme Toggle Button */}
         <button
