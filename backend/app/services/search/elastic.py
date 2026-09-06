@@ -286,9 +286,8 @@ class ElasticsearchService(BaseSearchEngine):
             if isinstance(skills_val, str):
                 skills_val = [s.strip().lower() for s in skills_val.split(",") if s.strip()]
             if isinstance(skills_val, list) and skills_val:
-                filter_clauses.append({
-                    "terms": {"skills": [s.lower() for s in skills_val]}
-                })
+                for s in skills_val:
+                    filter_clauses.append({"term": {"skills": s.lower()}})
 
         if filters.get("job_title"):
             filter_clauses.append({
@@ -328,7 +327,7 @@ class ElasticsearchService(BaseSearchEngine):
 
         if filters.get("experience_tier"):
             filter_clauses.append({
-                "term": {"experience_tier": str(filters["experience_tier"])}
+                "term": {"experience_tier.keyword": str(filters["experience_tier"])}
             })
 
         if filters.get("gender"):
@@ -392,6 +391,7 @@ class ElasticsearchService(BaseSearchEngine):
         dsl: Dict[str, Any] = {
             "from": from_offset,
             "size": limit,
+            "track_total_hits": True,
             "query": {"bool": bool_query},
             "sort": sort_spec,
             "highlight": {

@@ -83,6 +83,8 @@ class SqliteSearchService(BaseSearchEngine):
             conn.execute("PRAGMA foreign_keys = ON;")
             conn.execute("PRAGMA synchronous = NORMAL;")
             conn.execute("PRAGMA temp_store = MEMORY;")
+            conn.execute("PRAGMA cache_size = -64000;")
+            conn.execute("PRAGMA mmap_size = 268435456;")
             yield conn
         finally:
             conn.close()
@@ -292,20 +294,14 @@ class SqliteSearchService(BaseSearchEngine):
             return ""
         return " ".join(f'"{token}"*' for token in tokens)
 
-    def build_search_query(
+    def _build_where_clause(
         self,
         query: Optional[str] = None,
         filters: Optional[Dict[str, Any]] = None,
-        sort_by: Optional[str] = None,
-        sort_order: str = "desc",
-        page: int = 1,
-        limit: int = 20,
-    ) -> Tuple[str, List[Any], str, List[Any], bool]:
+    ) -> Tuple[str, List[Any], bool]:
         """
-        Construct dynamic parameterized SQL query with FTS5 matching, filters, and sorting.
-
-        Returns:
-            Tuple of (select_sql, select_params, count_sql, count_params, is_fts_active).
+        Build dynamic parameterized WHERE clause, parameter list, and FTS active flag.
+        Shared between search queries and CTE facet queries (DRY).
         """
         filters = filters or {}
         where_conditions: List[str] = []
@@ -397,6 +393,24 @@ class SqliteSearchService(BaseSearchEngine):
             params.extend([lat - lat_delta, lat + lat_delta, lon - lon_delta, lon + lon_delta])
 
         where_clause = " WHERE " + " AND ".join(where_conditions) if where_conditions else ""
+        return where_clause, params, is_fts_active
+
+    def build_search_query(
+        self,
+        query: Optional[str] = None,
+        filters: Optional[Dict[str, Any]] = None,
+        sort_by: Optional[str] = None,
+        sort_order: str = "desc",
+        page: int = 1,
+        limit: int = 20,
+    ) -> Tuple[str, List[Any], str, List[Any], bool]:
+        """
+        Construct dynamic parameterized SQL query with FTS5 matching, filters, and sorting.
+
+        Returns:
+            Tuple of (select_sql, select_params, count_sql, count_params, is_fts_active).
+        """
+        where_clause, params, is_fts_active = self._build_where_clause(query, filters)
 
         # 3. Base Table Join
         join_clause = "JOIN profiles_fts ON profiles.id = profiles_fts.id" if is_fts_active else ""
@@ -605,20 +619,11 @@ class SqliteSearchService(BaseSearchEngine):
             for k in exclude_filter_keys:
                 effective_filters.pop(k, None)
 
-        _sel_sql, _sel_params, count_sql, count_params, is_fts_active = self.build_search_query(
+        where_clause, params, is_fts_active = self._build_where_clause(
             query=query,
             filters=effective_filters,
         )
-
-        where_match = re.search(
-            r'FROM profiles\s+(JOIN profiles_fts[^\n]*\s+)?(WHERE\s+.*?);?$',
-            count_sql,
-            re.DOTALL | re.IGNORECASE,
-        )
         join_clause = "JOIN profiles_fts ON profiles.id = profiles_fts.id" if is_fts_active else ""
-        where_clause = ""
-        if where_match and where_match.group(2):
-            where_clause = where_match.group(2).rstrip(";")
 
         cte = f"""
             WITH filtered AS (
@@ -627,7 +632,7 @@ class SqliteSearchService(BaseSearchEngine):
                 {where_clause}
             )
         """
-        return cte, count_params
+        return cte, params
 
     def get_facets(
         self,

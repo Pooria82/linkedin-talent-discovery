@@ -172,8 +172,8 @@ class TestQueryDSLBuilder:
         assert any(f.get("term", {}).get("primary_company_industry.keyword") == "software" for f in filter_clauses)
         # Check country term filter
         assert any(f.get("term", {}).get("location.country") == "united states" for f in filter_clauses)
-        # Check skills terms filter
-        assert any(f.get("terms", {}).get("skills") == ["python", "docker"] for f in filter_clauses)
+        # Check skills conjunctive term filters
+        assert all(any(f.get("term", {}).get("skills") == s for f in filter_clauses) for s in ["python", "docker"])
         # Check salary range filter
         assert any("salary_min" in f.get("range", {}) for f in filter_clauses)
         # Check experience range filter

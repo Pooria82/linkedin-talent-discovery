@@ -15,6 +15,8 @@ PRAGMA foreign_keys = ON;
 PRAGMA journal_mode = WAL;
 PRAGMA synchronous = NORMAL;
 PRAGMA temp_store = MEMORY;
+PRAGMA cache_size = -64000;
+PRAGMA mmap_size = 268435456;
 """
 
 SQLITE_INIT_SCHEMA = """
@@ -48,6 +50,8 @@ CREATE TABLE IF NOT EXISTS profiles (
 CREATE INDEX IF NOT EXISTS idx_profiles_industry ON profiles(primary_company_industry);
 CREATE INDEX IF NOT EXISTS idx_profiles_country ON profiles(country);
 CREATE INDEX IF NOT EXISTS idx_profiles_locality ON profiles(locality);
+CREATE INDEX IF NOT EXISTS idx_profiles_job_title ON profiles(primary_job_title);
+CREATE INDEX IF NOT EXISTS idx_profiles_company ON profiles(primary_company_name);
 CREATE INDEX IF NOT EXISTS idx_profiles_experience_years ON profiles(inferred_years_experience);
 CREATE INDEX IF NOT EXISTS idx_profiles_salary_min ON profiles(salary_min);
 CREATE INDEX IF NOT EXISTS idx_profiles_salary_max ON profiles(salary_max);
