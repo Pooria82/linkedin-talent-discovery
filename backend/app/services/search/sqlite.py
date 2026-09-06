@@ -649,11 +649,11 @@ class SqliteSearchService(BaseSearchEngine):
             cursor = conn.cursor()
 
             # 1. Industries
-            cte_ind, params_ind = self._build_filtered_cte(query, filters)
+            cte_ind, params_ind = self._build_filtered_cte(query, filters, ["industry"])
             cursor.execute(
                 f"""
                 {cte_ind}
-                SELECT primary_company_industry AS key, COUNT(*) AS count
+                SELECT primary_company_industry AS facet_key, COUNT(*) AS count
                 FROM filtered
                 WHERE primary_company_industry IS NOT NULL AND trim(primary_company_industry) != ''
                 GROUP BY primary_company_industry
@@ -663,17 +663,17 @@ class SqliteSearchService(BaseSearchEngine):
                 params_ind,
             )
             industries = [
-                FacetBucket(key=str(r["key"]).strip().strip("'\""), count=int(r["count"]))
+                FacetBucket(key=str(r["facet_key"]).strip().strip("'\""), count=int(r["count"]))
                 for r in cursor.fetchall()
-                if str(r["key"]).strip() and not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
+                if str(r["facet_key"]).strip() and not str(r["facet_key"]).startswith("{") and not str(r["facet_key"]).startswith("[")
             ]
 
             # 2. Countries
-            cte_country, params_country = self._build_filtered_cte(query, filters)
+            cte_country, params_country = self._build_filtered_cte(query, filters, ["country"])
             cursor.execute(
                 f"""
                 {cte_country}
-                SELECT country AS key, COUNT(*) AS count
+                SELECT country AS facet_key, COUNT(*) AS count
                 FROM filtered
                 WHERE country IS NOT NULL AND trim(country) != ''
                 GROUP BY country
@@ -683,17 +683,21 @@ class SqliteSearchService(BaseSearchEngine):
                 params_country,
             )
             countries = [
-                FacetBucket(key=str(r["key"]).strip().strip("'\""), count=int(r["count"]))
+                FacetBucket(key=str(r["facet_key"]).strip().strip("'\""), count=int(r["count"]))
                 for r in cursor.fetchall()
-                if str(r["key"]).strip() and not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
+                if str(r["facet_key"]).strip() and not str(r["facet_key"]).startswith("{") and not str(r["facet_key"]).startswith("[")
             ]
 
             # 3. Experience Tiers
-            cte_exp, params_exp = self._build_filtered_cte(query, filters)
+            cte_exp, params_exp = self._build_filtered_cte(
+                query,
+                filters,
+                ["experience_tier", "experienceTier", "min_experience", "max_experience", "years_experience_min", "years_experience_max", "minExperience", "maxExperience"],
+            )
             cursor.execute(
                 f"""
                 {cte_exp}
-                SELECT experience_tier AS key, COUNT(*) AS count
+                SELECT experience_tier AS facet_key, COUNT(*) AS count
                 FROM filtered
                 WHERE experience_tier IS NOT NULL AND trim(experience_tier) != ''
                 GROUP BY experience_tier
@@ -703,100 +707,122 @@ class SqliteSearchService(BaseSearchEngine):
                 params_exp,
             )
             experience_tiers = [
-                FacetBucket(key=str(r["key"]).strip().strip("'\""), count=int(r["count"]))
+                FacetBucket(key=str(r["facet_key"]).strip().strip("'\""), count=int(r["count"]))
                 for r in cursor.fetchall()
-                if str(r["key"]).strip()
+                if str(r["facet_key"]).strip()
             ]
 
             # 4. Job Levels
-            cte_lvl, params_lvl = self._build_filtered_cte(query, filters)
+            cte_lvl, params_lvl = self._build_filtered_cte(query, filters, [])
             cursor.execute(
                 f"""
                 {cte_lvl}
-                SELECT value AS key, COUNT(*) AS count
+                SELECT value AS facet_key, COUNT(DISTINCT filtered.id) AS count
                 FROM filtered, json_each(filtered.job_levels_json)
                 WHERE value IS NOT NULL AND trim(value) != ''
-                GROUP BY key
+                GROUP BY value
                 ORDER BY count DESC
                 LIMIT 10;
                 """,
                 params_lvl,
             )
             job_levels = [
-                FacetBucket(key=str(r["key"]).strip().strip("'\""), count=int(r["count"]))
+                FacetBucket(key=str(r["facet_key"]).strip().strip("'\""), count=int(r["count"]))
                 for r in cursor.fetchall()
-                if str(r["key"]).strip() and not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
+                if str(r["facet_key"]).strip() and not str(r["facet_key"]).startswith("{") and not str(r["facet_key"]).startswith("[")
             ]
 
             # 5. Skills
-            cte_sk, params_sk = self._build_filtered_cte(query, filters)
+            cte_sk, params_sk = self._build_filtered_cte(query, filters, [])
+            selected_skills = filters.get("skills") if filters else []
+            if isinstance(selected_skills, str):
+                selected_skills = [s.strip() for s in selected_skills.split(",") if s.strip()]
+            order_by_skills = "ORDER BY count DESC"
+            if selected_skills:
+                # Prioritize selected skills in ORDER BY using safe parameterized placeholders
+                placeholders = ",".join("LOWER(?)" for _ in selected_skills)
+                order_by_skills = f"ORDER BY (CASE WHEN LOWER(value) IN ({placeholders}) THEN 1 ELSE 0 END) DESC, count DESC"
+                params_sk.extend(selected_skills)
+
             cursor.execute(
                 f"""
                 {cte_sk}
-                SELECT LOWER(value) AS key, COUNT(*) AS count
+                SELECT LOWER(value) AS facet_key, COUNT(DISTINCT filtered.id) AS count
                 FROM filtered, json_each(filtered.skills_json)
                 WHERE value IS NOT NULL AND trim(value) != ''
                   AND value NOT LIKE '{{%' AND value NOT LIKE '[%'
                   AND length(value) < 60
-                GROUP BY key
-                ORDER BY count DESC
+                GROUP BY LOWER(value)
+                {order_by_skills}
                 LIMIT 25;
                 """,
                 params_sk,
             )
             skills = [
-                FacetBucket(key=str(r["key"]).strip().strip("'\""), count=int(r["count"]))
+                FacetBucket(key=str(r["facet_key"]).strip().strip("'\""), count=int(r["count"]))
                 for r in cursor.fetchall()
                 if (
-                    str(r["key"]).strip().strip("'\"")
-                    and str(r["key"]).strip().strip("'\"") not in loc_stop_words
-                    and not str(r["key"]).startswith("{")
-                    and not str(r["key"]).startswith("[")
+                    str(r["facet_key"]).strip().strip("'\"")
+                    and str(r["facet_key"]).strip().strip("'\"") not in loc_stop_words
+                    and not str(r["facet_key"]).startswith("{")
+                    and not str(r["facet_key"]).startswith("[")
                 )
             ]
 
             # 6. Job Titles
-            cte_jt, params_jt = self._build_filtered_cte(query, filters)
+            cte_jt, params_jt = self._build_filtered_cte(query, filters, ["job_title", "jobTitle"])
+            selected_job_title = filters.get("job_title") or filters.get("jobTitle") if filters else None
+            order_by_jt = "ORDER BY count DESC"
+            if selected_job_title:
+                order_by_jt = "ORDER BY (CASE WHEN LOWER(primary_job_title) = LOWER(?) THEN 1 ELSE 0 END) DESC, count DESC"
+                params_jt.append(str(selected_job_title))
+
             cursor.execute(
                 f"""
                 {cte_jt}
-                SELECT primary_job_title AS key, COUNT(*) AS count
+                SELECT primary_job_title AS facet_key, COUNT(*) AS count
                 FROM filtered
                 WHERE primary_job_title IS NOT NULL AND trim(primary_job_title) != ''
                   AND primary_job_title NOT LIKE '{{%' AND primary_job_title NOT LIKE '[%'
                   AND primary_job_title != '[]'
                 GROUP BY primary_job_title
-                ORDER BY count DESC
-                LIMIT 15;
+                {order_by_jt}
+                LIMIT 25;
                 """,
                 params_jt,
             )
             job_titles = [
-                FacetBucket(key=str(r["key"]).strip().strip("'\""), count=int(r["count"]))
+                FacetBucket(key=str(r["facet_key"]).strip().strip("'\""), count=int(r["count"]))
                 for r in cursor.fetchall()
-                if str(r["key"]).strip() != "[]" and not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
+                if str(r["facet_key"]).strip() != "[]" and not str(r["facet_key"]).startswith("{") and not str(r["facet_key"]).startswith("[")
             ]
 
             # 7. Companies
-            cte_co, params_co = self._build_filtered_cte(query, filters)
+            cte_co, params_co = self._build_filtered_cte(query, filters, ["company"])
+            selected_company = filters.get("company") if filters else None
+            order_by_co = "ORDER BY count DESC"
+            if selected_company:
+                order_by_co = "ORDER BY (CASE WHEN LOWER(primary_company_name) = LOWER(?) THEN 1 ELSE 0 END) DESC, count DESC"
+                params_co.append(str(selected_company))
+
             cursor.execute(
                 f"""
                 {cte_co}
-                SELECT primary_company_name AS key, COUNT(*) AS count
+                SELECT primary_company_name AS facet_key, COUNT(*) AS count
                 FROM filtered
                 WHERE primary_company_name IS NOT NULL AND trim(primary_company_name) != ''
                   AND primary_company_name NOT LIKE '{{%' AND primary_company_name NOT LIKE '[%'
                   AND primary_company_name != '[]'
                 GROUP BY primary_company_name
-                ORDER BY count DESC
-                LIMIT 15;
+                {order_by_co}
+                LIMIT 25;
                 """,
                 params_co,
             )
             companies = [
-                FacetBucket(key=str(r["key"]).strip().strip("'\""), count=int(r["count"]))
+                FacetBucket(key=str(r["facet_key"]).strip().strip("'\""), count=int(r["count"]))
                 for r in cursor.fetchall()
-                if str(r["key"]).strip() != "[]" and not str(r["key"]).startswith("{") and not str(r["key"]).startswith("[")
+                if str(r["facet_key"]).strip() != "[]" and not str(r["facet_key"]).startswith("{") and not str(r["facet_key"]).startswith("[")
             ]
 
         return FacetsResponse(

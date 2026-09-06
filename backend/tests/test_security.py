@@ -81,6 +81,30 @@ def test_sql_injection_defense_in_filters():
         assert "data" in data
 
 
+def test_sql_injection_defense_in_facets_and_skills():
+    """Verify SQL injection payloads in facet calculations, skills multi-select, and sorting."""
+    facet_payloads = [
+        {"skills": "Martial Arts', (SELECT CASE WHEN 1=1 THEN 'x' ELSE 'y' END), 'test"},
+        {"skills": "Python'); DROP TABLE profiles; --"},
+        {"jobTitle": "CEO' OR (SELECT 1)=1 --"},
+        {"company": "Wayne' UNION SELECT 1, 2, 3, 4 --"},
+        {"industry": "Defense' OR 'a'='a"},
+        {"country": "USA' AND 1=1 --"},
+    ]
+
+    for params in facet_payloads:
+        # Test search with facets
+        resp = client.get("/api/v1/search", params=params)
+        assert resp.status_code == 200
+        assert "facets" in resp.json()
+
+        # Test dedicated facets endpoint
+        resp_facets = client.get("/api/v1/facets", params=params)
+        assert resp_facets.status_code == 200
+        assert "facets" in resp_facets.json()
+
+
+
 def test_xss_payload_sanitization():
     """Verify HTML and script tags in search parameters are neutralized."""
     xss_payloads = [

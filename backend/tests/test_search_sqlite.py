@@ -397,8 +397,8 @@ class TestSqliteFacetsAndAutocomplete:
         uk_bucket = next((b for b in facets.countries if b.key == "United Kingdom"), None)
         assert uk_bucket is not None
         assert uk_bucket.count == 2
-        # Alternative country options are NOT visible with conjunctive faceting
-        assert not any(b.key == "United States" for b in facets.countries)
+        # Alternative country options ARE visible with disjunctive faceting
+        assert any(b.key == "United States" for b in facets.countries)
         # Cross-dimension facets reflect the active country filter
         assert len(facets.industries) >= 1
 
