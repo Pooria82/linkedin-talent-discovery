@@ -178,12 +178,12 @@ class TestQueryDSLBuilder:
         assert any("salary_min" in f.get("range", {}) for f in filter_clauses)
         # Check experience range filter
         assert any("inferred_years_experience" in f.get("range", {}) for f in filter_clauses)
-        # Check job_title matches both primary and nested experiences
-        job_filter = next(f for f in filter_clauses if "bool" in f and any("primary_job_title" in s.get("match", {}) for s in f["bool"]["should"]))
-        assert job_filter is not None
-        # Check company matches both primary and nested experiences
-        company_filter = next(f for f in filter_clauses if "bool" in f and any("primary_company_name" in s.get("match", {}) for s in f["bool"]["should"]))
-        assert company_filter is not None
+        # Check experience_tier filter
+        assert any(f.get("term", {}).get("experience_tier") == "6-10 years (Senior)" for f in filter_clauses)
+        # Check job_title matches primary keyword
+        assert any(f.get("term", {}).get("primary_job_title.keyword") == "engineer" for f in filter_clauses)
+        # Check company matches primary keyword
+        assert any(f.get("term", {}).get("primary_company_name.keyword") == "google" for f in filter_clauses)
 
     def test_geo_distance_filter(self, es_service: ElasticsearchService):
         filters = {"lat": 37.77, "lon": -122.41, "radius_km": 50}
@@ -207,10 +207,12 @@ class TestQueryDSLBuilder:
     def test_faceted_aggregations_included(self, es_service: ElasticsearchService):
         dsl = es_service.build_search_query(query="data", include_facets=True)
         assert "aggs" in dsl
-        assert "industries" in dsl["aggs"]
-        assert "skills" in dsl["aggs"]
-        assert "countries" in dsl["aggs"]
-        assert "experience_tiers" in dsl["aggs"]
+        assert "all_profiles" in dsl["aggs"]
+        sub_aggs = dsl["aggs"]["all_profiles"]["aggs"]
+        assert "industries_filter" in sub_aggs
+        assert "skills_filter" in sub_aggs
+        assert "countries_filter" in sub_aggs
+        assert "experience_tiers_filter" in sub_aggs
 
 
 class TestElasticsearchServiceExecution:
@@ -370,3 +372,84 @@ class TestElasticsearchServiceExecution:
         suggestions = es_service.autocomplete("soft", limit=5)
         assert len(suggestions) >= 1
         assert any(s["category"] in ("People", "Job Titles", "Companies", "Skills") for s in suggestions)
+
+
+class TestElasticsearchDisjunctiveFaceting:
+    """Validate disjunctive faceting queries, stop words filtering, and selected bucket prioritization."""
+
+    def test_build_filter_clauses_exclusion(self, es_service: ElasticsearchService):
+        filters = {
+            "industry": "Software",
+            "country": "United States",
+            "job_title": "Engineer",
+            "company": "Google",
+        }
+        # Excluding industry leaves country, job_title, company
+        clauses_no_ind = es_service._build_filter_clauses(filters, exclude_keys=["industry"])
+        assert not any(f.get("term", {}).get("primary_company_industry.keyword") == "software" for f in clauses_no_ind)
+        assert any(f.get("term", {}).get("location.country") == "united states" for f in clauses_no_ind)
+        assert any(f.get("term", {}).get("primary_job_title.keyword") == "engineer" for f in clauses_no_ind)
+
+        # Excluding job_title leaves industry, country, company
+        clauses_no_jt = es_service._build_filter_clauses(filters, exclude_keys=["job_title"])
+        assert not any(f.get("term", {}).get("primary_job_title.keyword") == "engineer" for f in clauses_no_jt)
+        assert any(f.get("term", {}).get("primary_company_industry.keyword") == "software" for f in clauses_no_jt)
+
+    def test_parse_facets_disjunctive_structure(self, es_service: ElasticsearchService):
+        aggs = {
+            "all_profiles": {
+                "industries_filter": {
+                    "industries": {"buckets": [{"key": "IT", "doc_count": 25}, {"key": "Finance", "doc_count": 10}]}
+                },
+                "countries_filter": {
+                    "countries": {"buckets": [{"key": "United States", "doc_count": 50}]}
+                },
+                "job_titles_filter": {
+                    "job_titles": {"buckets": [{"key": "Engineer", "doc_count": 15}, {"key": "Manager", "doc_count": 8}]}
+                },
+                "companies_filter": {"companies": {"buckets": []}},
+                "job_levels_filter": {"job_levels": {"buckets": []}},
+                "experience_tiers_filter": {"experience_tiers": {"buckets": []}},
+                "skills_filter": {
+                    "skills": {
+                        "buckets": [
+                            {"key": "python", "doc_count": 30},
+                            {"key": "united states", "doc_count": 100},  # Geographic stop word
+                            {"key": "docker", "doc_count": 20},
+                        ]
+                    }
+                },
+            }
+        }
+        facets = es_service._parse_facets(aggs, filters={"industry": "Finance", "skills": ["docker"]})
+
+        # Industries preserved with Finance prioritized
+        assert len(facets.industries) == 2
+        assert facets.industries[0].key == "Finance"  # Prioritized because it was selected
+        assert facets.industries[1].key == "IT"
+
+        # Stop words stripped from skills, and selected skill prioritized
+        skill_keys = [s.key for s in facets.skills]
+        assert "united states" not in skill_keys
+        assert "python" in skill_keys
+        assert "docker" in skill_keys
+        assert facets.skills[0].key == "docker"  # Prioritized because it was selected
+
+    def test_live_disjunctive_faceting_and_count_accuracy(self, es_service: ElasticsearchService):
+        """If live ES is reachable, verify facet count matches results count."""
+        if not es_service.is_healthy(force=True):
+            pytest.skip("Elasticsearch cluster not reachable for live integration test")
+
+        # Query live ES for facets
+        facets_resp = es_service.get_facets()
+        if not facets_resp.facets.job_titles:
+            pytest.skip("No job titles indexed in test ES")
+
+        target_title = facets_resp.facets.job_titles[0].key
+        expected_count = facets_resp.facets.job_titles[0].count
+
+        # Filter by this job title
+        search_res = es_service.search(filters={"job_title": target_title}, limit=10)
+        assert search_res.pagination.total_items == expected_count, (
+            f"Expected {expected_count} hits for job title '{target_title}', but got {search_res.pagination.total_items}"
+        )

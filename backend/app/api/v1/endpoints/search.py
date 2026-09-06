@@ -125,6 +125,7 @@ async def search_profiles(
     salary_max_alt: Optional[float] = Query(None, alias="salary_max", ge=0, description="Maximum inferred salary alternative"),
     gender: Optional[str] = Query(None, max_length=50, description="Gender filter"),
     experience_tier: Optional[str] = Query(None, alias="experienceTier", max_length=100, description="Experience tier"),
+    experience_tier_alt: Optional[str] = Query(None, alias="experience_tier", max_length=100, description="Experience tier alternative alias"),
     lat: Optional[float] = Query(None, ge=-90, le=90, description="Latitude for geo-distance search"),
     lon: Optional[float] = Query(None, ge=-180, le=180, description="Longitude for geo-distance search"),
     radius_km: Optional[float] = Query(None, alias="radiusKm", gt=0, description="Radius in kilometers"),
@@ -144,6 +145,7 @@ async def search_profiles(
     effective_max_exp = max_experience if max_experience is not None else max_experience_alt
     effective_salary_min = salary_min if salary_min is not None else salary_min_alt
     effective_salary_max = salary_max if salary_max is not None else salary_max_alt
+    effective_exp_tier = experience_tier or experience_tier_alt
 
     filters = build_filter_dict(
         skills=skills,
@@ -157,7 +159,7 @@ async def search_profiles(
         salary_min=effective_salary_min,
         salary_max=effective_salary_max,
         gender=gender,
-        experience_tier=experience_tier,
+        experience_tier=effective_exp_tier,
         lat=lat,
         lon=lon,
         radius_km=radius_km,
@@ -202,6 +204,7 @@ async def get_filter_facets(
     salary_max_alt: Optional[float] = Query(None, alias="salary_max", ge=0),
     gender: Optional[str] = Query(None, max_length=50),
     experience_tier: Optional[str] = Query(None, alias="experienceTier", max_length=100),
+    experience_tier_alt: Optional[str] = Query(None, alias="experience_tier", max_length=100),
     lat: Optional[float] = Query(None, ge=-90, le=90),
     lon: Optional[float] = Query(None, ge=-180, le=180),
     radius_km: Optional[float] = Query(None, alias="radiusKm", gt=0),
@@ -216,6 +219,7 @@ async def get_filter_facets(
     effective_max_exp = max_experience if max_experience is not None else max_experience_alt
     effective_salary_min = salary_min if salary_min is not None else salary_min_alt
     effective_salary_max = salary_max if salary_max is not None else salary_max_alt
+    effective_exp_tier = experience_tier or experience_tier_alt
 
     filters = build_filter_dict(
         skills=skills,
@@ -229,7 +233,7 @@ async def get_filter_facets(
         salary_min=effective_salary_min,
         salary_max=effective_salary_max,
         gender=gender,
-        experience_tier=experience_tier,
+        experience_tier=effective_exp_tier,
         lat=lat,
         lon=lon,
         radius_km=radius_km,

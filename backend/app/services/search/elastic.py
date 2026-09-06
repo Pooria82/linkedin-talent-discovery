@@ -34,6 +34,12 @@ from app.services.search.elastic_mapping import ELASTICSEARCH_INDEX_SETTINGS
 
 logger = logging.getLogger(__name__)
 
+LOC_STOP_WORDS = {
+    "united states", "district of columbia", "north america", "europe",
+    "south america", "asia", "africa", "australia", "unknown location",
+    "afghanistan", "israel", "jordan", "canada", "united kingdom", "county",
+}
+
 
 class ElasticsearchService(BaseSearchEngine):
     """Elasticsearch 8.x search engine implementation."""
@@ -108,6 +114,10 @@ class ElasticsearchService(BaseSearchEngine):
         """Convert CanonicalProfile model to Elasticsearch document dictionary."""
         data = profile.model_dump(by_alias=False)
 
+        # Inferred experience tier
+        from app.etl.sanitizer import ProfileSanitizer
+        data["experience_tier"] = ProfileSanitizer.categorize_experience_tier(profile.inferred_years_experience)
+
         # Structure geo_point for Elasticsearch coordinates
         if profile.location and profile.location.coordinates:
             data["location"]["coordinates"] = {
@@ -154,6 +164,130 @@ class ElasticsearchService(BaseSearchEngine):
         except Exception as err:
             logger.error("Bulk indexing failed on index '%s': %s", self.index_name, err)
             return 0, len(profiles)
+
+    def _build_filter_clauses(
+        self,
+        filters: Optional[Dict[str, Any]],
+        exclude_keys: Optional[List[str]] = None,
+    ) -> List[Dict[str, Any]]:
+        """
+        Construct structured filter clauses for Elasticsearch bool query.
+        Supports excluding specific dimensions for disjunctive faceting.
+        """
+        if not filters:
+            return []
+
+        exclude_keys = [k.lower() for k in (exclude_keys or [])]
+        clauses: List[Dict[str, Any]] = []
+
+        # 1. Industry (exact normalized keyword)
+        if "industry" not in exclude_keys and filters.get("industry"):
+            clauses.append({
+                "term": {"primary_company_industry.keyword": str(filters["industry"]).lower()}
+            })
+
+        # 2. Country (exact normalized keyword)
+        if "country" not in exclude_keys and filters.get("country"):
+            clauses.append({
+                "term": {"location.country": str(filters["country"]).lower()}
+            })
+
+        # 3. Locality
+        if "locality" not in exclude_keys and filters.get("locality"):
+            clauses.append({
+                "term": {"location.locality": str(filters["locality"]).lower()}
+            })
+
+        # 4. Skills (conjunctive: each selected skill must be present)
+        if "skills" not in exclude_keys and filters.get("skills"):
+            skills_val = filters["skills"]
+            if isinstance(skills_val, str):
+                skills_val = [s.strip().lower() for s in skills_val.split(",") if s.strip()]
+            if isinstance(skills_val, list):
+                for s in skills_val:
+                    if s:
+                        clauses.append({"term": {"skills": s.lower()}})
+
+        # 5. Primary Job Title (exact match aligned with facet counts)
+        if not any(k in exclude_keys for k in ["job_title", "jobtitle"]) and (filters.get("job_title") or filters.get("jobTitle")):
+            jt = filters.get("job_title") or filters.get("jobTitle")
+            clauses.append({
+                "term": {"primary_job_title.keyword": str(jt).lower()}
+            })
+
+        # 6. Primary Company (exact match aligned with facet counts)
+        if "company" not in exclude_keys and filters.get("company"):
+            clauses.append({
+                "term": {"primary_company_name.keyword": str(filters["company"]).lower()}
+            })
+
+        # 7. Experience Tier & Years Experience
+        exp_excluded = any(
+            k in exclude_keys
+            for k in [
+                "experience_tier",
+                "experiencetier",
+                "min_experience",
+                "max_experience",
+                "years_experience_min",
+                "years_experience_max",
+                "minexperience",
+                "maxexperience",
+            ]
+        )
+        if not exp_excluded:
+            exp_tier = filters.get("experience_tier") or filters.get("experienceTier")
+            if exp_tier:
+                clauses.append({"term": {"experience_tier": str(exp_tier)}})
+
+            exp_min = filters.get("years_experience_min") if filters.get("years_experience_min") is not None else filters.get("min_experience")
+            if exp_min is None:
+                exp_min = filters.get("minExperience")
+            exp_max = filters.get("years_experience_max") if filters.get("years_experience_max") is not None else filters.get("max_experience")
+            if exp_max is None:
+                exp_max = filters.get("maxExperience")
+
+            if exp_min is not None or exp_max is not None:
+                exp_range: Dict[str, Any] = {}
+                if exp_min is not None:
+                    exp_range["gte"] = float(exp_min)
+                if exp_max is not None:
+                    exp_range["lte"] = float(exp_max)
+                clauses.append({"range": {"inferred_years_experience": exp_range}})
+
+        # 8. Gender
+        if "gender" not in exclude_keys and filters.get("gender"):
+            clauses.append({"term": {"gender": str(filters["gender"]).lower()}})
+
+        # 9. Salary range
+        salary_excluded = any(
+            k in exclude_keys for k in ["salary", "salary_min", "salary_max", "salarymin", "salarymax"]
+        )
+        if not salary_excluded:
+            sal_min = filters.get("salary_min") or filters.get("salaryMin")
+            sal_max = filters.get("salary_max") or filters.get("salaryMax")
+            if sal_min is not None or sal_max is not None:
+                sal_range: Dict[str, Any] = {}
+                if sal_min is not None:
+                    sal_range["gte"] = float(sal_min)
+                if sal_max is not None:
+                    sal_range["lte"] = float(sal_max)
+                clauses.append({"range": {"salary_min": sal_range}})
+
+        # 10. Geo-distance
+        geo_excluded = any(k in exclude_keys for k in ["geo", "lat", "lon", "radius_km"])
+        if not geo_excluded and all(filters.get(k) is not None for k in ("lat", "lon", "radius_km")):
+            clauses.append({
+                "geo_distance": {
+                    "distance": f"{float(filters['radius_km'])}km",
+                    "location.coordinates": {
+                        "lat": float(filters["lat"]),
+                        "lon": float(filters["lon"]),
+                    },
+                }
+            })
+
+        return clauses
 
     def build_search_query(
         self,
@@ -266,107 +400,7 @@ class ElasticsearchService(BaseSearchEngine):
             must_clauses.append({"match_all": {}})
 
         # 2. Filter clauses
-        if filters.get("industry"):
-            filter_clauses.append({
-                "term": {"primary_company_industry.keyword": str(filters["industry"]).lower()}
-            })
-
-        if filters.get("country"):
-            filter_clauses.append({
-                "term": {"location.country": str(filters["country"]).lower()}
-            })
-
-        if filters.get("locality"):
-            filter_clauses.append({
-                "term": {"location.locality": str(filters["locality"]).lower()}
-            })
-
-        if filters.get("skills"):
-            skills_val = filters["skills"]
-            if isinstance(skills_val, str):
-                skills_val = [s.strip().lower() for s in skills_val.split(",") if s.strip()]
-            if isinstance(skills_val, list) and skills_val:
-                for s in skills_val:
-                    filter_clauses.append({"term": {"skills": s.lower()}})
-
-        if filters.get("job_title"):
-            filter_clauses.append({
-                "bool": {
-                    "should": [
-                        {"match": {"primary_job_title": str(filters["job_title"])}},
-                        {
-                            "nested": {
-                                "path": "experiences",
-                                "query": {
-                                    "match": {"experiences.title": str(filters["job_title"])}
-                                },
-                            }
-                        },
-                    ],
-                    "minimum_should_match": 1,
-                }
-            })
-
-        if filters.get("company"):
-            filter_clauses.append({
-                "bool": {
-                    "should": [
-                        {"match": {"primary_company_name": str(filters["company"])}},
-                        {
-                            "nested": {
-                                "path": "experiences",
-                                "query": {
-                                    "match": {"experiences.company_name": str(filters["company"])}
-                                },
-                            }
-                        },
-                    ],
-                    "minimum_should_match": 1,
-                }
-            })
-
-        if filters.get("experience_tier"):
-            filter_clauses.append({
-                "term": {"experience_tier.keyword": str(filters["experience_tier"])}
-            })
-
-        if filters.get("gender"):
-            filter_clauses.append({
-                "term": {"gender": str(filters["gender"]).lower()}
-            })
-
-        # Numeric Range Filters
-        salary_min = filters.get("salary_min")
-        salary_max = filters.get("salary_max")
-        if salary_min is not None or salary_max is not None:
-            range_filter: Dict[str, Any] = {}
-            if salary_min is not None:
-                range_filter["gte"] = float(salary_min)
-            if salary_max is not None:
-                range_filter["lte"] = float(salary_max)
-            filter_clauses.append({"range": {"salary_min": range_filter}})
-
-        exp_min = filters.get("years_experience_min") if filters.get("years_experience_min") is not None else filters.get("min_experience")
-        exp_max = filters.get("years_experience_max") if filters.get("years_experience_max") is not None else filters.get("max_experience")
-        if exp_min is not None or exp_max is not None:
-            exp_range: Dict[str, Any] = {}
-            if exp_min is not None:
-                exp_range["gte"] = float(exp_min)
-            if exp_max is not None:
-                exp_range["lte"] = float(exp_max)
-            filter_clauses.append({"range": {"inferred_years_experience": exp_range}})
-
-        # Geo-Distance Filter
-        if all(filters.get(k) is not None for k in ("lat", "lon", "radius_km")):
-            filter_clauses.append({
-                "geo_distance": {
-                    "distance": f"{float(filters['radius_km'])}km",
-                    "location.coordinates": {
-                        "lat": float(filters["lat"]),
-                        "lon": float(filters["lon"]),
-                    },
-                }
-            })
+        filter_clauses = self._build_filter_clauses(filters)
 
         # 3. Assemble Bool Query
         bool_query: Dict[str, Any] = {"must": must_clauses}
@@ -407,42 +441,121 @@ class ElasticsearchService(BaseSearchEngine):
             },
         }
 
-        # 6. Faceted Aggregations
+        # 6. Faceted Aggregations with Disjunctive Multi-Facet Support
         if include_facets:
+            def _sub_bool(excluded_keys: List[str]) -> Dict[str, Any]:
+                fc = self._build_filter_clauses(filters, excluded_keys)
+                sub: Dict[str, Any] = {"must": must_clauses}
+                if fc:
+                    sub["filter"] = fc
+                return {"bool": sub}
+
             dsl["aggs"] = {
-                "industries": {"terms": {"field": "primary_company_industry.keyword", "size": 15}},
-                "skills": {"terms": {"field": "skills", "size": 25}},
-                "countries": {"terms": {"field": "location.country", "size": 15}},
-                "job_levels": {"terms": {"field": "primary_job_levels", "size": 10}},
-                "experience_tiers": {"terms": {"field": "experience_tier", "size": 5}},
-                "job_titles": {"terms": {"field": "primary_job_title.keyword", "size": 15}},
-                "companies": {"terms": {"field": "primary_company_name.keyword", "size": 15}},
+                "all_profiles": {
+                    "global": {},
+                    "aggs": {
+                        "industries_filter": {
+                            "filter": _sub_bool(["industry"]),
+                            "aggs": {"industries": {"terms": {"field": "primary_company_industry.keyword", "size": 15}}},
+                        },
+                        "countries_filter": {
+                            "filter": _sub_bool(["country"]),
+                            "aggs": {"countries": {"terms": {"field": "location.country", "size": 15}}},
+                        },
+                        "experience_tiers_filter": {
+                            "filter": _sub_bool(["experience_tier", "experienceTier", "min_experience", "max_experience", "years_experience_min", "years_experience_max", "minExperience", "maxExperience"]),
+                            "aggs": {"experience_tiers": {"terms": {"field": "experience_tier", "size": 5}}},
+                        },
+                        "job_titles_filter": {
+                            "filter": _sub_bool(["job_title", "jobTitle"]),
+                            "aggs": {"job_titles": {"terms": {"field": "primary_job_title.keyword", "size": 25}}},
+                        },
+                        "companies_filter": {
+                            "filter": _sub_bool(["company"]),
+                            "aggs": {"companies": {"terms": {"field": "primary_company_name.keyword", "size": 25}}},
+                        },
+                        "job_levels_filter": {
+                            "filter": _sub_bool([]),
+                            "aggs": {"job_levels": {"terms": {"field": "primary_job_levels", "size": 10}}},
+                        },
+                        "skills_filter": {
+                            "filter": _sub_bool([]),
+                            "aggs": {"skills": {"terms": {"field": "skills", "size": 35}}},
+                        },
+                    },
+                }
             }
 
         return dsl
 
-    def _parse_facets(self, aggs: Dict[str, Any]) -> FacetsData:
-        """Parse Elasticsearch aggregations dictionary into FacetsData model."""
-        def parse_buckets(agg_key: str) -> List[FacetBucket]:
-            return [
-                FacetBucket(key=str(b["key"]), count=int(b["doc_count"]))
-                for b in aggs.get(agg_key, {}).get("buckets", [])
-                if b.get("key") is not None
-                and str(b["key"]).strip() != ""
-                and str(b["key"]).strip() != "[]"
-                and not str(b["key"]).strip().startswith("{")
-                and not str(b["key"]).strip().startswith("[")
-                and len(str(b["key"]).strip()) < 60
-            ]
+    def _parse_facets(
+        self,
+        aggs: Dict[str, Any],
+        filters: Optional[Dict[str, Any]] = None,
+    ) -> FacetsData:
+        """Parse Elasticsearch aggregations dictionary into FacetsData model with disjunctive faceting support."""
+        filters = filters or {}
+        source = aggs
+        if "all_profiles" in aggs:
+            sub = aggs["all_profiles"]
+            source = {
+                "industries": sub.get("industries_filter", {}).get("industries", {}),
+                "countries": sub.get("countries_filter", {}).get("countries", {}),
+                "experience_tiers": sub.get("experience_tiers_filter", {}).get("experience_tiers", {}),
+                "job_titles": sub.get("job_titles_filter", {}).get("job_titles", {}),
+                "companies": sub.get("companies_filter", {}).get("companies", {}),
+                "job_levels": sub.get("job_levels_filter", {}).get("job_levels", {}),
+                "skills": sub.get("skills_filter", {}).get("skills", {}),
+            }
+
+        def parse_buckets(
+            agg_key: str,
+            selected_val: Optional[Any] = None,
+            is_skills: bool = False,
+            max_items: int = 25,
+        ) -> List[FacetBucket]:
+            buckets = source.get(agg_key, {}).get("buckets", [])
+            parsed: List[FacetBucket] = []
+            seen = set()
+
+            selected_set = set()
+            if selected_val:
+                if isinstance(selected_val, str):
+                    selected_set = {s.strip().lower() for s in selected_val.split(",") if s.strip()}
+                elif isinstance(selected_val, list):
+                    selected_set = {str(s).strip().lower() for s in selected_val if str(s).strip()}
+
+            for b in buckets:
+                key_raw = b.get("key")
+                if key_raw is None:
+                    continue
+                k = str(key_raw).strip().strip("'\"")
+                if not k or k == "[]" or k.startswith("{") or k.startswith("[") or len(k) >= 60:
+                    continue
+                if is_skills and k.lower() in LOC_STOP_WORDS:
+                    continue
+                count = int(b.get("doc_count", 0))
+                if count <= 0 and k.lower() not in selected_set:
+                    continue
+                k_lower = k.lower()
+                if k_lower in seen:
+                    continue
+                seen.add(k_lower)
+                parsed.append(FacetBucket(key=k, count=count))
+
+            if selected_set:
+                parsed.sort(key=lambda x: (x.key.lower() not in selected_set, -x.count))
+
+            return parsed[:max_items]
 
         return FacetsData(
-            industries=parse_buckets("industries"),
-            skills=parse_buckets("skills"),
-            countries=parse_buckets("countries"),
-            jobLevels=parse_buckets("job_levels"),
-            experienceTiers=parse_buckets("experience_tiers"),
-            jobTitles=parse_buckets("job_titles"),
-            companies=parse_buckets("companies"),
+            industries=parse_buckets("industries", filters.get("industry"), max_items=15),
+            skills=parse_buckets("skills", filters.get("skills"), is_skills=True, max_items=25),
+            countries=parse_buckets("countries", filters.get("country"), max_items=15),
+            job_levels=parse_buckets("job_levels", filters.get("job_levels") or filters.get("jobLevel"), max_items=10),
+            experience_tiers=parse_buckets("experience_tiers", filters.get("experience_tier") or filters.get("experienceTier"), max_items=5),
+            job_titles=parse_buckets("job_titles", filters.get("job_title") or filters.get("jobTitle"), max_items=25),
+            companies=parse_buckets("companies", filters.get("company"), max_items=25),
         )
 
     def search(
@@ -512,7 +625,7 @@ class ElasticsearchService(BaseSearchEngine):
 
         facets_data = None
         if include_facets and "aggregations" in response:
-            facets_data = self._parse_facets(response["aggregations"])
+            facets_data = self._parse_facets(response["aggregations"], filters=filters)
 
         exec_ms = round(duration_ms, 2)
         from app.core.telemetry import telemetry
@@ -641,7 +754,7 @@ class ElasticsearchService(BaseSearchEngine):
             raise
 
         aggs = response.get("aggregations", {})
-        facets_data = self._parse_facets(aggs)
+        facets_data = self._parse_facets(aggs, filters=filters)
         return FacetsResponse(facets=facets_data)
 
     def get_profile(self, profile_id: str) -> Optional[CanonicalProfile]:
