@@ -232,3 +232,9 @@ class ErrorDetail(BaseModel):
 class APIErrorResponse(BaseModel):
     error: ErrorDetail
 
+
+class AutocompleteSuggestion(BaseModel):
+    text: str = Field(..., description="Suggested keyword, name, job title, company, or skill")
+    category: str = Field(..., description="Entity category: People, Job Titles, Companies, or Skills")
+    id: Optional[str] = Field(None, description="Matching profile identifier if applicable")
+

@@ -72,7 +72,12 @@ def seed_test_candidate():
             )
         ],
     )
-    search_manager.sqlite_service.index_profiles([profile])
+    search_manager.index_profiles([profile], sync_both=True)
+    if search_manager.elasticsearch_service.is_healthy():
+        try:
+            search_manager.elasticsearch_service.client.indices.refresh(index=search_manager.elasticsearch_service.index_name)
+        except Exception:
+            pass
     return profile
 
 
@@ -137,6 +142,51 @@ class TestSuccessStatusCodes:
         assert data["primaryCompanyName"] == "Naval Computing Corp"
         assert len(data["experiences"]) >= 1
         assert len(data["education"]) >= 1
+
+    def test_autocomplete_endpoint_returns_200(self):
+        resp = client.get("/api/v1/search/autocomplete?prefix=Grace")
+        assert resp.status_code == 200
+        data = resp.json()
+        assert isinstance(data, list)
+        assert len(data) >= 1
+        first = data[0]
+        assert "text" in first
+        assert "category" in first
+
+    def test_autocomplete_empty_prefix_returns_validation_error(self):
+        resp = client.get("/api/v1/search/autocomplete?prefix=")
+        assert resp.status_code == 422
+
+    def test_openapi_schema_endpoint_returns_200_and_all_tags(self):
+        resp = client.get("/api/v1/openapi.json")
+        assert resp.status_code == 200
+        schema = resp.json()
+        assert "openapi" in schema
+        assert schema["info"]["title"] == "LinkedIn Talent Discovery & Search Engine API"
+        assert schema["info"]["version"] == "1.0.0"
+        tag_names = [t["name"] for t in schema.get("tags", [])]
+        assert "Search & Discovery" in tag_names
+        assert "Candidate Profiles" in tag_names
+        assert "Data Ingestion & ETL" in tag_names
+        assert "System & Observability" in tag_names
+        # Verify critical endpoints exist in paths
+        paths = schema.get("paths", {})
+        assert "/api/v1/search" in paths
+        assert "/api/v1/search/autocomplete" in paths
+        assert "/api/v1/facets" in paths
+        assert "/api/v1/profiles/{id}" in paths
+        assert "/api/v1/ingest" in paths
+        assert "/api/v1/health" in paths
+        assert "/api/v1/metrics" in paths
+
+    def test_docs_and_redoc_redirects(self):
+        resp = client.get("/docs", follow_redirects=False)
+        assert resp.status_code in (307, 308)
+        assert resp.headers["location"] == "/api/v1/docs"
+
+        resp_redoc = client.get("/redoc", follow_redirects=False)
+        assert resp_redoc.status_code in (307, 308)
+        assert resp_redoc.headers["location"] == "/api/v1/redoc"
 
     def test_ingest_csv_returns_201(self):
         csv_payload = (

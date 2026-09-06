@@ -1,9 +1,10 @@
 """
-Search and facets API endpoints.
+Search, autocomplete, and facets API endpoints.
 
 Exposes:
 - GET /api/v1/search: Full-text search with faceted filtering, multi-field highlights,
   sorting, pagination, and transparent dual-engine switching.
+- GET /api/v1/search/autocomplete: Edge-ngram typeahead suggestions across candidates, skills, and titles.
 - GET /api/v1/facets: Contextual filter distribution aggregations for UI sidebars.
 
 Documentation references:
@@ -11,11 +12,15 @@ Documentation references:
 - FastAPI Header Parameters: https://fastapi.tiangolo.com/tutorial/header-params/
 """
 
-from typing import Any, Dict, Optional
-from fastapi import APIRouter, Header, Query
+from typing import Any, Dict, List, Optional
+from fastapi import APIRouter, Header, Query, status
 
 from app.core.security import sanitize_text
-from app.models.profile import FacetsResponse, SearchResponse
+from app.models.profile import (
+    AutocompleteSuggestion,
+    FacetsResponse,
+    SearchResponse,
+)
 from app.services.search.strategy import search_manager
 
 router = APIRouter()
@@ -104,7 +109,24 @@ def build_filter_dict(
     "/search",
     response_model=SearchResponse,
     summary="Search Profiles",
-    description="Full-text and faceted search across profiles with highlights, pagination, and sorting.",
+    description=(
+        "Execute full-text and faceted search across profiles with BM25 relevance, "
+        "typo tolerance, multi-field highlights, pagination, and transparent dual-engine failover."
+    ),
+    responses={
+        200: {
+            "description": "Matching candidate profiles with pagination metadata, execution telemetry, and dynamic facet counts.",
+        },
+        400: {
+            "description": "Invalid search parameters or unparseable query filter values.",
+        },
+        422: {
+            "description": "Validation error for out-of-bounds parameters (e.g. limit > 100, invalid coordinates).",
+        },
+        429: {
+            "description": "Rate limit quota exceeded (120 requests per minute).",
+        },
+    },
 )
 async def search_profiles(
     q: Optional[str] = Query(None, max_length=250, description="Full-text search keyword"),
@@ -180,10 +202,70 @@ async def search_profiles(
 
 
 @router.get(
+    "/search/autocomplete",
+    response_model=List[AutocompleteSuggestion],
+    summary="Typeahead Autocomplete Suggestions",
+    description=(
+        "Fast prefix and typeahead search querying edge_ngram indexes across candidate names, "
+        "job titles, company names, and technical skills with instant dual-engine fallback support."
+    ),
+    responses={
+        200: {
+            "description": "List of distinct autocomplete suggestions categorized by entity type.",
+        },
+        400: {
+            "description": "Invalid prefix or parameter sanitization error.",
+        },
+        422: {
+            "description": "Validation error (e.g. prefix empty, limit out of bounds).",
+        },
+        429: {
+            "description": "Rate limit quota exceeded (120 requests per minute).",
+        },
+    },
+)
+async def autocomplete_suggestions(
+    prefix: str = Query(..., min_length=1, max_length=100, description="Prefix string to generate typeahead suggestions for"),
+    limit: int = Query(10, ge=1, le=50, description="Maximum number of suggestions to return (1-50)"),
+    engine: Optional[str] = Query(None, max_length=50, description="Engine override: elasticsearch, database, or auto"),
+    x_search_engine: Optional[str] = Header(None, alias="X-Search-Engine", max_length=50, description="Engine override header"),
+) -> List[AutocompleteSuggestion]:
+    """Query edge_ngram fields or prefix indexes for rapid instant search suggestions."""
+    sanitized_prefix = sanitize_text(prefix, max_len=100) or ""
+    if not sanitized_prefix.strip():
+        return []
+
+    effective_engine = x_search_engine or engine
+    raw_suggestions = search_manager.autocomplete(
+        prefix=sanitized_prefix,
+        limit=limit,
+        engine=effective_engine,
+    )
+    return [AutocompleteSuggestion(**s) for s in raw_suggestions]
+
+
+@router.get(
     "/facets",
     response_model=FacetsResponse,
     summary="Get Filter Facets",
-    description="Retrieve dynamic aggregation distributions and counts for sidebar filters.",
+    description=(
+        "Compute dynamic aggregation distributions and counts for sidebar filters, "
+        "supporting disjunctive multi-select counts and context-aware refinement."
+    ),
+    responses={
+        200: {
+            "description": "Dynamic aggregation distributions and bucket counts matching current filter criteria.",
+        },
+        400: {
+            "description": "Invalid query parameters or unparseable filter values.",
+        },
+        422: {
+            "description": "Validation error for out-of-bounds parameter ranges.",
+        },
+        429: {
+            "description": "Rate limit quota exceeded (120 requests per minute).",
+        },
+    },
 )
 async def get_filter_facets(
     q: Optional[str] = Query(None, max_length=250, description="Full-text search keyword"),

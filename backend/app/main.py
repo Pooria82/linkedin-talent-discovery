@@ -84,12 +84,86 @@ async def lifespan(app: FastAPI):
     yield
 
 
+API_DESCRIPTION = """
+### Executive Summary
+The **LinkedIn Talent Discovery & Search Engine** is an enterprise-grade platform engineered for sub-15ms talent acquisition, candidate intelligence, and profile discovery across massive datasets.
+
+---
+
+### Core Architecture & Key Capabilities
+
+- **⚡ Transparent Dual-Engine Hybrid Architecture**:
+  - **Primary**: Elasticsearch 8.11 cluster with BM25 custom similarity scoring, ngram/edge_ngram tokenizers, fuzziness auto-tuning, and multi-field weighted highlights (`full_name^4`, `primary_job_title^3`, `skills^2`, etc.).
+  - **Secondary / Zero-Config**: Embedded SQLite database with FTS5 virtual tables, trigram tokenizers, and instant automatic failover whenever Elasticsearch is unreachable.
+- **🔍 Advanced Search & Discovery**:
+  - Full-text multi-field search with typo tolerance and BM25 relevance rankings.
+  - Prefix / typeahead autocomplete suggestions across candidate names, titles, companies, and technical skills.
+  - Multi-attribute disjunctive faceted aggregations with real-time dynamic bucket counts.
+  - Geo-distance proximity filtering using Haversine indexing.
+  - Range filtering on years of experience and compensation tiers.
+- **📥 Robust Multi-Format ETL Ingestion**:
+  - Direct ingestion of TXT, CSV, JSON, and JSONL candidate datasets (up to 15 MB).
+  - Schema normalization, deduplication, and PII/data sanitization.
+  - Immediate synchronous dual-indexing into both search engines.
+- **🛡️ Enterprise Hardening & Observability**:
+  - Strict Content Security Policy (CSP), OWASP security headers, and token-bucket rate limiting (120 req/min).
+  - Standardized RFC 7807 Problem Details error schemas.
+  - RFC 5785 health diagnostics and aggregated RED metrics (Rate, Errors, Duration percentiles p50/p95/p99).
+"""
+
+TAGS_METADATA = [
+    {
+        "name": "Search & Discovery",
+        "description": (
+            "Candidate discovery endpoints. Features BM25 relevance scoring, typo tolerance, "
+            "multi-field highlights, typeahead autocomplete, and disjunctive faceted filtering "
+            "with sub-15ms response times and transparent dual-engine failover."
+        ),
+    },
+    {
+        "name": "Candidate Profiles",
+        "description": (
+            "Canonical candidate profile retrieval and entity inspection. Exposes sanitized "
+            "work histories, educational records, normalized technical skills, contact details, and salary statistics."
+        ),
+    },
+    {
+        "name": "Data Ingestion & ETL",
+        "description": (
+            "Multi-format dataset ingestion pipeline. Accepts TXT, CSV, JSON, and JSONL uploads, "
+            "executes automated schema normalization and data sanitization, and performs immediate synchronous dual-indexing."
+        ),
+    },
+    {
+        "name": "System & Observability",
+        "description": (
+            "RFC 5785 compliant health diagnostics, engine readiness probes, cluster state inspection, "
+            "and RED metrics (Rate, Errors, Duration) telemetry."
+        ),
+    },
+    {
+        "name": "Root",
+        "description": "Root navigation and API entry point metadata.",
+    },
+]
+
+
 app = FastAPI(
-    title=settings.PROJECT_NAME,
+    title="LinkedIn Talent Discovery & Search Engine API",
+    description=API_DESCRIPTION,
+    version="1.0.0",
+    openapi_tags=TAGS_METADATA,
+    contact={
+        "name": "LinkedIn Talent Discovery Team",
+        "url": "https://github.com/Pooria82/linkedin-talent-discovery",
+    },
+    license_info={
+        "name": "MIT License",
+        "url": "https://opensource.org/licenses/MIT",
+    },
     openapi_url=f"{settings.API_V1_STR}/openapi.json",
     docs_url=f"{settings.API_V1_STR}/docs",
     redoc_url=f"{settings.API_V1_STR}/redoc",
-    version="1.0.0",
     lifespan=lifespan,
 )
 # 1. Rate Limiting Middleware

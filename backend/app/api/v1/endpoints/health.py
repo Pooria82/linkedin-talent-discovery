@@ -23,8 +23,16 @@ router = APIRouter()
 @router.get(
     "/health",
     response_model=HealthResponse,
-    summary="Health Check",
-    description="Check system availability, active search engine, and connectivity to SQLite and Elasticsearch.",
+    summary="Health Check & System Diagnostics",
+    description=(
+        "Check system availability, active search engine mode, and connectivity to SQLite and Elasticsearch, "
+        "including live cluster status and telemetry summary."
+    ),
+    responses={
+        200: {
+            "description": "Composite system health status (healthy, degraded, or unhealthy) with component diagnostics.",
+        },
+    },
 )
 async def health_check() -> HealthResponse:
     """Evaluate health status across core services and search engines."""
@@ -79,7 +87,15 @@ async def health_check() -> HealthResponse:
 @router.get(
     "/metrics",
     summary="RED Metrics Snapshot",
-    description="Retrieve aggregated RED metrics (Rate, Errors, Duration percentiles) and engine query statistics.",
+    description=(
+        "Retrieve aggregated RED metrics (Request Rate, Error rate percentage, Duration percentiles p50/p95/p99) "
+        "and engine query latency statistics."
+    ),
+    responses={
+        200: {
+            "description": "Aggregated RED metrics and query performance snapshot.",
+        },
+    },
 )
 async def get_metrics() -> Dict[str, Any]:
     """Expose point-in-time RED metrics and query performance snapshot."""

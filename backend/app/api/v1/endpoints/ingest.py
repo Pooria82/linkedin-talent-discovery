@@ -37,7 +37,28 @@ ALLOWED_EXTENSIONS = {".txt", ".csv", ".json", ".jsonl"}
     response_model=IngestResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Ingest Dataset File",
-    description="Upload raw profile dataset (TXT, CSV, JSON, JSONL), normalize fields, and dual-index into Elasticsearch and SQLite.",
+    description=(
+        "Upload raw candidate profile dataset (supporting TXT, CSV, JSON, and JSONL formats), "
+        "execute automated schema normalization and text sanitization, and perform synchronous dual-indexing "
+        "into Elasticsearch and SQLite database."
+    ),
+    responses={
+        201: {
+            "description": "Dataset successfully parsed, sanitized, and indexed into search engines.",
+        },
+        400: {
+            "description": "File is empty or corrupted and could not be parsed.",
+        },
+        413: {
+            "description": "Uploaded file exceeds maximum allowed size limit (15 MB).",
+        },
+        415: {
+            "description": "Unsupported media format (only .txt, .csv, .json, and .jsonl are supported).",
+        },
+        422: {
+            "description": "Parsed records could not be normalized into valid canonical profile schemas.",
+        },
+    },
 )
 async def ingest_dataset(
     file: UploadFile = File(..., description="Uploaded profile dataset file"),
