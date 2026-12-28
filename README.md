@@ -78,7 +78,7 @@ Open [the Vite app](http://127.0.0.1:3000). It proxies `/api` to `127.0.0.1:8000
 
 Only on an isolated local instance, set `DEMO_MODE=false` and a **different** `DATABASE_URL` such as `sqlite:///./data/local.db` before starting FastAPI. Use synthetic fixtures only. This explicitly enables unauthenticated `POST /api/v1/ingest`, Swagger at `/api/v1/docs`, ReDoc and `/api/v1/metrics`. Upload a `file` as multipart form data in JSON, JSONL, CSV or TXT. The handler caps file content at 15 MiB and parsed records at 1,000. The local UI includes file and text templates. Keep this instance on loopback.
 
-The separate `docker-compose.yml` preserves local dual-engine development with a private test Elasticsearch node and SQLite fallback. It binds ports to loopback, disables Elasticsearch security and mounts the checkout's `data/` directory. Review local files and existing volumes before using it. Never use that stack for staging. The demo has its own Compose file and its own volume.
+The separate `docker-compose.yml` preserves local dual-engine development with a private test Elasticsearch node and SQLite fallback. It binds ports to loopback, disables Elasticsearch security and uses a separate development database volume. Existing host databases stay untouched. Start with fresh named volumes and only synthetic fixtures. Never use that stack for staging. The demo has its own Compose file and its own volume.
 
 ## Decisions and licensing
 

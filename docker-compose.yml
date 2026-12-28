@@ -39,7 +39,7 @@ services:
       - DEFAULT_DATASET_PATH=/app/synthetic.json
       - BACKEND_CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173
     volumes:
-      - ./data:/app/data
+      - development-data:/app/data
     depends_on:
       elasticsearch:
         condition: service_healthy
@@ -80,5 +80,6 @@ networks:
     driver: bridge
 
 volumes:
+  development-data:
   esdata:
     driver: local
