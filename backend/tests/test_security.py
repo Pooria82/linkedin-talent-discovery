@@ -204,3 +204,30 @@ def test_input_bounds_validation():
     resp3 = client.get(f"/api/v1/search?q={oversized_q}")
     assert resp3.status_code == 422
     assert resp3.json()["error"]["code"] == "VALIDATION_ERROR"
+
+
+def test_limiter_expiry_and_bounded_admission(monkeypatch):
+    from app.core.security import SlidingWindowRateLimiter
+    from types import SimpleNamespace
+
+    now = 0
+    monkeypatch.setattr("app.core.security.time", SimpleNamespace(monotonic=lambda: now))
+    with pytest.raises(ValueError):
+        SlidingWindowRateLimiter(max_keys=0)
+    limiter = SlidingWindowRateLimiter(default_limit=2, window_seconds=10, max_keys=2)
+    assert limiter.is_allowed("a") and limiter.is_allowed("b")
+    now = 1
+    assert limiter.is_allowed("a") and not limiter.is_allowed("a")
+    assert limiter.is_allowed("c")
+    assert list(limiter._requests) == ["a", "c"]
+    now = 10
+    assert limiter.is_allowed("a") and not limiter.is_allowed("a")
+    now = 11
+    assert limiter.is_allowed("d")
+    assert list(limiter._requests) == ["a", "d"]
+    now = 21
+    assert limiter.is_allowed("one")
+    assert list(limiter._requests) == ["one"]
+    for i in range(5000):
+        assert limiter.is_allowed(str(i))
+        assert len(limiter._requests) <= 2
