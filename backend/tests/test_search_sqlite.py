@@ -451,3 +451,35 @@ class TestSqliteFull300IngestionAndSearch:
         assert search_res.facets is not None
         assert len(search_res.facets.industries) > 0
         assert search_duration_ms < 50.0  # High performance requirement
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "C++",
+        "Node.js",
+        "python -",
+        "react ...",
+        "python + . # _",
+        "AND OR NOT",
+        '"python"',
+        "\u65e5\u672c\u8a9e",
+        "cafe\u0301",
+        "\U0001f680 python",
+    ],
+)
+def test_literal_fts_terms(sqlite_service, query):
+    profiles = [
+        CanonicalProfile(
+            id="demo-test",
+            fullName="Fixture One",
+            location=LocationInfo(formatted="West"),
+            skills=["c++", "node.js", "python", "react", "and or not", "\u65e5\u672c\u8a9e", "caf\u00e9"],
+        ),
+        CanonicalProfile(
+            id="demo-other", fullName="Fixture Two", location=LocationInfo(formatted="East"), skills=["ruby"]
+        ),
+    ]
+    assert sqlite_service.index_profiles(profiles) == (2, 0)
+    result = sqlite_service.search(query=query)
+    assert [row.id for row in result.data] == ["demo-test"]
