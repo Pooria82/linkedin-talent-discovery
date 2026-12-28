@@ -1,0 +1,8 @@
+-r runtime.in
+httpx2
+pytest>=8.3.3
+pytest-asyncio>=0.24.0
+pytest-cov
+ruff
+psutil
+mypy
