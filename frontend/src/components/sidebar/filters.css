@@ -1,7 +1,8 @@
 #filters {
   position: sticky;
-  top: 14px;
-  max-height: calc(100dvh - 28px);
+  top: calc(14px + var(--header));
+  scroll-padding-top: 72px;
+  max-height: calc(100dvh - 28px - var(--header));
   overflow: auto;
   scrollbar-width: thin;
   background: var(--bg-secondary);
@@ -70,7 +71,7 @@
   font-size: 12.5px;
   display: block;
   color: var(--text-muted);
-  margin: -8px 0 11px;
+  margin: 0 0 11px;
 }
 .facet p {
   margin: 10px 0 16px;
@@ -175,7 +176,7 @@
   background: transparent;
   appearance: none;
 }
-.range input:focus-visible {
+.range input:where(:focus-visible) {
   outline-offset: 1px;
   z-index: 1;
 }
@@ -245,4 +246,105 @@ dialog:has(.sheet) {
   padding-bottom: max(12px, env(safe-area-inset-bottom));
   justify-content: space-between;
   font-weight: 550;
+}
+
+.salary .presets {
+  gap: 4px;
+  font-size: 12px;
+}
+.salary .bounds {
+  margin: 12px 0;
+}
+.salary label {
+  min-width: 0;
+  color: var(--text-secondary);
+}
+.salary input {
+  margin-top: 5px;
+  width: 100%;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--control);
+  border-radius: 7px;
+  min-height: 36px;
+  padding: 4px 6px;
+}
+.salary .btn-secondary {
+  width: 100%;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+.salary p {
+  color: var(--danger);
+}
+
+.fold {
+  display: grid;
+  grid-template-rows: 1fr;
+}
+.fold > div {
+  min-height: 0;
+  overflow: clip;
+  overflow-clip-margin: 6px;
+}
+.fold[aria-hidden='true'] {
+  grid-template-rows: 0fr;
+  visibility: hidden;
+}
+.sheet {
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  padding-top: env(safe-area-inset-top);
+}
+@media (prefers-reduced-motion: no-preference) {
+  .fold {
+    transition: grid-template-rows var(--dur-med) var(--ease-out-expo);
+  }
+  .fold[aria-hidden='true'] {
+    transition:
+      grid-template-rows var(--dur-med) var(--ease-out-expo),
+      visibility 0s var(--dur-med);
+  }
+  .facet-title svg {
+    transition: transform var(--dur-med) var(--ease-out-expo);
+  }
+}
+@media (pointer: coarse) {
+  .range {
+    height: 44px;
+  }
+  .range span {
+    inset: 20px 22px;
+  }
+  .range input::-webkit-slider-thumb {
+    height: 44px;
+    width: 44px;
+    border: 0;
+    background: radial-gradient(
+      circle,
+      var(--bg-secondary) 7px,
+      var(--accent-primary) 8px 10px,
+      transparent 11px
+    );
+    box-shadow: none;
+  }
+  .range input::-moz-range-thumb {
+    height: 44px;
+    width: 44px;
+    border: 0;
+    background: radial-gradient(
+      circle,
+      var(--bg-secondary) 7px,
+      var(--accent-primary) 8px 10px,
+      transparent 11px
+    );
+  }
+}
+@media (max-height: 500px) {
+  .sheet :is(.filter-head, footer) {
+    min-height: 50px;
+    padding-block: 4px;
+  }
+  .sheet footer {
+    padding-bottom: max(4px, env(safe-area-inset-bottom));
+  }
 }

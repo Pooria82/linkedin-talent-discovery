@@ -40,8 +40,8 @@ export function FacetGroup({
         {selectedValues.length > 0 && ' (' + selectedValues.length + ')'}
         <ChevronDown size={16} />
       </button>
-      {open && (
-        <>
+      <div className="fold" aria-hidden={!open}>
+        <div>
           {isMulti && <small>Match all selected skills</small>}
           {searchable && (
             <div className="find">
@@ -84,8 +84,8 @@ export function FacetGroup({
               {expanded ? 'Show fewer' : 'Show ' + (visible.length - limit) + ' more'}
             </button>
           )}
-        </>
-      )}
+        </div>
+      </div>
     </section>
   );
 }

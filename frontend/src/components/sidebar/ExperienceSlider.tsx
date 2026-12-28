@@ -25,54 +25,56 @@ export function ExperienceSlider({ minExperience: min = 0, maxExperience: max = 
         Experience
         <ChevronDown size={16} />
       </button>
-      {open && (
-        <div className="experience-options">
-          <div className="bounds">
-            <span>{min} yrs</span>
-            <span>{max === 30 ? '30+' : max} yrs</span>
-          </div>
-          <div
-            className="range"
-            style={{ '--low': (min / 30) * 100 + '%', '--high': (max / 30) * 100 + '%' } as CSSProperties}
-          >
-            <span />
-            <input
-              type="range"
-              name="minExperience"
-              aria-label="Minimum years"
-              min={0}
-              max={30}
-              value={min}
-              onChange={(e) => change(Math.min(max, Number(e.target.value)), max)}
-            />
-            <input
-              type="range"
-              name="maxExperience"
-              aria-label="Maximum years"
-              min={0}
-              max={30}
-              value={max}
-              onChange={(e) => change(min, Math.max(min, Number(e.target.value)))}
-            />
-          </div>
-          <div className="presets">
-            {presets.map(([a, b]) => {
-              const pressed = a === min && b === max;
-              return (
-                <button
-                  type="button"
-                  key={a}
-                  aria-pressed={pressed}
-                  aria-label={(b === 30 ? a + '+' : a + '–' + b) + ' years'}
-                  onClick={() => (pressed ? change(0, 30) : change(a, b))}
-                >
-                  {b === 30 ? a + '+' : a + '–' + b}
-                </button>
-              );
-            })}
+      <div className="fold" aria-hidden={!open}>
+        <div>
+          <div className="experience-options">
+            <div className="bounds">
+              <span>{min} yrs</span>
+              <span>{max === 30 ? '30+' : max} yrs</span>
+            </div>
+            <div
+              className="range"
+              style={{ '--low': (min / 30) * 100 + '%', '--high': (max / 30) * 100 + '%' } as CSSProperties}
+            >
+              <span />
+              <input
+                type="range"
+                name="minExperience"
+                aria-label="Minimum years"
+                min={0}
+                max={30}
+                value={min}
+                onChange={(e) => change(Math.min(max, Number(e.target.value)), max)}
+              />
+              <input
+                type="range"
+                name="maxExperience"
+                aria-label="Maximum years"
+                min={0}
+                max={30}
+                value={max}
+                onChange={(e) => change(min, Math.max(min, Number(e.target.value)))}
+              />
+            </div>
+            <div className="presets">
+              {presets.map(([a, b]) => {
+                const pressed = a === min && b === max;
+                return (
+                  <button
+                    type="button"
+                    key={a}
+                    aria-pressed={pressed}
+                    aria-label={(b === 30 ? a + '+' : a + '–' + b) + ' years'}
+                    onClick={() => (pressed ? change(0, 30) : change(a, b))}
+                  >
+                    {b === 30 ? a + '+' : a + '–' + b}
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
-      )}
+      </div>
     </section>
   );
 }

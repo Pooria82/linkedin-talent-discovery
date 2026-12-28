@@ -6,7 +6,7 @@ An independent React and FastAPI demonstration of candidate search. The default 
 
 ## Run the read-only demo
 
-Use Docker with Compose v2 from the repository root. Reserve the project name `siberianqa` for this local demo. Start with a new volume and no shell overrides for `API_UPSTREAM` or `DEMO_PORT`.
+Use Docker with Compose v2 from the repository root. Reserve the project name `siberianqa` for this local demo. Start with a new volume and no shell overrides for `API_UPSTREAM`, `DEMO_PORT` or `PUBLIC_ORIGIN`.
 
 ```sh
 docker compose -p siberianqa --env-file .env.demo.example -f compose.demo.yml up --build -d --wait --wait-timeout 90
@@ -29,6 +29,17 @@ The legacy files under `data/` have unverified provenance. Keep them out of buil
 5. Open Shortlist to compare up to three profiles at a time and see their shared skills. Export the full shortlist as CSV or JSON. The results toolbar exports only the current page. Refresh clears the shortlist. Up to eight recent submitted searches stay in the tab's session storage and can be cleared.
 
 Times in the results are measured by the search engine. They exclude debounce, network and rendering. Treat all names, pay ranges, locations, coordinates and career histories as illustrative.
+
+## Discovery and sharing
+
+Open [the directory](http://127.0.0.1:14301/), [a profile](http://127.0.0.1:14301/profiles/demo-001) or [the shortlist](http://127.0.0.1:14301/shortlist). The workspace also accepts `/explore` and `/explore/results`. The client shows a recovery screen with search and shortcuts on unknown paths. A missing candidate has its own recovery action.
+
+- Pick Python + SQL for 72 matches, Frontend or Product Designers for 25 each, 10+ years for 138, or Docker for 49. The banner counts profiles, roles and countries in the synthetic index.
+- Under **Salary range**, choose a minimum or apply a custom minimum and maximum. The **whole** estimated USD band must fit. [A $70,000–$95,000 range](http://127.0.0.1:14301/?salaryMin=70000&salaryMax=95000) matches 40 profiles.
+- **Share** copies a search with its filters, sort, page, page size and layout. **Copy profile link** copies just the candidate route. Back and Forward restore earlier searches and dialogs. Search terms appear in the address bar and browser history. Use fictional terms only. Saved candidates stay in browser memory and disappear on reload, including on the shortlist route. You can undo removal before the notification closes.
+- Press `?` for help, `/` to focus search, `T` for the theme, and Escape to dismiss dialogs or suggestions. In the profile drawer, use Left and Right for adjacent results and `S` to toggle a bookmark. Theme preference stays in local storage.
+
+The web build includes a manifest, local icons and fonts, a social preview, sitemap, robots rules and a same-origin theme initializer. Set the build argument `PUBLIC_ORIGIN` to the approved HTTPS origin without a trailing slash before building for a host. The default is the loopback demo. Search still requires the API.
 
 ## Architecture and API
 
@@ -72,13 +83,17 @@ npm ci
 npm run dev
 ```
 
-Open [the Vite app](http://127.0.0.1:3000). It proxies `/api` to `127.0.0.1:8000`. Use the [current test commands](docs/frontend-redesign.md) for builds, formatting, coverage, browser checks and isolated import testing.
+Open [the Vite app](http://127.0.0.1:3000). It proxies `/api` to `127.0.0.1:8000`. If Windows reserves port 8000, run Uvicorn with `--port 14304` and set `DEV_API_PORT=14304` in the Vite shell. Use the [current test commands](docs/frontend-redesign.md) for builds, formatting, coverage, browser checks and isolated import testing.
 
 ### Private import and Elasticsearch development
 
 Only on an isolated local instance, set `DEMO_MODE=false` and a **different** `DATABASE_URL` such as `sqlite:///./data/local.db` before starting FastAPI. Use synthetic fixtures only. This explicitly enables unauthenticated `POST /api/v1/ingest`, Swagger at `/api/v1/docs`, ReDoc and `/api/v1/metrics`. Upload a `file` as multipart form data in JSON, JSONL, CSV or TXT. The handler caps file content at 15 MiB and parsed records at 1,000. The local UI includes file and text templates. Keep this instance on loopback.
 
-The separate `docker-compose.yml` preserves local dual-engine development with a private test Elasticsearch node and SQLite fallback. It binds ports to loopback, disables Elasticsearch security and mounts the checkout's `data/` directory. Review local files and existing volumes before using it. Never use that stack for staging. The demo has its own Compose file and its own volume.
+The separate `docker-compose.yml` preserves local dual-engine development with a private test Elasticsearch node and SQLite fallback. It binds ports to loopback, disables Elasticsearch security and uses a separate development database volume. Existing host databases stay untouched. Start with fresh named volumes and only synthetic fixtures. Never use that stack for staging. The demo has its own Compose file and its own volume.
+
+## Release checks
+
+The [v1.0.0 verification record](docs/frontend-redesign.md) covers the 264-test backend suite with isolated Elasticsearch, 50 demo checks, three private import checks and four visual tests with nine references. It includes local measurements and known limits. Follow the [deployment checklist](docs/staging.md) before connecting any hosting service.
 
 ## Decisions and licensing
 

@@ -10,7 +10,10 @@ import time
 from urllib.request import build_opener, ProxyHandler
 import psutil
 
-BASE = "http://127.0.0.1:8000/api/v1/"
+PORT = int(os.getenv("DEV_API_PORT", "8000"))
+if not 1 <= PORT <= 65535:
+    raise ValueError("Invalid DEV_API_PORT")
+BASE = f"http://127.0.0.1:{PORT}/api/v1/"
 
 
 def request(path: str) -> float:
@@ -53,6 +56,8 @@ with tempfile.TemporaryDirectory() as work:
             "-m",
             "uvicorn",
             "app.main:app",
+            "--port",
+            str(PORT),
             "--no-access-log",
             "--no-proxy-headers",
         ],

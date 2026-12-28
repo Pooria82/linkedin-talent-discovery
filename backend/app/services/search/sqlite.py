@@ -18,6 +18,7 @@ import math
 import os
 from pathlib import Path
 import re
+import unicodedata
 import sqlite3
 import time
 from typing import Any, Dict, Generator, List, Optional, Tuple
@@ -301,10 +302,10 @@ class SqliteSearchService(BaseSearchEngine):
 
     def _sanitize_fts_query(self, query: str) -> str:
         """Sanitize raw query string into safe prefix-matched FTS5 syntax."""
-        cleaned = re.sub(r"[^\w\s\+\#\.\-]", " ", query)
-        tokens = [t.strip().replace('"', "") for t in cleaned.split() if t.strip()]
-        if not tokens:
-            return ""
+        # Keep dotted names as phrases. unicode61 treats standalone symbols
+        # as separators, so never require an empty phrase alongside a real term.
+        cleaned = re.sub(r"[^\w\s+#.\-]", " ", unicodedata.normalize("NFC", query))
+        tokens = [word for word in cleaned.split() if any(ch.isalnum() for ch in word)]
         return " ".join(f'"{token}"*' for token in tokens)
 
     def _build_where_clause(

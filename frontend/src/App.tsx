@@ -1,4 +1,10 @@
-import React, { useCallback, useMemo, useState } from 'react';
+import { Discovery } from './components/layout/Discovery';
+import { useToast } from './components/common/Toast';
+import { BackToTop } from './components/layout/Footer';
+import { Footer } from './components/layout/Footer';
+import { NotFoundPage } from './components/common/NotFoundPage';
+import { Shortcuts } from './components/common/Shortcuts';
+import React, { useEffect, useCallback, useMemo, useState } from 'react';
 import { useTheme } from './hooks/useTheme';
 import { useSearch } from './hooks/useSearch';
 import { Navbar } from './components/layout/Navbar';
@@ -37,7 +43,8 @@ export const App: React.FC = () => {
     setViewMode,
     filters,
     updateFilters,
-    clearAllFilters,
+    clearAllFilters: resetFilters,
+    shareURL,
     response,
     facets,
     isLoading,
@@ -45,9 +52,16 @@ export const App: React.FC = () => {
     capabilities,
     isElasticHealthy,
     selectedProfile,
-    isDrawerOpen,
+    review,
+    id,
+    discover,
+    openShortlist,
+    closeLayer,
+    missing,
+    path,
+    apiOnline,
     selectProfile,
-    closeDrawer,
+
     handlePageChange,
     handleLimitChange,
     handleSortChange,
@@ -57,17 +71,109 @@ export const App: React.FC = () => {
   const profiles = response?.data || [];
 
   const [saved, setSaved] = useState<ProfileSummary[]>([]);
-  const [review, setReview] = useState(false);
+  const [about, setAbout] = useState(false);
+  const [shortcuts, setShortcuts] = useState(false);
+  useEffect(() => {
+    if (id) return;
+    const name = missing ? 'Page Not Found (404)' : review ? 'Shortlist' : debouncedQuery.trim();
+    document.title = name
+      ? name + ' \u00b7 Talent Explorer'
+      : 'Talent Explorer \u00b7 Instant Candidate Discovery';
+    if (!missing) return;
+    const meta = document.createElement('meta');
+    meta.name = 'robots';
+    meta.content = 'noindex';
+    document.head.append(meta);
+    return () => meta.remove();
+  }, [id, review, missing, debouncedQuery]);
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (
+        e.defaultPrevented ||
+        e.repeat ||
+        e.isComposing ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        document.querySelector('dialog[open]') ||
+        (e.target instanceof HTMLElement &&
+          (e.target.isContentEditable || e.target.closest('input,textarea,select')))
+      )
+        return;
+      if (e.key === '?') setShortcuts(true);
+      else if (e.key.toLowerCase() === 't') toggleTheme();
+      else if (e.key === '/' && missing) {
+        e.preventDefault();
+        document.querySelector<HTMLInputElement>('[name=quick]')?.focus();
+      }
+    }
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [toggleTheme, missing]);
   const [showFilters, setShowFilters] = useState(false);
+  const notify = useToast();
+  const clearAllFilters = () => {
+    resetFilters();
+    notify({ message: 'Filters cleared', group: 'filters' });
+  };
   const selection = useMemo(
     () => ({
       saved,
-      toggle: (p: ProfileSummary) =>
-        setSaved((prev) =>
-          prev.some((item) => item.id === p.id) ? prev.filter((item) => item.id !== p.id) : [...prev, p],
-        ),
+      toggle: (p: ProfileSummary) => {
+        const index = saved.findIndex((item) => item.id === p.id);
+        const group = 'save-' + p.id;
+        if (index === -1) {
+          // A direct link loads a full detail payload. Retain only comparison fields.
+          const {
+            id,
+            fullName,
+            primaryJobTitle,
+            primaryCompanyName,
+            primaryCompanyIndustry,
+            location,
+            inferredYearsExperience,
+            inferredSalaryRange,
+            skills,
+          } = p;
+          setSaved([
+            ...saved,
+            {
+              id,
+              fullName,
+              primaryJobTitle,
+              primaryCompanyName,
+              primaryCompanyIndustry,
+              location,
+              inferredYearsExperience,
+              inferredSalaryRange,
+              skills,
+            },
+          ]);
+          notify({
+            group,
+            message: 'Candidate saved',
+            action: { name: 'View Shortlist', run: review ? closeLayer : openShortlist },
+          });
+        } else {
+          const removed = saved[index];
+          setSaved(saved.filter((item) => item.id !== p.id));
+          notify({
+            group,
+            message: 'Candidate removed',
+            action: {
+              name: 'Undo',
+              run: () =>
+                setSaved((prev) =>
+                  prev.some((item) => item.id === p.id)
+                    ? prev
+                    : [...prev.slice(0, index), removed, ...prev.slice(index)],
+                ),
+            },
+          });
+        }
+      },
     }),
-    [saved],
+    [saved, notify, openShortlist, review, closeLayer],
   );
   const required = filters.skills ?? noSkills;
   const onSkill = useCallback(
@@ -107,137 +213,164 @@ export const App: React.FC = () => {
         databaseOnly={demo || capabilities.disabled}
         onOpenImport={openImport}
         count={saved.length}
-        onReview={() => setReview(true)}
+        onReview={openShortlist}
+        about={about}
+        setAbout={setAbout}
+        home={() => discover()}
+        active={!missing && !id && !review}
       />
-      <main className="wrap layout" id="discovery">
-        <div id="filters">{!showFilters && sidebar}</div>
-        {showFilters && (
-          <Dialog label="Filter candidates" onClose={() => setShowFilters(false)}>
-            <div className="sheet">
-              {sidebar}
-              <footer>
-                <span aria-live="polite">
-                  {isLoading
-                    ? 'Updating…'
-                    : error
-                      ? 'Results unavailable'
-                      : (response?.pagination.totalItems ?? 0) + ' matches'}
-                </span>
-                <button type="button" className="btn-primary" onClick={() => setShowFilters(false)}>
-                  Show results
-                </button>
-              </footer>
-            </div>
-          </Dialog>
-        )}
-        <div className="workspace">
-          <div className="search-row">
-            <OmniSearchBar
-              query={query}
-              onQueryChange={setQuery}
-              onSubmit={submitQuery}
-              isLoading={isLoading}
-              engine={engine}
-            />
-            <button
-              type="button"
-              className="btn-secondary mobile-filters"
-              aria-label="Filters"
-              aria-haspopup="dialog"
-              aria-expanded={showFilters}
-              onClick={() => setShowFilters(true)}
-            >
-              <SlidersHorizontal size={17} />
-              <span>Filters</span>
-              {count > 0 && <b>{count}</b>}
-            </button>
-          </div>
-          <div id="results" tabIndex={-1}>
-            <StatsBar
-              response={response}
-              viewMode={viewMode}
-              onViewModeChange={setViewMode}
-              sortBy={filters.sortBy || 'relevance'}
-              onSortChange={handleSortChange}
-              databaseOnly={demo || capabilities.disabled}
-              isLoading={isLoading}
-            />
-            <ActiveFilters
-              filters={filters}
-              onClearAll={clearAllFilters}
-              onRemoveFilter={(key, value) => {
-                if (key === 'skills')
-                  updateFilters({ skills: filters.skills?.filter((s) => s !== value), page: 1 });
-                else if (key === 'minExperience')
-                  updateFilters({ minExperience: undefined, maxExperience: undefined, page: 1 });
-                else updateFilters({ [key]: undefined, page: 1 });
-              }}
-            />
-            {isLoading && !response && <SkeletonLoader viewMode={viewMode} count={6} />}
-            {!isLoading && error && <ErrorState message={error} onRetry={refetch} />}
-            {!isLoading && !error && !profiles.length && (
-              <EmptyState
-                onResetFilters={() => {
-                  submitQuery('');
-                  clearAllFilters();
-                }}
-                searchQuery={debouncedQuery}
-                onOpenImport={openImport}
-              />
+      {missing ? (
+        <NotFoundPage path={path} discover={discover} />
+      ) : (
+        <main id="discovery">
+          {!count && !debouncedQuery && filters.page === 1 && !error && (demo || !response) ? (
+            <Discovery discover={discover} response={isLoading ? null : response} />
+          ) : (
+            <h1 className="sr-only">Talent Explorer</h1>
+          )}
+          <div className="wrap layout">
+            <div id="filters">{!showFilters && sidebar}</div>
+            {showFilters && (
+              <Dialog label="Filter candidates" onClose={() => setShowFilters(false)}>
+                <div className="sheet">
+                  {sidebar}
+                  <footer>
+                    <span aria-live="polite">
+                      {isLoading
+                        ? 'Updating…'
+                        : error
+                          ? 'Results unavailable'
+                          : (response?.pagination.totalItems ?? 0) + ' matches'}
+                    </span>
+                    <button type="button" className="btn-primary" onClick={() => setShowFilters(false)}>
+                      Show results
+                    </button>
+                  </footer>
+                </div>
+              </Dialog>
             )}
-            {response && profiles.length > 0 && (
-              <div
-                aria-busy={isLoading}
-                className={isLoading ? 'results-container is-refetching' : 'results-container'}
-              >
-                {viewMode !== 'table' ? (
-                  <div className={'cards directory-' + viewMode}>
-                    {profiles.map((profile) => (
-                      <ProfileCard
-                        key={profile.id}
-                        profile={profile}
-                        searchQuery={debouncedQuery}
+            <div className="workspace">
+              <div className="search-row">
+                <OmniSearchBar
+                  query={query}
+                  onQueryChange={setQuery}
+                  onSubmit={submitQuery}
+                  isLoading={isLoading}
+                  engine={engine}
+                />
+                <button
+                  type="button"
+                  className="btn-secondary mobile-filters"
+                  aria-label="Filters"
+                  aria-haspopup="dialog"
+                  aria-expanded={showFilters}
+                  onClick={() => setShowFilters(true)}
+                >
+                  <SlidersHorizontal size={17} />
+                  <span>Filters</span>
+                  {count > 0 && <b>{count}</b>}
+                </button>
+              </div>
+              <div id="results" tabIndex={-1}>
+                <StatsBar
+                  shareURL={shareURL}
+                  response={response}
+                  viewMode={viewMode}
+                  onViewModeChange={setViewMode}
+                  sortBy={filters.sortBy || 'relevance'}
+                  onSortChange={handleSortChange}
+                  databaseOnly={demo || capabilities.disabled}
+                  isLoading={isLoading}
+                />
+                <ActiveFilters
+                  filters={filters}
+                  onClearAll={clearAllFilters}
+                  onRemoveFilter={(key, value) => {
+                    if (key === 'skills')
+                      updateFilters({ skills: filters.skills?.filter((s) => s !== value), page: 1 });
+                    else if (key === 'salaryMin')
+                      updateFilters({ salaryMin: undefined, salaryMax: undefined, page: 1 });
+                    else if (key === 'minExperience')
+                      updateFilters({ minExperience: undefined, maxExperience: undefined, page: 1 });
+                    else updateFilters({ [key]: undefined, page: 1 });
+                  }}
+                />
+                {isLoading && !response && <SkeletonLoader viewMode={viewMode} count={6} />}
+                {!isLoading && error && <ErrorState message={error} onRetry={refetch} />}
+                {!isLoading && !error && !profiles.length && (
+                  <EmptyState
+                    suggest={(q) => discover({ q })}
+                    onResetFilters={() => {
+                      discover();
+                    }}
+                    searchQuery={debouncedQuery}
+                    onOpenImport={openImport}
+                  />
+                )}
+                {response && profiles.length > 0 && (
+                  <div
+                    aria-busy={isLoading}
+                    className={isLoading ? 'results-container is-refetching' : 'results-container'}
+                  >
+                    {viewMode !== 'table' ? (
+                      <div className={'cards directory-' + viewMode}>
+                        {profiles.map((profile) => (
+                          <ProfileCard
+                            key={profile.id}
+                            profile={profile}
+                            searchQuery={debouncedQuery}
+                            required={required}
+                            onSkill={onSkill}
+                            onSelect={selectProfile}
+                            selection={selection}
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <ProfileTable
+                        profiles={profiles}
                         required={required}
                         onSkill={onSkill}
+                        searchQuery={debouncedQuery}
                         onSelect={selectProfile}
                         selection={selection}
                       />
-                    ))}
+                    )}
+                    <Pagination
+                      onLimitChange={handleLimitChange}
+                      pagination={response.pagination}
+                      onPageChange={handlePageChange}
+                    />
                   </div>
-                ) : (
-                  <ProfileTable
-                    profiles={profiles}
-                    required={required}
-                    onSkill={onSkill}
-                    searchQuery={debouncedQuery}
-                    onSelect={selectProfile}
-                    selection={selection}
-                  />
                 )}
-                <Pagination
-                  onLimitChange={handleLimitChange}
-                  pagination={response.pagination}
-                  onPageChange={handlePageChange}
-                />
               </div>
-            )}
+            </div>
           </div>
-        </div>
-      </main>
-      {review && (
-        <Shortlist selection={selection} onClose={() => setReview(false)} onSelect={selectProfile} />
+        </main>
       )}
-      {isDrawerOpen && selectedProfile && (
+      <BackToTop />
+      <Footer
+        discover={discover}
+        onReview={openShortlist}
+        about={() => setAbout(true)}
+        shortcuts={() => setShortcuts(true)}
+        online={apiOnline}
+        demo={demo}
+      />
+      {shortcuts && <Shortcuts close={() => setShortcuts(false)} />}
+      {review && <Shortlist selection={selection} onClose={closeLayer} onSelect={selectProfile} />}
+      {id && (
         <ProfileDrawer
           profiles={review ? saved : profiles}
           onSelect={selectProfile}
           fromShortlist={review}
           demo={demo}
           allowContacts={capabilities.allowContacts}
-          profile={selectedProfile}
+          id={id}
+          summary={selectedProfile}
           engine={engine}
           selection={selection}
-          onClose={closeDrawer}
+          onClose={closeLayer}
         />
       )}
       {isImportModalOpen && capabilities.ingest && (

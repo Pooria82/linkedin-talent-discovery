@@ -14,7 +14,10 @@ Documentation references:
 - OWASP Secure Headers Project: https://owasp.org/www-project-secure-headers/
 """
 
+import hashlib
+import json
 import re
+from app.demo import EXPECTED
 from app.core.config import settings
 import logging
 import time
@@ -78,7 +81,11 @@ class RequestTracingMiddleware(BaseHTTPMiddleware):
                 return JSONResponse(
                     status_code=500,
                     content={
-                        "error": {"code": "INTERNAL_SERVER_ERROR", "message": "Search service unavailable."}
+                        "error": {
+                            "code": "INTERNAL_SERVER_ERROR",
+                            "message": "Search service unavailable.",
+                            "details": None,
+                        }
                     },
                 )
             raise
@@ -120,6 +127,30 @@ class RequestTracingMiddleware(BaseHTTPMiddleware):
         return response
 
 
+def cache_policy(request: Request, response: Response) -> Response:
+    """Only revalidate verified, successful reads after validation and rate limiting."""
+    response.headers["Cache-Control"] = "no-store"
+    if not settings.DEMO_MODE or request.method != "GET" or response.status_code != 200:
+        return response
+    path = request.url.path.removeprefix(settings.API_V1_STR)
+    if path not in {"/search", "/search/autocomplete", "/facets"} and not path.startswith("/profiles/"):
+        return response
+    # Stable key order but retain the order of repeated values (last one wins).
+    params = sorted(request.query_params.multi_items(), key=lambda item: item[0])
+    key = json.dumps([path, params], separators=(",", ":")).encode()
+    tag = f'"v1-{EXPECTED[:12]}-{hashlib.sha256(key).hexdigest()[:32]}"'
+    headers = {
+        "ETag": "W/" + tag,
+        "Cache-Control": "public, max-age=60, stale-while-revalidate=300",
+        "Vary": "Accept-Encoding",
+    }
+    for field in request.headers.getlist("if-none-match"):
+        if any(value.strip().removeprefix("W/") in {"*", tag} for value in field.split(",")):
+            return Response(status_code=304, headers=headers)
+    response.headers.update(headers)
+    return response
+
+
 class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     """
     Middleware that enforces baseline defense-in-depth security response headers
@@ -129,6 +160,7 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
     async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
         response = await call_next(request)
 
+        response = cache_policy(request, response)
         # Anti-sniffing & framing defenses
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
@@ -137,7 +169,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
 
         # Content-Security-Policy
         path = request.url.path
-        if "/docs" in path or "/redoc" in path or "/openapi.json" in path:
+        if not settings.DEMO_MODE and path in {
+            settings.API_V1_STR + suffix for suffix in ("/docs", "/redoc", "/openapi.json")
+        }:
             # Allow Swagger UI and ReDoc to load CDN bundles, styles, and inline scripts
             response.headers["Content-Security-Policy"] = (
                 "default-src 'self' https://cdn.jsdelivr.net; "

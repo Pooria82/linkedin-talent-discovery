@@ -174,3 +174,20 @@ dialog:has(.import-panel) {
     white-space: normal;
   }
 }
+
+@media (max-height: 500px) {
+  dialog:has(.import-panel),
+  .import-panel {
+    max-height: calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  }
+  .import-panel :is(header, footer) {
+    padding-block: 5px;
+  }
+  .import-panel :is(fieldset, .import-summary) {
+    padding-block: 10px;
+    gap: 10px;
+  }
+  .file-drop {
+    padding-block: 10px;
+  }
+}
