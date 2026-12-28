@@ -73,12 +73,15 @@ interface Health {
   services: { demo?: boolean; ingest?: boolean; elasticsearch?: { status: string } };
 }
 
+export class ProfileNotFound extends Error {}
+
 async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
   const timeout = AbortSignal.timeout(10000);
   const response = await fetch(API_BASE + path, {
     signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
   if (!response.ok) {
+    if (response.status === 404 && path.startsWith('/profiles/')) throw new ProfileNotFound();
     if (response.status === 429) throw new Error('Too many searches. Wait a moment, then try again.');
     if (response.status === 422)
       throw new Error('Use letters or numbers and up to 24 search terms. Check the filter ranges.');

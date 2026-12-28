@@ -12,7 +12,7 @@ import {
   GraduationCap,
 } from 'lucide-react';
 import type { FullProfile, ProfileSummary } from '../../types';
-import { fetchProfileById, type Engine } from '../../api/client';
+import { fetchProfileById, ProfileNotFound, type Engine } from '../../api/client';
 import {
   formatExperience,
   formatSalary,
@@ -27,7 +27,8 @@ import { SaveButton, type Selection } from './SaveButton';
 import './review.css';
 
 interface Props {
-  profile: ProfileSummary;
+  summary?: ProfileSummary;
+  id: string;
   profiles: ProfileSummary[];
   engine: Engine;
   selection: Selection;
@@ -135,26 +136,17 @@ function Background({ data }: { data: FullProfile }) {
 
 function ProfileBody({
   profile,
-  engine,
+  details,
   allowContacts,
-}: Pick<Props, 'profile' | 'engine' | 'allowContacts'>) {
-  const [details, setDetails] = useState<FullProfile>();
-  const [error, setError] = useState(false);
-  const [attempt, setAttempt] = useState(0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt retries the current profile.
-  useEffect(() => {
-    const controller = new AbortController();
-    fetchProfileById(profile.id, engine, controller.signal)
-      .then((data) => {
-        if (controller.signal.aborted) return;
-        if (data?.id !== profile.id) throw Error('Profile mismatch');
-        setDetails(data);
-      })
-      .catch(() => {
-        if (!controller.signal.aborted) setError(true);
-      });
-    return () => controller.abort();
-  }, [profile.id, engine, attempt]);
+  error,
+  retry,
+}: {
+  profile: ProfileSummary;
+  details?: FullProfile;
+  allowContacts: boolean;
+  error: boolean;
+  retry: () => void;
+}) {
   const p = details ?? profile;
   const skills = [...new Set(getCleanSkills(p.skills))];
   return (
@@ -189,14 +181,7 @@ function ProfileBody({
       {error ? (
         <div role="alert" className="detail-error">
           Couldn’t load the full profile.
-          <button
-            type="button"
-            className="btn-secondary"
-            onClick={() => {
-              setError(false);
-              setAttempt((n) => n + 1);
-            }}
-          >
+          <button type="button" className="btn-secondary" onClick={retry}>
             <RotateCw size={15} />
             Retry details
           </button>
@@ -236,7 +221,8 @@ function ProfileBody({
 }
 
 export function ProfileDrawer({
-  profile,
+  id,
+  summary,
   profiles,
   engine,
   onSelect,
@@ -247,27 +233,102 @@ export function ProfileDrawer({
   allowContacts,
 }: Props) {
   // Keep the original reading order even if someone is unsaved during review.
-  const [queue] = useState(profiles);
-  const index = queue.findIndex((item) => item.id === profile.id);
+  const [original] = useState(profiles);
+  const queue = original.length ? original : profiles;
+  const [result, setResult] = useState<{ id: string; data?: FullProfile; missing?: boolean }>();
+  const [attempt, setAttempt] = useState(0);
+  const current = result?.id === id ? result : undefined;
+  const details = current?.data;
+  const profile = summary ?? details;
+  function retry() {
+    setResult(undefined);
+    setAttempt((n) => n + 1);
+  }
+  // biome-ignore lint/correctness/useExhaustiveDependencies: attempt retries failed details.
+  useEffect(() => {
+    const controller = new AbortController();
+    fetchProfileById(id, engine, controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        if (data?.id !== id || !data.fullName) throw Error('Profile mismatch');
+        setResult({ id, data });
+      })
+      .catch((error) => {
+        if (!controller.signal.aborted) setResult({ id, missing: error instanceof ProfileNotFound });
+      });
+    return () => controller.abort();
+  }, [id, engine, attempt]);
+  const title = current?.missing ? 'Candidate Not Found' : (profile?.fullName ?? 'Candidate profile');
+  useEffect(() => {
+    document.title = title + ' \u00b7 Talent Explorer';
+  }, [title]);
+  const index = queue.findIndex((item) => item.id === id);
   const previous = queue[index - 1],
     next = index < 0 ? undefined : queue[index + 1];
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (
+        !profile ||
+        current?.missing ||
+        e.repeat ||
+        e.isComposing ||
+        e.defaultPrevented ||
+        e.altKey ||
+        e.ctrlKey ||
+        e.metaKey ||
+        (e.target instanceof HTMLElement &&
+          (e.target.isContentEditable || e.target.closest('input,textarea,select')))
+      )
+        return;
+      if (e.key === 'ArrowLeft' && previous) onSelect(previous);
+      else if (e.key === 'ArrowRight' && next) onSelect(next);
+      else if (e.key.toLowerCase() === 's') selection.toggle(profile);
+      else return;
+      e.preventDefault();
+    }
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, [profile, current?.missing, previous, next, onSelect, selection]);
   return (
-    <Dialog drawer label={profile.fullName} onClose={onClose}>
+    <Dialog drawer label={title} onClose={onClose}>
       <div className="profile-panel">
         <header>
           <button type="button" className="btn-ghost" onClick={onClose} aria-label="Close profile">
             <X size={20} />
           </button>
           <span>{demo ? 'Synthetic profile' : 'Candidate profile'}</span>
-          <SaveButton selection={selection} profile={profile} />
+          {profile && !current?.missing && <SaveButton selection={selection} profile={profile} />}
         </header>
-        <ProfileBody
-          key={profile.id}
-          profile={profile}
-          engine={engine}
-          allowContacts={!demo && allowContacts}
-        />
-        {index >= 0 && (
+        {current?.missing ? (
+          <div className="empty" role="alert">
+            <h2>Candidate Not Found</h2>
+            <p>This link doesn't match a candidate in the current directory.</p>
+            <button type="button" className="btn-primary" onClick={onClose}>
+              Back to directory
+            </button>
+          </div>
+        ) : profile ? (
+          <ProfileBody
+            key={id}
+            profile={profile}
+            details={details}
+            allowContacts={!demo && allowContacts}
+            error={!!current && !details}
+            retry={retry}
+          />
+        ) : current ? (
+          <div className="empty" role="alert">
+            Couldn't load the full profile.
+            <button type="button" className="btn-secondary" onClick={retry}>
+              Retry details
+            </button>
+          </div>
+        ) : (
+          <p className="empty" role="status">
+            Loading profile...
+          </p>
+        )}
+        {index >= 0 && !current?.missing && profile && (
           <footer>
             <button
               type="button"

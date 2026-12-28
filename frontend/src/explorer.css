@@ -22,7 +22,7 @@
 .brand,
 .masthead nav,
 .tools,
-.masthead a,
+.masthead nav a,
 .masthead button {
   display: flex;
   align-items: center;
@@ -32,6 +32,8 @@
   min-height: 70px;
 }
 .brand {
+  color: white;
+  text-decoration: none;
   font-size: 21px;
   gap: 11px;
   letter-spacing: -0.045em;
@@ -42,7 +44,7 @@
   align-self: stretch;
   gap: 26px;
 }
-.masthead a,
+.masthead nav a,
 .masthead button {
   min-height: 40px;
   color: var(--mast-text);
@@ -51,16 +53,16 @@
   font-weight: 550;
   text-decoration: none;
 }
-.masthead a:hover,
+.masthead nav a:hover,
 .masthead button:where(:hover) {
   color: white;
 }
-.masthead a[aria-current] {
+.masthead nav a[aria-current] {
   color: white;
   position: relative;
   align-self: stretch;
 }
-.masthead a[aria-current]::after {
+.masthead nav a[aria-current]::after {
   content: '';
   position: absolute;
   inset: auto 0 0;
@@ -68,7 +70,7 @@
   background: #b7adff;
   border-radius: 2px;
 }
-.masthead a:focus-visible {
+.masthead nav a:focus-visible {
   outline-offset: -3px;
 }
 .saved-count {

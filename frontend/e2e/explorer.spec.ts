@@ -603,3 +603,127 @@ test('same-origin metadata, icon dimensions and cache boundaries', async ({ page
   await page.reload();
   await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
 });
+
+test.describe('Navigation', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/*', (route) => {
+      expect(new URL(route.request().url()).origin).toBe('http://127.0.0.1:14301');
+      return route.continue();
+    });
+    page.on('pageerror', (err) => {
+      throw err;
+    });
+  });
+  test('lost visitors can search, go back or pick a preset without external requests', async ({ page }) => {
+    const errors: string[] = [];
+    page.on('console', (message) => {
+      if (message.type() === 'error') errors.push(message.text());
+    });
+    await page.goto('/nonexistent-route');
+    await expect(page.getByRole('heading', { name: /404.*Page not found/ })).toBeVisible();
+    await expect(page).toHaveTitle('Page Not Found (404) · Talent Explorer');
+    const robots = page.locator('meta[name=robots]');
+    await expect(robots).toHaveAttribute('content', 'noindex');
+    await expect(page.getByText('/nonexistent-route')).toBeVisible();
+    await expect(page.getByRole('contentinfo')).toContainText('API online');
+    await audit(page);
+    await button(page, 'Use dark mode').click();
+    await audit(page);
+    await page.keyboard.press('/');
+    await page.keyboard.type('Python');
+    await page.keyboard.press('Enter');
+    await expect(page).toHaveURL('/?q=Python');
+    await total(page, 121);
+    await expect(robots).toHaveCount(0);
+    await page.goBack();
+    await expect(robots).toHaveCount(1);
+    await page.goto('/404');
+    await expect(page.getByRole('heading', { name: /404/ })).toBeVisible();
+    await button(page, 'Python + SQL').click();
+    await total(page, 72);
+    await page.goto('/foo/%3Cimg%20src%3Dmissing%3E');
+    await expect(page.locator('bdi')).toHaveText('/foo/<img src=missing>');
+    await button(page, 'Go Back').click();
+    await total(page, 72);
+    await page.goto('/lost');
+    await button(page, 'Back to Talent Explorer').click();
+    await total(page, 300);
+    expect(errors).toEqual([]);
+  });
+  test('deep links, keyboard controls and shortlist history retain context and forget saved data on reload', async ({
+    page,
+  }) => {
+    await page.goto('/profiles/demo-001');
+    const dialog = page.getByRole('dialog', { name: 'Aven Valewisp' });
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveTitle('Aven Valewisp · Talent Explorer');
+    await expect(button(page, 'Next candidate')).toBeVisible();
+    await page.keyboard.press('ArrowRight');
+    await expect(page).toHaveURL('/profiles/demo-002');
+    await page.keyboard.press('ArrowLeft');
+    await expect(dialog).toBeVisible();
+    await page.keyboard.press('s');
+    await expect(dialog.getByRole('button', { name: 'Saved Aven Valewisp' })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page).toHaveURL('/');
+    await button(page, 'Shortlist 1').click();
+    await expect(page).toHaveURL('/shortlist');
+    await button(page, 'Aven Valewisp').click();
+    await expect(dialog).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('dialog', { name: 'Shortlist' })).toBeVisible();
+    await page.goBack();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await page.goForward();
+    await page.reload();
+    await expect(page.getByText('No saved profiles yet')).toBeVisible();
+    await page.goto('/profiles/does-not-exist');
+    await expect(page.getByRole('heading', { name: 'Candidate Not Found' })).toBeVisible();
+    await audit(page);
+    await button(page, 'Back to directory').click();
+    await expect(page).toHaveURL('/');
+  });
+  test('validated filters, page, order and layout survive reload and browser navigation', async ({
+    page,
+  }) => {
+    await page.goto('/explore/results?q=Python&skills=SQL&limit=10&page=2&sortBy=name_asc&view=grid');
+    await total(page, 72);
+    await expect(page).toHaveTitle('Python · Talent Explorer');
+    await expect(button(page, 'Page 2')).toHaveAttribute('aria-current', 'page');
+    await button(page, 'Table view').click();
+    await page.reload();
+    await expect(page.locator('tbody tr')).toHaveCount(10);
+    await expect(button(page, 'Page 2')).toHaveAttribute('aria-current', 'page');
+    await expect(page.getByLabel('Sort results')).toHaveValue('name_asc');
+    await expect(button(page, 'Remove Skill: SQL')).toBeVisible();
+    await page.goBack();
+    await expect(button(page, 'Grid view')).toHaveAttribute('aria-pressed', 'true');
+    await page.goForward();
+    await expect(button(page, 'Table view')).toHaveAttribute('aria-pressed', 'true');
+    await search(page).fill('React');
+    await search(page).press('Enter');
+    await expect(page).toHaveURL(/q=React&skills=sql&sortBy=name_asc&limit=10&view=table$/);
+    await page.goto(
+      '/explore?q=%23&salaryMin=20&salaryMax=10&minExperience=32&maxExperience=-1&sortBy=unknown&jobTitle=%3Cb%3E&skills=a,,b&page=9999&limit=999&view=broken&phone=555',
+    );
+    await total(page, 300);
+    await expect(page).toHaveURL('/explore');
+  });
+  test('keyboard help, global theme and text input ownership', async ({ page }) => {
+    await page.goto('/');
+    await total(page, 300);
+    await page.keyboard.press('?');
+    await expect(page.getByRole('dialog', { name: 'Keyboard shortcuts' })).toBeVisible();
+    await audit(page);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('t');
+    await expect(button(page, 'Use light mode')).toBeVisible();
+    await page.keyboard.press('/');
+    await page.keyboard.type('t?');
+    await expect(search(page)).toHaveValue('t?');
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(button(page, 'Use light mode')).toBeVisible();
+    await button(page, 'Keyboard shortcuts').click();
+    await audit(page);
+  });
+});

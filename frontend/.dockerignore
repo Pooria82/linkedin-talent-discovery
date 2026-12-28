@@ -23,3 +23,11 @@ public/**
 !public/icon-192.png
 !public/icon-512.png
 !public/og-image.png
+!src/shell.css
+!src/routes.ts
+!src/hooks/useWorkspace.ts
+!src/components/common/ErrorBoundary.tsx
+!src/components/common/NotFoundPage.tsx
+!src/components/common/Shortcuts.tsx
+!src/components/layout/Footer.tsx
+!src/components/layout/Discovery.tsx

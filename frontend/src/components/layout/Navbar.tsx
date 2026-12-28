@@ -1,9 +1,13 @@
-import { useState } from 'react';
+import type { MouseEvent } from 'react';
 import { Bookmark, ChevronDown, Compass, Database, Moon, Sun, Upload, X } from 'lucide-react';
 import { Dialog } from '../common/Dialog';
 import type { Engine } from '../../api/client';
 
 interface Props {
+  about: boolean;
+  setAbout: (value: boolean) => void;
+  home: () => void;
+  active: boolean;
   theme: string;
   onToggleTheme: () => void;
   searchEngine: Engine;
@@ -16,6 +20,10 @@ interface Props {
   onReview: () => void;
 }
 export function Navbar({
+  about,
+  setAbout,
+  home,
+  active,
   theme,
   onToggleTheme,
   searchEngine,
@@ -27,22 +35,30 @@ export function Navbar({
   count,
   onReview,
 }: Props) {
-  const [about, setAbout] = useState(false);
+  function goHome(e: MouseEvent<HTMLAnchorElement>) {
+    if (!e.altKey && !e.ctrlKey && !e.metaKey && !e.shiftKey) {
+      e.preventDefault();
+      home();
+    }
+  }
   return (
     <header className="top">
       <div className="wrap masthead">
-        <h1 className="brand">
+        <a className="brand" href="/" onClick={goHome}>
           <img src="/favicon.svg" width="34" height="34" alt="" />
           Talent Explorer
-        </h1>
+        </a>
         <nav aria-label="Workspace">
-          <a href="#discovery" aria-current="page">
+          <a href="/" onClick={goHome} aria-current={active ? 'page' : undefined}>
             <Compass size={17} />
             Discover
           </a>
           <button type="button" onClick={onReview}>
             <Bookmark size={17} />
-            Shortlist <span className="saved-count">{count}</span>
+            Shortlist{' '}
+            <span key={count} className="saved-count">
+              {count}
+            </span>
           </button>
         </nav>
         <div className="tools">
