@@ -8,7 +8,7 @@ services:
       - xpack.security.enabled=false
       - "ES_JAVA_OPTS=-Xms512m -Xmx512m"
     ports:
-      - "9200:9200"
+      - "127.0.0.1:9200:9200"
     volumes:
       - esdata:/usr/share/elasticsearch/data
     healthcheck:
@@ -27,15 +27,16 @@ services:
     container_name: linkedin_backend
     restart: unless-stopped
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
+      - DEMO_MODE=false
       - PROJECT_NAME=LinkedIn Search & Intelligence Engine
       - API_V1_STR=/api/v1
       - SEARCH_ENGINE=elasticsearch
       - ELASTICSEARCH_URL=http://elasticsearch:9200
       - ELASTICSEARCH_INDEX=linkedin_profiles
       - DATABASE_URL=sqlite:////app/data/linkedin.db
-      - DEFAULT_DATASET_PATH=/app/data/candidates_300.txt
+      - DEFAULT_DATASET_PATH=/app/synthetic.json
       - BACKEND_CORS_ORIGINS=http://localhost:3000,http://127.0.0.1:3000,http://localhost:5173,http://127.0.0.1:5173
     volumes:
       - ./data:/app/data
@@ -43,7 +44,7 @@ services:
       elasticsearch:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "curl -f http://localhost:8000/api/v1/health || exit 1"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready')"]
       interval: 10s
       timeout: 5s
       retries: 6
@@ -58,7 +59,10 @@ services:
     container_name: linkedin_frontend
     restart: unless-stopped
     ports:
-      - "3000:80"
+      - "127.0.0.1:3000:80"
+    environment:
+      MAX_BODY: 16m
+      READ_ONLY: "0"
     depends_on:
       backend:
         condition: service_healthy
