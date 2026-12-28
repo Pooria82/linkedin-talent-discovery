@@ -122,9 +122,7 @@ class TestEngineResolution:
     """Test engine resolution priority, health checks, and fallback."""
 
     def test_resolve_explicit_database(self, strategy_manager: SearchStrategyManager):
-        engine, engine_type, fallback_used = strategy_manager.resolve_engine(
-            requested_engine="database"
-        )
+        engine, engine_type, fallback_used = strategy_manager.resolve_engine(requested_engine="database")
         assert engine == strategy_manager.sqlite_service
         assert engine_type == SearchEngineType.DATABASE
         assert fallback_used is False
@@ -133,9 +131,7 @@ class TestEngineResolution:
         self, strategy_manager: SearchStrategyManager, mock_es_service: MagicMock
     ):
         mock_es_service.is_healthy.return_value = True
-        engine, engine_type, fallback_used = strategy_manager.resolve_engine(
-            requested_engine="elasticsearch"
-        )
+        engine, engine_type, fallback_used = strategy_manager.resolve_engine(requested_engine="elasticsearch")
         assert engine == mock_es_service
         assert engine_type == SearchEngineType.ELASTICSEARCH
         assert fallback_used is False
@@ -153,9 +149,7 @@ class TestEngineResolution:
         assert engine_type == SearchEngineType.DATABASE
         assert fallback_used is True
 
-    def test_resolve_auto_mode(
-        self, strategy_manager: SearchStrategyManager, mock_es_service: MagicMock
-    ):
+    def test_resolve_auto_mode(self, strategy_manager: SearchStrategyManager, mock_es_service: MagicMock):
         # When healthy, auto chooses Elasticsearch
         mock_es_service.is_healthy.return_value = True
         engine, engine_type, fallback = strategy_manager.resolve_engine(requested_engine="auto")

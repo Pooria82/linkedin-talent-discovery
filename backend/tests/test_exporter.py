@@ -10,8 +10,6 @@ from pathlib import Path
 import pytest
 
 from app.etl.exporter import export_profiles_to_csv, export_profiles_to_json, run_export
-from app.etl.parser import MultiFormatParser
-from app.etl.sanitizer import ProfileSanitizer
 from app.models.profile import CanonicalProfile, LocationInfo
 
 
@@ -70,16 +68,12 @@ def test_export_profiles_isolated(tmp_path: Path, sample_profiles: list[Canonica
     assert "experienceTier" in rows[0]
 
 
-def test_export_full_300_dataset(tmp_path: Path):
+def test_export_full_300_dataset(tmp_path: Path, synthetic_file):
     """
     Test full 300-record dataset ingestion, canonical sanitization, and dual export.
     Validates data integrity, completeness, round-trip serialization, and performance.
     """
-    dataset_path = Path(__file__).resolve().parent.parent.parent / "data" / "candidates_300.txt"
-    if not dataset_path.exists():
-        dataset_path = Path(__file__).resolve().parent.parent.parent / "300 user linkedin.txt"
-    if not dataset_path.exists():
-        pytest.skip("Dataset file candidates_300.txt not found.")
+    dataset_path = synthetic_file
 
     start_time = time.perf_counter()
 
@@ -121,9 +115,19 @@ def test_export_full_300_dataset(tmp_path: Path):
     )
 
     expected_headers = [
-        "id", "fullName", "primaryJobTitle", "primaryCompanyName",
-        "primaryCompanyIndustry", "location", "country", "experienceTier",
-        "salaryMin", "salaryMax", "skills", "skillsCount", "searchBlob"
+        "id",
+        "fullName",
+        "primaryJobTitle",
+        "primaryCompanyName",
+        "primaryCompanyIndustry",
+        "location",
+        "country",
+        "experienceTier",
+        "salaryMin",
+        "salaryMax",
+        "skills",
+        "skillsCount",
+        "searchBlob",
     ]
     for h in expected_headers:
         assert h in reader.fieldnames, f"CSV missing expected header: {h}"

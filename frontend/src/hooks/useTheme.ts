@@ -4,7 +4,12 @@ export type Theme = 'dark' | 'light';
 
 export const useTheme = () => {
   const [theme, setTheme] = useState<Theme>(() => {
-    const saved = localStorage.getItem('siberian_theme');
+    let saved: string | null | undefined;
+    try {
+      saved = localStorage.getItem('siberian_theme');
+    } catch {
+      /* Storage is optional. */
+    }
     if (saved === 'dark' || saved === 'light') {
       return saved;
     }
@@ -13,7 +18,11 @@ export const useTheme = () => {
 
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', theme);
-    localStorage.setItem('siberian_theme', theme);
+    try {
+      localStorage.setItem('siberian_theme', theme);
+    } catch {
+      /* Private browsing. */
+    }
   }, [theme]);
 
   const toggleTheme = () => {

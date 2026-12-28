@@ -1,0 +1,550 @@
+import { pageWindow } from '../src/components/results/Pagination';
+import { test, expect, type Page } from '@playwright/test';
+import AxeBuilder from '@axe-core/playwright';
+import { readFile } from 'node:fs/promises';
+import { skillLabel, formatExperience, formatSalary } from '../src/utils/formatters';
+import { escapeCSVValue } from '../src/utils/export';
+
+const search = (p: Page) => p.getByRole('combobox', { name: 'Search candidates' });
+const button = (p: Page, name: string) => p.getByRole('button', { name, exact: true });
+const total = (p: Page, n: number) =>
+  expect(p.getByRole('heading', { name: n + ' candidates', exact: true })).toBeVisible();
+
+async function audit(page: Page) {
+  const { violations } = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect
+    .soft(
+      violations.map((v) => [
+        v.id,
+        v.nodes.length,
+        v.nodes.slice(0, 2).map((n) => [n.target, n.failureSummary]),
+      ]),
+    )
+    .toEqual([]);
+}
+
+test('formatting and portable CSV cells', () => {
+  expect(skillLabel('sql')).toBe('SQL');
+  expect(formatExperience(0)).toContain('< 1');
+  expect(formatExperience(undefined)).toBe('Not specified');
+  expect(formatSalary('78000-93000')).toBe('$78,000 – $93,000');
+  expect(escapeCSVValue('=1+1')).toBe('"\'=1+1"');
+  expect(escapeCSVValue(' A,"B"')).toBe('" A,""B"""');
+});
+
+test('page window is bounded and keeps both ends and the selected page', () => {
+  expect(pageWindow({ page: 1, totalPages: 0 })).toEqual([]);
+  expect(pageWindow({ page: 1, totalPages: 1 })).toEqual([1]);
+  for (const totalPages of [2, 6, 7, 8, 90]) {
+    for (let page = 1; page <= totalPages; page++) {
+      const items = pageWindow({ page, totalPages });
+      expect(items.length).toBeLessThanOrEqual(7);
+      expect(items).toContain(page);
+      expect(items[0]).toBe(1);
+      expect(items[items.length - 1]).toBe(totalPages);
+      expect(new Set(items).size).toBe(items.length);
+    }
+  }
+});
+test.describe('demo', () => {
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/*', (route) => {
+      if (new URL(route.request().url()).origin !== 'http://127.0.0.1:14301')
+        throw new Error('Unexpected origin');
+      return route.continue();
+    });
+    page.on('pageerror', (err) => {
+      throw err;
+    });
+    await page.goto('/');
+    await total(page, 300);
+    await expect(page.getByText(/Synthetic profiles/)).toBeVisible();
+  });
+  test('same-origin SPA, public boundaries, headers and live suggestions', async ({ page, request }) => {
+    await expect(page.getByText(/Import/)).toHaveCount(0);
+    await expect(page.getByText('SQLite FTS5')).toBeVisible();
+    await expect(page.getByText(/offline/i)).toHaveCount(0);
+    for (const path of ['/healthz', '/api/v1/live', '/api/v1/ready', '/explore/results']) {
+      const res = await request.get(path);
+      expect(res.ok()).toBe(true);
+      expect(res.headers()['x-frame-options']).toBe('DENY');
+      expect(res.headers()['content-security-policy']).toContain("frame-ancestors 'none'");
+    }
+    expect((await request.get('/assets/missing.js')).status()).toBe(404);
+    expect((await request.get('/api/v1/metrics')).status()).toBe(404);
+    expect([403, 404, 405]).toContain((await request.post('/api/v1/ingest', { data: '[]' })).status());
+    expect([403, 405, 413]).toContain(
+      (await request.post('/api/v1/ingest', { data: 'x'.repeat(2048) })).status(),
+    );
+    await page.goto('/explore/results');
+    await page.reload();
+    await total(page, 300);
+    const calls: string[] = [];
+    page.on('request', (req) => calls.push(new URL(req.url()).pathname));
+    await page.keyboard.press('/');
+    await expect(search(page)).toBeFocused();
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+    await search(page).fill('py');
+    await expect(page.getByRole('option', { name: /python/i })).toBeVisible();
+    await search(page).press('ArrowDown');
+    await search(page).press('Enter');
+    await expect(search(page)).toHaveValue('python');
+    await total(page, 121);
+    expect(calls).not.toContain('/api/v1/facets');
+    await button(page, 'Clear search').click();
+    await button(page, 'Clear recent searches').click();
+    await total(page, 300);
+  });
+  test('search retains the synthetic label when the health check fails', async ({ page }) => {
+    await page.route('**/api/v1/health', (r) => r.abort());
+    await page.reload();
+    await total(page, 300);
+    await expect(page.getByText(/Synthetic profiles/)).toBeVisible({ timeout: 1500 });
+    await expect(button(page, 'Import')).toHaveCount(0);
+    await expect(page.getByText('SQLite FTS5')).toBeVisible();
+  });
+  test('conjunctive skills, single facets, chips, slider, query-preserving reset', async ({ page }) => {
+    await button(page, 'Python').press('Space');
+    await total(page, 121);
+    await button(page, 'SQL').click();
+    await total(page, 72);
+    await button(page, 'Job Title').click();
+    await button(page, 'Backend Engineer').click();
+    await expect(page.locator('.cards h3').first()).toBeVisible();
+    await button(page, 'Remove Role: Backend Engineer').click();
+    await total(page, 72);
+    await page.getByRole('slider', { name: 'Minimum years' }).press('ArrowRight');
+    await expect(page.getByRole('button', { name: /Remove Exp: 1/ })).toBeVisible();
+    await button(page, 'Remove Skill: SQL').click();
+    await search(page).fill('Python');
+    await button(page, 'Clear filters').click();
+    await expect(search(page)).toHaveValue('Python');
+    await total(page, 121);
+    for (const [section, value] of [
+      ['Company', 'Glintfern Labs'],
+      ['Industry', 'Software'],
+      ['Location', 'Lunavia'],
+    ]) {
+      await button(page, section).click();
+      await page.getByRole('searchbox', { name: 'Filter ' + section }).fill(value);
+      await button(page, value).click();
+      await expect(button(page, 'Remove ' + section + ': ' + value)).toBeVisible();
+      await button(page, 'Reset').click();
+    }
+  });
+  test('browse list, filter from skills, switch layout and preserve selection', async ({ page }) => {
+    const first = page.getByRole('article').first();
+    await expect(button(page, 'List view')).toHaveAttribute('aria-pressed', 'true');
+    await first.getByRole('button', { name: 'Filter by Python', exact: true }).click();
+    await total(page, 121);
+    await expect(button(page, 'Python')).toHaveAttribute('aria-pressed', 'true');
+    await button(page, 'Grid view').click();
+    await first.getByRole('button', { name: 'Filter by SQL', exact: true }).click();
+    await total(page, 72);
+    await button(page, 'Save Aven Valewisp').click();
+    await button(page, 'Table view').click();
+    await expect(button(page, 'Saved Aven Valewisp')).toHaveAttribute('aria-pressed', 'true');
+    await button(page, 'List view').click();
+    await expect(button(page, 'Shortlist 1')).toBeVisible();
+    await expect(page.getByRole('table')).toHaveCount(0);
+    await button(page, 'Clear filters').click();
+    await total(page, 300);
+  });
+  test('table, paging, sorting, page-only downloads and shortlist across pages', async ({ page }) => {
+    await button(page, 'Save Aven Valewisp').click();
+    await button(page, 'Table view').click();
+    await page.getByLabel('Results per page').selectOption('10');
+    await expect(page.locator('tbody tr')).toHaveCount(10);
+    await button(page, 'Next page').click();
+    await expect(button(page, 'Page 2')).toHaveAttribute('aria-current', 'page');
+    await button(page, 'Save Pella Valewisp').click();
+    await button(page, 'Shortlist 2').click();
+    const dialog = page.getByRole('dialog', { name: 'Shortlist' });
+    await expect(dialog.getByText('Pella Valewisp')).toBeVisible();
+    await dialog.getByText('Aven Valewisp').click();
+    await expect(page.getByText('Work Experience Timeline')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(dialog.getByText('Aven Valewisp')).toBeFocused();
+    await button(page, 'Remove Aven Valewisp').click();
+    await page.keyboard.press('Escape');
+    await page.getByLabel('Sort results').selectOption('name_asc');
+    await expect(button(page, 'Page 1')).toHaveAttribute('aria-current', 'page');
+    await expect(page.locator('tbody tr').first()).toContainText('Aven Aerwyn');
+    for (const kind of ['CSV', 'JSON']) {
+      const event = page.waitForEvent('download');
+      await button(page, 'Export page').click();
+      await button(page, kind).click();
+      const file = await event;
+      const bytes = await readFile(await file.path(), 'utf8');
+      if (kind === 'JSON') expect(JSON.parse(bytes).totalExported).toBe(10);
+      else expect(bytes.trim().split('\n')).toHaveLength(11);
+      expect(bytes).not.toContain('@');
+    }
+    await page.reload();
+    await expect(button(page, 'Shortlist 0')).toBeVisible();
+  });
+  test('recovery from network and detail errors, no stale export', async ({ page }) => {
+    await page.route('**/api/v1/profiles/**', (r) => r.abort(), { times: 1 });
+    const trigger = button(page, 'View profile Aven Valewisp');
+    await trigger.press('Enter');
+    await button(page, 'Retry details').click();
+    await expect(page.getByText('Work Experience Timeline')).toBeVisible();
+    await expect(page.getByText('Contact & Social Profiles')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    await page.route('**/api/v1/search?*', (r) => r.abort(), { times: 1 });
+    await search(page).fill('python');
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(trigger).toHaveCount(0);
+    await expect(button(page, 'Export page')).toBeDisabled();
+    await button(page, 'Try Again').click();
+    await total(page, 121);
+    await search(page).fill('zzznosuchskill');
+    await button(page, 'Reset search and filters').click();
+    await total(page, 300);
+  });
+  test('error feedback, cancellation, fallback and resilient storage', async ({ page }) => {
+    await page.addInitScript(() => {
+      Object.defineProperty(window, 'localStorage', {
+        get() {
+          throw Error('blocked');
+        },
+      });
+    });
+    await page.reload();
+    await total(page, 300);
+    await page.route('**/api/v1/search?*', (r) => r.fulfill({ status: 429 }), { times: 1 });
+    await search(page).fill('one');
+    await expect(page.getByRole('alert')).toContainText('Too many');
+    await page.route('**/api/v1/search?*', (r) => r.fulfill({ status: 422 }), { times: 1 });
+    await button(page, 'Try Again').click();
+    await expect(page.getByRole('alert')).toContainText('Use letters or numbers');
+    await page.route('**/api/v1/search?*', async (r) => {
+      const response = await r.fetch();
+      const json = await response.json();
+      json.meta.fallbackUsed = true;
+      if (r.request().url().includes('q=slow')) await new Promise((resolve) => setTimeout(resolve, 1100));
+      await r.fulfill({ response, json });
+    });
+    const slowRequest = page.waitForRequest((req) => req.url().includes('q=slow'));
+    await search(page).fill('slow');
+    await slowRequest;
+    await expect(page.getByRole('status')).toContainText('Searching');
+    await search(page).fill('Python');
+    await total(page, 121);
+    await expect(page.getByRole('status')).toContainText('fallback');
+    await expect(search(page)).toHaveAttribute('maxlength', '250');
+    // Wait for the deliberately slow earlier response before checking the last result.
+    await page.waitForTimeout(1200);
+    await total(page, 121);
+  });
+  test('malformed input, suggestion outage, empty result and shortlist accessibility', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await search(page).fill('!!!');
+    await expect(page.getByRole('alert')).toContainText('Use letters or numbers');
+    await audit(page);
+    await page.route('**/api/v1/search/autocomplete?*', (r) => r.abort(), { times: 1 });
+    await search(page).fill('nonesuchcandidate');
+    await expect(page.getByText(/Suggestions unavailable/)).toBeVisible();
+    await expect(page.getByText(/No matching candidates/)).toBeVisible();
+    await button(page, 'Reset search and filters').click();
+    await total(page, 300);
+    await button(page, 'Save Aven Valewisp').click();
+    await button(page, 'Shortlist 1').click();
+    await audit(page);
+    const event = page.waitForEvent('download');
+    await button(page, 'Export JSON').click();
+    const result = JSON.parse(await readFile(await (await event).path(), 'utf8'));
+    expect(result.candidates.map((c: { id: string }) => c.id)).toEqual(['demo-001']);
+  });
+
+  test('pending searches keep results legible and prevent stale exports', async ({ page }) => {
+    let release!: () => void;
+    const pending = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+    await page.route('**/api/v1/search?*', async (route) => {
+      await pending;
+      await route.continue();
+    });
+    const requested = page.waitForRequest((req) => req.url().includes('q=Python'));
+    await search(page).fill('Python');
+    await requested;
+    try {
+      await expect(page.getByRole('status')).toContainText('Searching');
+      await expect(button(page, 'Export page')).toBeDisabled();
+      await expect(page.locator('.results-container')).toHaveCSS('opacity', '1');
+      await audit(page);
+    } finally {
+      release();
+    }
+    await total(page, 121);
+  });
+  test('drawer stays aligned with motion enabled', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await button(page, 'View profile Aven Valewisp').click();
+    const dialog = page.getByRole('dialog');
+    await expect(dialog.getByText('Work Experience Timeline')).toBeVisible();
+    await dialog.evaluate((el) =>
+      Promise.all(el.getAnimations().map((anim) => anim.finished.then(() => true))),
+    );
+    expect(await dialog.evaluate((el) => el.scrollLeft === 0 && el.scrollWidth <= el.clientWidth)).toBe(true);
+    await expect(button(page, 'Close profile')).toBeFocused();
+  });
+  test('keyboard selection, loading feedback and no repeated facet calculations', async ({ page }) => {
+    await search(page).fill('Back');
+    await expect(page.getByRole('option', { name: /Backend Engineer/ })).toBeVisible();
+    await audit(page);
+    await search(page).press('ArrowDown');
+    await search(page).press('Enter');
+    await expect(search(page)).toHaveValue('Backend Engineer');
+    await total(page, 25);
+    const pages: string[] = [];
+    page.on('request', (req) => pages.push(new URL(req.url()).pathname));
+    await search(page).fill('Data');
+    await search(page).press('Enter');
+    await expect(page.locator('.status h2')).toHaveText('75 candidates');
+    expect(pages.filter((path) => path === '/api/v1/search')).toHaveLength(1);
+    expect(pages).not.toContain('/api/v1/facets');
+  });
+
+  for (const width of [320, 390, 768, 1024, 1440]) {
+    test('responsive search, drawer and table at ' + width, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const fits = async () =>
+        expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+      await fits();
+      if (width <= 1000) {
+        await button(page, 'Filters').click();
+        await button(page, 'Python').click();
+        await button(page, 'Show results').last().click();
+        await total(page, 121);
+        await button(page, 'Clear filters').click();
+        await total(page, 300);
+      }
+      await button(page, 'View profile Aven Valewisp').click();
+      const dialog = page.getByRole('dialog', { name: 'Aven Valewisp' });
+      await expect(dialog.getByText('Work Experience Timeline')).toBeVisible();
+      expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await page.keyboard.press('Escape');
+      await button(page, 'Table view').click();
+      await expect(page.getByRole('table')).toBeVisible();
+      await fits();
+    });
+  }
+  test('WCAG 2.1 AA light and dark results, dialog and table', async ({ page }) => {
+    await audit(page);
+    await button(page, 'Use dark mode').click();
+    await audit(page);
+    await button(page, 'View profile Aven Valewisp').click();
+    await expect(page.getByText('Work Experience Timeline')).toBeVisible();
+    await audit(page);
+    await page.keyboard.press('Escape');
+    await button(page, 'Table view').click();
+    await audit(page);
+    await page.reload();
+    await expect(button(page, 'Use light mode')).toBeVisible();
+  });
+  test('keyboard search, dataset disclosure and export dismissal', async ({ page }) => {
+    const requests: string[] = [];
+    page.on('request', (req) => {
+      if (new URL(req.url()).pathname === '/api/v1/search') requests.push(req.url());
+    });
+    const dataset = button(page, 'Synthetic profiles');
+    await dataset.press('Enter');
+    const info = page.getByRole('dialog', { name: 'About this dataset' });
+    await expect(info).toContainText('fictional');
+    await expect(info).toContainText('read-only');
+    await expect(info.getByRole('link')).toHaveCount(0);
+    await audit(page);
+    await page.keyboard.press('Escape');
+    await expect(dataset).toBeFocused();
+    await page.keyboard.press('/');
+    await search(page).fill('Python');
+    await button(page, 'Search').click();
+    await total(page, 121);
+    await expect(page.getByRole('listbox')).toHaveCount(0);
+    const menu = button(page, 'Export page');
+    await menu.press('Enter');
+    await page.keyboard.press('Tab');
+    await expect(button(page, 'CSV')).toBeFocused();
+    await page.keyboard.press('Escape');
+    await expect(menu).toBeFocused();
+    await expect(menu).toHaveAttribute('aria-expanded', 'false');
+    expect(requests).toHaveLength(1);
+  });
+  test('offline retry keeps the query, filters and saved profiles', async ({ page, context }) => {
+    await button(page, 'Save Aven Valewisp').click();
+    await button(page, 'Python').click();
+    await total(page, 121);
+    await context.setOffline(true);
+    await search(page).fill('SQL');
+    await search(page).press('Enter');
+    await expect(page.getByRole('alert')).toContainText('offline');
+    await expect(button(page, 'Export page')).toBeDisabled();
+    await context.setOffline(false);
+    await button(page, 'Try Again').click();
+    await total(page, 72);
+    await expect(search(page)).toHaveValue('SQL');
+    await expect(button(page, 'Shortlist 1')).toBeVisible();
+    await expect(button(page, 'Python')).toHaveAttribute('aria-pressed', 'true');
+  });
+  test('short screens keep filter actions reachable and restore focus', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 550 });
+    await button(page, 'Use dark mode').click();
+    await button(page, 'Filters').click();
+    const sheet = page.getByRole('dialog', { name: 'Filter candidates' });
+    await expect(button(page, 'Close filters')).toBeFocused();
+    await button(page, 'Python').press('Space');
+    await expect(sheet).toContainText('121 matches');
+    await button(page, 'Location').click();
+    await expect(button(page, 'Show results')).toBeInViewport({ ratio: 1 });
+    await audit(page);
+    await button(page, 'Show results').click();
+    await expect(button(page, 'Filters')).toBeFocused();
+    await expect(button(page, 'Remove Skill: Python')).toBeVisible();
+    await button(page, 'Filters').click();
+    await button(page, 'Reset').click();
+    await expect(sheet).toContainText('300 matches');
+    await page.keyboard.press('Escape');
+    await total(page, 300);
+  });
+  test('page size, last page and bounded result rendering', async ({ page }) => {
+    await page.getByLabel('Results per page').selectOption('100');
+    await expect(page.getByRole('article')).toHaveCount(100);
+    await button(page, 'Page 3').click();
+    await expect(page.getByText('201–300 of 300')).toBeVisible();
+    await expect(button(page, 'Next page')).toBeDisabled();
+    await expect(page.locator('#results')).toBeFocused();
+    await search(page).fill('Python');
+    await total(page, 121);
+    await expect(button(page, 'Page 1')).toHaveAttribute('aria-current', 'page');
+  });
+  test('reviewing the page cancels stale details and hides contact fields in the demo', async ({ page }) => {
+    let finish!: () => void;
+    const pause = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    await page.route('**/api/v1/profiles/**', async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.primaryEmail = 'synthetic@example.invalid';
+      json.linkedinUrl = 'https://example.invalid/profile';
+      json.socialProfiles = [{ network: 'Example', url: 'https://example.invalid/account' }];
+      if (json.id === 'demo-001') await pause;
+      await route.fulfill({ response, json });
+    });
+    const first = button(page, 'View profile Aven Valewisp');
+    const loading = page.waitForRequest('**/api/v1/profiles/demo-001?*');
+    await first.press('Enter');
+    await loading;
+    const panel = page.getByRole('dialog');
+    try {
+      await expect(panel.getByRole('status')).toContainText('Loading profile');
+      await expect(button(page, 'Previous candidate')).toBeDisabled();
+      await button(page, 'Next candidate').press('Enter');
+      await expect(panel).toHaveAccessibleName('Mira Valewisp');
+      await expect(panel.getByText('Work Experience Timeline')).toBeVisible();
+    } finally {
+      finish();
+    }
+    await expect(panel.getByRole('link')).toHaveCount(0);
+    await expect(panel).not.toContainText('example.invalid');
+    await expect(panel).not.toContainText('Aven Valewisp');
+    await expect(button(page, 'Next candidate')).toBeFocused();
+    await panel.getByRole('button', { name: 'Save Mira Valewisp' }).click();
+    await button(page, 'Previous candidate').click();
+    await expect(panel).toContainText('Builds APIs');
+    await expect(panel).not.toContainText('Mira Valewisp');
+    await page.keyboard.press('Escape');
+    await expect(first).toBeFocused();
+    await expect(button(page, 'Saved Mira Valewisp')).toHaveAttribute('aria-pressed', 'true');
+  });
+  test('compares only visible candidates, exports all and preserves review order on removal', async ({
+    page,
+  }) => {
+    await button(page, 'Shortlist 0').click();
+    await button(page, 'Browse candidates').click();
+    for (const name of ['Aven', 'Zevi', 'Eska', 'Mira'])
+      await button(page, 'Save ' + name + ' Valewisp').click();
+    await button(page, 'Shortlist 4').click();
+    const list = page.getByRole('dialog', { name: 'Shortlist' });
+    await expect(list.getByRole('article')).toHaveCount(3);
+    await expect(list.getByText(/Python, SQL/)).toBeVisible();
+    await expect(list).not.toContainText('Mira');
+    await audit(page);
+    await button(page, 'Next group').click();
+    await expect(list.getByRole('article')).toHaveCount(1);
+    await expect(list).not.toContainText('Skills in common');
+    const downloading = page.waitForEvent('download');
+    await button(page, 'Export CSV').click();
+    expect((await readFile(await (await downloading).path(), 'utf8')).trim().split('\n')).toHaveLength(5);
+    await button(page, 'Previous group').click();
+    await button(page, 'Aven Valewisp').click();
+    await page
+      .getByRole('dialog', { name: 'Aven Valewisp' })
+      .getByRole('button', { name: 'Saved Aven Valewisp' })
+      .click();
+    await button(page, 'Next candidate').click();
+    await expect(page.getByRole('dialog', { name: 'Zevi Valewisp' })).toContainText('2 of 4');
+    await page.keyboard.press('Escape');
+    await expect(list.getByRole('article')).toHaveCount(3);
+    await expect(list).not.toContainText('Aven');
+    await expect(button(page, 'Close shortlist')).toBeFocused();
+    await expect(list).not.toContainText('Skills in common');
+  });
+  test('a mismatched detail response cannot replace the selected profile', async ({ page }) => {
+    await page.route(
+      '**/api/v1/profiles/**',
+      (r) => r.fulfill({ json: { id: 'demo-002', fullName: 'Mira Valewisp' } }),
+      { times: 1 },
+    );
+    await button(page, 'View profile Aven Valewisp').click();
+    const panel = page.getByRole('dialog');
+    await expect(panel.getByRole('alert')).toBeVisible();
+    await expect(panel).not.toContainText('Mira');
+    await button(page, 'Retry details').click();
+    await expect(panel).toContainText('Builds APIs');
+  });
+  test('narrow controls fit each selected label and apply the requested ordering', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 680 });
+    await page.evaluate(() => document.fonts.ready);
+    const select = page.getByLabel('Sort results');
+    for (const [sort, field, direction] of [
+      ['experience_asc', 'experience', 'asc'],
+      ['experience_desc', 'experience', 'desc'],
+      ['salary_desc', 'salary', 'desc'],
+      ['name_asc', 'name', 'asc'],
+      ['relevance', '', ''],
+    ] as const) {
+      const requested = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v1/search');
+      await select.selectOption(sort);
+      const result = await requested;
+      expect(result.ok()).toBe(true);
+      const query = new URL(result.url()).searchParams;
+      expect(query.get('sortBy')).toEqual(field || null);
+      expect(query.get('sortOrder')).toEqual(direction || null);
+      const { data } = await result.json();
+      await expect(page.getByRole('article').first().getByRole('heading')).toHaveText(data[0].fullName);
+      const size = await select.evaluate((element: HTMLSelectElement) => {
+        const text = document.createElement('span');
+        const style = getComputedStyle(element);
+        text.style.font = style.font;
+        text.style.whiteSpace = 'nowrap';
+        text.style.position = 'absolute';
+        text.textContent = element.selectedOptions[0].text;
+        document.body.append(text);
+        const width = text.getBoundingClientRect().width;
+        text.remove();
+        return {
+          width,
+          space: element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+        };
+      });
+      expect(size.width, sort).toBeLessThanOrEqual(size.space + 1);
+      await expect(button(page, 'Export page')).toBeInViewport({ ratio: 1 });
+    }
+  });
+});

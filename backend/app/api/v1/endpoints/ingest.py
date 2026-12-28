@@ -8,13 +8,16 @@ Documentation references:
 - FastAPI File Uploads: https://fastapi.tiangolo.com/tutorial/request-files/
 """
 
+import csv
 import io
+import json
 import logging
 import os
 import time
 from typing import Optional
 from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 
+from app.core.config import settings
 from app.etl.parser import MultiFormatParser
 from app.etl.sanitizer import ProfileSanitizer
 from app.models.profile import (
@@ -69,10 +72,20 @@ async def ingest_dataset(
     filename = file.filename or "uploaded_file"
     _, ext = os.path.splitext(filename.lower())
 
-    if ext and ext not in ALLOWED_EXTENSIONS:
+    if file.content_type and file.content_type.split(";")[0].lower() not in {
+        "application/json",
+        "application/jsonl",
+        "application/x-ndjson",
+        "application/octet-stream",
+        "text/csv",
+        "text/plain",
+        "application/vnd.ms-excel",
+    }:
+        raise HTTPException(415, "Choose a text or JSON dataset.")
+    if ext not in ALLOWED_EXTENSIONS or (format and "." + format.lower() not in ALLOWED_EXTENSIONS):
         raise HTTPException(
             status_code=status.HTTP_415_UNSUPPORTED_MEDIA_TYPE,
-            detail=f"Unsupported file format '{ext}'. Allowed formats: {', '.join(sorted(ALLOWED_EXTENSIONS))}",
+            detail=f"Unsupported file format. Allowed formats: {', '.join(sorted(ALLOWED_EXTENSIONS))}",
         )
 
     # Stream read with size enforcement (prevent unbounded memory consumption / DoS)
@@ -101,19 +114,45 @@ async def ingest_dataset(
     # Step 1: Parse multi-format content
     parser = MultiFormatParser()
     try:
+        if b"\x00" in raw_content:
+            raise ValueError("Binary input")
+        kind = (format or ext[1:]).lower()
+        if kind in {"json", "jsonl"}:
+            lines = raw_content.splitlines() if kind == "jsonl" else [raw_content]
+            for line in lines:
+                if not line.strip():
+                    continue
+                value = json.loads(line)
+                if isinstance(value, dict) and kind == "json":
+                    for key in ("profiles", "data", "results", "items", "records"):
+                        if isinstance(value.get(key), list):
+                            value = value[key]
+                            break
+                if isinstance(value, list) and kind == "json":
+                    if not all(isinstance(item, dict) for item in value):
+                        raise ValueError("Invalid record")
+                elif not isinstance(value, dict):
+                    raise ValueError("Invalid record")
         raw_records, metrics = parser.parse(
             raw_content,
-            format_hint=format,
+            format_hint=kind,
             filename=filename,
         )
-    except Exception as err:
-        logger.error("Failed to parse uploaded dataset: %s", err)
+    except (ValueError, RecursionError, csv.Error):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
-            detail=f"Failed to parse dataset: {str(err)}",
+            detail="Failed to parse dataset. Check the format and encoding.",
         )
 
-    if not raw_records:
+    if len(raw_records) > 1000:
+        raise HTTPException(413, "Maximum 1000 records per import.")
+    if not raw_records or not all(
+        any(
+            row.get(key)
+            for key in ("id", "full_name", "first_name", "last_name", "linkedin_id", "linkedin_username")
+        )
+        for row in raw_records
+    ):
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Could not extract any valid profile records from the provided file.",
@@ -123,17 +162,19 @@ async def ingest_dataset(
     sanitizer = ProfileSanitizer()
     profiles = sanitizer.sanitize_profiles(raw_records)
 
-    if not profiles:
+    if not profiles or len(profiles) != len(raw_records):
         raise HTTPException(
             status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
             detail="Parsed records could not be normalized into valid profile schema.",
         )
 
-    # Step 3: Synchronous dual-indexing
+    # Database mode indexes only the local store.
     sqlite_success, sqlite_failed = search_manager.sqlite_service.index_profiles(profiles)
 
-    es_success, es_failed = 0, len(profiles)
-    if search_manager.elasticsearch_service.is_healthy():
+    if sqlite_failed:
+        raise HTTPException(500, "Some profiles could not be indexed.")
+    es_success, es_failed = 0, 0 if settings.SEARCH_ENGINE == "database" else len(profiles)
+    if settings.SEARCH_ENGINE != "database" and search_manager.elasticsearch_service.is_healthy():
         try:
             es_success, es_failed = search_manager.elasticsearch_service.index_profiles(profiles)
         except Exception as es_err:
@@ -144,13 +185,13 @@ async def ingest_dataset(
     return IngestResponse(
         status="success",
         filename=filename,
-        detected_format=metrics.detected_format.value,
-        records_parsed=metrics.record_count,
-        records_sanitized=len(profiles),
+        detectedFormat=metrics.detected_format.value,
+        recordsParsed=metrics.record_count,
+        recordsSanitized=len(profiles),
         indexed=IngestDualStats(
             sqlite=IngestEngineStats(success=sqlite_success, failed=sqlite_failed),
             elasticsearch=IngestEngineStats(success=es_success, failed=es_failed),
         ),
-        duration_ms=duration_ms,
+        durationMs=duration_ms,
         message=f"Successfully ingested and indexed {len(profiles)} profiles.",
     )

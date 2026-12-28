@@ -16,7 +16,7 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from elasticsearch import Elasticsearch, helpers
 from elasticsearch.exceptions import ConnectionError as ESConnectionError
-from elasticsearch.exceptions import NotFoundError, TransportError
+from elasticsearch.exceptions import TransportError
 
 from app.core.config import settings
 from app.models.profile import (
@@ -35,9 +35,21 @@ from app.services.search.elastic_mapping import ELASTICSEARCH_INDEX_SETTINGS
 logger = logging.getLogger(__name__)
 
 LOC_STOP_WORDS = {
-    "united states", "district of columbia", "north america", "europe",
-    "south america", "asia", "africa", "australia", "unknown location",
-    "afghanistan", "israel", "jordan", "canada", "united kingdom", "county",
+    "united states",
+    "district of columbia",
+    "north america",
+    "europe",
+    "south america",
+    "asia",
+    "africa",
+    "australia",
+    "unknown location",
+    "afghanistan",
+    "israel",
+    "jordan",
+    "canada",
+    "united kingdom",
+    "county",
 }
 
 
@@ -116,7 +128,10 @@ class ElasticsearchService(BaseSearchEngine):
 
         # Inferred experience tier
         from app.etl.sanitizer import ProfileSanitizer
-        data["experience_tier"] = ProfileSanitizer.categorize_experience_tier(profile.inferred_years_experience)
+
+        data["experience_tier"] = ProfileSanitizer.categorize_experience_tier(
+            profile.inferred_years_experience
+        )
 
         # Structure geo_point for Elasticsearch coordinates
         if profile.location and profile.location.coordinates:
@@ -158,6 +173,8 @@ class ElasticsearchService(BaseSearchEngine):
                 raise_on_error=False,
                 chunk_size=500,
             )
+            if isinstance(failed, list):
+                failed = len(failed)
             self.client.indices.refresh(index=self.index_name)
             logger.info("Indexed %d profiles into '%s' (%d failed)", success, self.index_name, failed)
             return success, failed
@@ -182,21 +199,15 @@ class ElasticsearchService(BaseSearchEngine):
 
         # 1. Industry (exact normalized keyword)
         if "industry" not in exclude_keys and filters.get("industry"):
-            clauses.append({
-                "term": {"primary_company_industry.keyword": str(filters["industry"]).lower()}
-            })
+            clauses.append({"term": {"primary_company_industry.keyword": str(filters["industry"]).lower()}})
 
         # 2. Country (exact normalized keyword)
         if "country" not in exclude_keys and filters.get("country"):
-            clauses.append({
-                "term": {"location.country": str(filters["country"]).lower()}
-            })
+            clauses.append({"term": {"location.country": str(filters["country"]).lower()}})
 
         # 3. Locality
         if "locality" not in exclude_keys and filters.get("locality"):
-            clauses.append({
-                "term": {"location.locality": str(filters["locality"]).lower()}
-            })
+            clauses.append({"term": {"location.locality": str(filters["locality"]).lower()}})
 
         # 4. Skills (conjunctive: each selected skill must be present)
         if "skills" not in exclude_keys and filters.get("skills"):
@@ -209,17 +220,15 @@ class ElasticsearchService(BaseSearchEngine):
                         clauses.append({"term": {"skills": s.lower()}})
 
         # 5. Primary Job Title (exact match aligned with facet counts)
-        if not any(k in exclude_keys for k in ["job_title", "jobtitle"]) and (filters.get("job_title") or filters.get("jobTitle")):
+        if not any(k in exclude_keys for k in ["job_title", "jobtitle"]) and (
+            filters.get("job_title") or filters.get("jobTitle")
+        ):
             jt = filters.get("job_title") or filters.get("jobTitle")
-            clauses.append({
-                "term": {"primary_job_title.keyword": str(jt).lower()}
-            })
+            clauses.append({"term": {"primary_job_title.keyword": str(jt).lower()}})
 
         # 6. Primary Company (exact match aligned with facet counts)
         if "company" not in exclude_keys and filters.get("company"):
-            clauses.append({
-                "term": {"primary_company_name.keyword": str(filters["company"]).lower()}
-            })
+            clauses.append({"term": {"primary_company_name.keyword": str(filters["company"]).lower()}})
 
         # 7. Experience Tier & Years Experience
         exp_excluded = any(
@@ -240,10 +249,18 @@ class ElasticsearchService(BaseSearchEngine):
             if exp_tier:
                 clauses.append({"term": {"experience_tier": str(exp_tier)}})
 
-            exp_min = filters.get("years_experience_min") if filters.get("years_experience_min") is not None else filters.get("min_experience")
+            exp_min = (
+                filters.get("years_experience_min")
+                if filters.get("years_experience_min") is not None
+                else filters.get("min_experience")
+            )
             if exp_min is None:
                 exp_min = filters.get("minExperience")
-            exp_max = filters.get("years_experience_max") if filters.get("years_experience_max") is not None else filters.get("max_experience")
+            exp_max = (
+                filters.get("years_experience_max")
+                if filters.get("years_experience_max") is not None
+                else filters.get("max_experience")
+            )
             if exp_max is None:
                 exp_max = filters.get("maxExperience")
 
@@ -277,15 +294,17 @@ class ElasticsearchService(BaseSearchEngine):
         # 10. Geo-distance
         geo_excluded = any(k in exclude_keys for k in ["geo", "lat", "lon", "radius_km"])
         if not geo_excluded and all(filters.get(k) is not None for k in ("lat", "lon", "radius_km")):
-            clauses.append({
-                "geo_distance": {
-                    "distance": f"{float(filters['radius_km'])}km",
-                    "location.coordinates": {
-                        "lat": float(filters["lat"]),
-                        "lon": float(filters["lon"]),
-                    },
+            clauses.append(
+                {
+                    "geo_distance": {
+                        "distance": f"{float(filters['radius_km'])}km",
+                        "location.coordinates": {
+                            "lat": float(filters["lat"]),
+                            "lon": float(filters["lon"]),
+                        },
+                    }
                 }
-            })
+            )
 
         return clauses
 
@@ -310,92 +329,94 @@ class ElasticsearchService(BaseSearchEngine):
         # 1. Full-text search clause with multi-field boost, fuzziness, and nested object matching
         clean_query = (query or "").strip()
         if clean_query and clean_query != "*":
-            must_clauses.append({
-                "bool": {
-                    "should": [
-                        {
-                            "multi_match": {
-                                "query": clean_query,
-                                "fields": [
-                                    "full_name^4",
-                                    "primary_job_title^3",
-                                    "primary_company_name^2.5",
-                                    "skills^2.5",
-                                    "location.formatted^1.5",
-                                    "summary^1.5",
-                                    "search_blob^1",
-                                ],
-                                "type": "best_fields",
-                                "fuzziness": "AUTO",
-                                "prefix_length": 2,
-                                "max_expansions": 50,
-                            }
-                        },
-                        {
-                            "nested": {
-                                "path": "experiences",
-                                "query": {
-                                    "multi_match": {
-                                        "query": clean_query,
-                                        "fields": [
-                                            "experiences.title^2.5",
-                                            "experiences.company_name^2",
-                                            "experiences.summary^1",
-                                        ],
-                                        "fuzziness": "AUTO",
-                                        "prefix_length": 2,
-                                    }
-                                },
-                                "score_mode": "max",
-                                "inner_hits": {
-                                    "size": 3,
-                                    "highlight": {
-                                        "fields": {
-                                            "experiences.title": {},
-                                            "experiences.company_name": {},
-                                            "experiences.summary": {},
-                                        },
-                                        "pre_tags": ["<mark>"],
-                                        "post_tags": ["</mark>"],
+            must_clauses.append(
+                {
+                    "bool": {
+                        "should": [
+                            {
+                                "multi_match": {
+                                    "query": clean_query,
+                                    "fields": [
+                                        "full_name^4",
+                                        "primary_job_title^3",
+                                        "primary_company_name^2.5",
+                                        "skills^2.5",
+                                        "location.formatted^1.5",
+                                        "summary^1.5",
+                                        "search_blob^1",
+                                    ],
+                                    "type": "best_fields",
+                                    "fuzziness": "AUTO",
+                                    "prefix_length": 2,
+                                    "max_expansions": 50,
+                                }
+                            },
+                            {
+                                "nested": {
+                                    "path": "experiences",
+                                    "query": {
+                                        "multi_match": {
+                                            "query": clean_query,
+                                            "fields": [
+                                                "experiences.title^2.5",
+                                                "experiences.company_name^2",
+                                                "experiences.summary^1",
+                                            ],
+                                            "fuzziness": "AUTO",
+                                            "prefix_length": 2,
+                                        }
                                     },
-                                },
-                            }
-                        },
-                        {
-                            "nested": {
-                                "path": "education",
-                                "query": {
-                                    "multi_match": {
-                                        "query": clean_query,
-                                        "fields": [
-                                            "education.school_name^2",
-                                            "education.degrees^1.5",
-                                            "education.majors^1",
-                                            "education.summary^1",
-                                        ],
-                                        "fuzziness": "AUTO",
-                                        "prefix_length": 2,
-                                    }
-                                },
-                                "score_mode": "max",
-                                "inner_hits": {
-                                    "size": 2,
-                                    "highlight": {
-                                        "fields": {
-                                            "education.school_name": {},
-                                            "education.degrees": {},
-                                            "education.majors": {},
+                                    "score_mode": "max",
+                                    "inner_hits": {
+                                        "size": 3,
+                                        "highlight": {
+                                            "fields": {
+                                                "experiences.title": {},
+                                                "experiences.company_name": {},
+                                                "experiences.summary": {},
+                                            },
+                                            "pre_tags": ["<mark>"],
+                                            "post_tags": ["</mark>"],
                                         },
-                                        "pre_tags": ["<mark>"],
-                                        "post_tags": ["</mark>"],
                                     },
-                                },
-                            }
-                        },
-                    ],
-                    "minimum_should_match": 1,
+                                }
+                            },
+                            {
+                                "nested": {
+                                    "path": "education",
+                                    "query": {
+                                        "multi_match": {
+                                            "query": clean_query,
+                                            "fields": [
+                                                "education.school_name^2",
+                                                "education.degrees^1.5",
+                                                "education.majors^1",
+                                                "education.summary^1",
+                                            ],
+                                            "fuzziness": "AUTO",
+                                            "prefix_length": 2,
+                                        }
+                                    },
+                                    "score_mode": "max",
+                                    "inner_hits": {
+                                        "size": 2,
+                                        "highlight": {
+                                            "fields": {
+                                                "education.school_name": {},
+                                                "education.degrees": {},
+                                                "education.majors": {},
+                                            },
+                                            "pre_tags": ["<mark>"],
+                                            "post_tags": ["</mark>"],
+                                        },
+                                    },
+                                }
+                            },
+                        ],
+                        "minimum_should_match": 1,
+                    }
                 }
-            })
+            )
         else:
             must_clauses.append({"match_all": {}})
 
@@ -443,6 +464,7 @@ class ElasticsearchService(BaseSearchEngine):
 
         # 6. Faceted Aggregations with Disjunctive Multi-Facet Support
         if include_facets:
+
             def _sub_bool(excluded_keys: List[str]) -> Dict[str, Any]:
                 fc = self._build_filter_clauses(filters, excluded_keys)
                 sub: Dict[str, Any] = {"must": must_clauses}
@@ -456,23 +478,42 @@ class ElasticsearchService(BaseSearchEngine):
                     "aggs": {
                         "industries_filter": {
                             "filter": _sub_bool(["industry"]),
-                            "aggs": {"industries": {"terms": {"field": "primary_company_industry.keyword", "size": 15}}},
+                            "aggs": {
+                                "industries": {
+                                    "terms": {"field": "primary_company_industry.keyword", "size": 15}
+                                }
+                            },
                         },
                         "countries_filter": {
                             "filter": _sub_bool(["country"]),
                             "aggs": {"countries": {"terms": {"field": "location.country", "size": 15}}},
                         },
                         "experience_tiers_filter": {
-                            "filter": _sub_bool(["experience_tier", "experienceTier", "min_experience", "max_experience", "years_experience_min", "years_experience_max", "minExperience", "maxExperience"]),
+                            "filter": _sub_bool(
+                                [
+                                    "experience_tier",
+                                    "experienceTier",
+                                    "min_experience",
+                                    "max_experience",
+                                    "years_experience_min",
+                                    "years_experience_max",
+                                    "minExperience",
+                                    "maxExperience",
+                                ]
+                            ),
                             "aggs": {"experience_tiers": {"terms": {"field": "experience_tier", "size": 5}}},
                         },
                         "job_titles_filter": {
                             "filter": _sub_bool(["job_title", "jobTitle"]),
-                            "aggs": {"job_titles": {"terms": {"field": "primary_job_title.keyword", "size": 25}}},
+                            "aggs": {
+                                "job_titles": {"terms": {"field": "primary_job_title.keyword", "size": 25}}
+                            },
                         },
                         "companies_filter": {
                             "filter": _sub_bool(["company"]),
-                            "aggs": {"companies": {"terms": {"field": "primary_company_name.keyword", "size": 25}}},
+                            "aggs": {
+                                "companies": {"terms": {"field": "primary_company_name.keyword", "size": 25}}
+                            },
                         },
                         "job_levels_filter": {
                             "filter": _sub_bool([]),
@@ -552,9 +593,17 @@ class ElasticsearchService(BaseSearchEngine):
             industries=parse_buckets("industries", filters.get("industry"), max_items=15),
             skills=parse_buckets("skills", filters.get("skills"), is_skills=True, max_items=25),
             countries=parse_buckets("countries", filters.get("country"), max_items=15),
-            job_levels=parse_buckets("job_levels", filters.get("job_levels") or filters.get("jobLevel"), max_items=10),
-            experience_tiers=parse_buckets("experience_tiers", filters.get("experience_tier") or filters.get("experienceTier"), max_items=5),
-            job_titles=parse_buckets("job_titles", filters.get("job_title") or filters.get("jobTitle"), max_items=25),
+            jobLevels=parse_buckets(
+                "job_levels", filters.get("job_levels") or filters.get("jobLevel"), max_items=10
+            ),
+            experienceTiers=parse_buckets(
+                "experience_tiers",
+                filters.get("experience_tier") or filters.get("experienceTier"),
+                max_items=5,
+            ),
+            jobTitles=parse_buckets(
+                "job_titles", filters.get("job_title") or filters.get("jobTitle"), max_items=25
+            ),
             companies=parse_buckets("companies", filters.get("company"), max_items=25),
         )
 
@@ -629,6 +678,7 @@ class ElasticsearchService(BaseSearchEngine):
 
         exec_ms = round(duration_ms, 2)
         from app.core.telemetry import telemetry
+
         telemetry.record_query("elasticsearch", exec_ms)
 
         logger.info(
@@ -660,6 +710,7 @@ class ElasticsearchService(BaseSearchEngine):
             meta=SearchExecutionMeta(
                 engine="elasticsearch",
                 executionTimeMs=exec_ms,
+                fallbackUsed=False,
             ),
             facets=facets_data,
         )
@@ -718,7 +769,11 @@ class ElasticsearchService(BaseSearchEngine):
                 suggestions.append({"text": job_title, "category": "Job Titles", "id": hit["_id"]})
 
             # Check company match
-            if company_name and cleaned_prefix in company_name.lower() and company_name.lower() not in seen_texts:
+            if (
+                company_name
+                and cleaned_prefix in company_name.lower()
+                and company_name.lower() not in seen_texts
+            ):
                 seen_texts.add(company_name.lower())
                 suggestions.append({"text": company_name, "category": "Companies", "id": hit["_id"]})
 

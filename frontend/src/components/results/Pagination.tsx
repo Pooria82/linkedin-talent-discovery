@@ -1,123 +1,74 @@
-import React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { PaginationInfo } from '../../types';
+import type { PaginationInfo } from '../../types';
 
-interface PaginationProps {
+interface Props {
   pagination: PaginationInfo;
   onPageChange: (page: number) => void;
+  onLimitChange: (limit: number) => void;
 }
 
-export const Pagination: React.FC<PaginationProps> = ({
-  pagination,
-  onPageChange,
-}) => {
-  const { page, totalPages, hasNextPage, hasPrevPage, totalItems } = pagination;
-
-  if (totalItems === 0) return null;
-
-  // Generate page numbers with ellipsis
-  const getPageNumbers = () => {
-    const pages: (number | string)[] = [];
-    if (totalPages <= 7) {
-      for (let i = 1; i <= totalPages; i++) pages.push(i);
-    } else {
-      pages.push(1);
-      if (page > 3) pages.push('...');
-      const start = Math.max(2, page - 1);
-      const end = Math.min(totalPages - 1, page + 1);
-      for (let i = start; i <= end; i++) pages.push(i);
-      if (page < totalPages - 2) pages.push('...');
-      pages.push(totalPages);
-    }
-    return pages;
-  };
-
+export function pageWindow({ page, totalPages }: Pick<PaginationInfo, 'page' | 'totalPages'>) {
+  const result: (number | string)[] = [];
+  const start = totalPages <= 7 ? 2 : Math.min(Math.max(2, page - 1), totalPages - 3);
+  if (totalPages > 0) result.push(1);
+  if (start > 2) result.push('earlier');
+  for (let n = start; n < totalPages && (totalPages <= 7 || n < start + 3); n++) result.push(n);
+  if (totalPages > 7 && start + 3 < totalPages) result.push('later');
+  if (totalPages > 1) result.push(totalPages);
+  return result;
+}
+export function Pagination({ pagination: p, onPageChange, onLimitChange }: Props) {
+  const first = (p.page - 1) * p.limit + 1;
   return (
-    <div
-      style={{
-        display: 'flex',
-        flexWrap: 'wrap',
-        justifyContent: 'center',
-        alignItems: 'center',
-        padding: '1.25rem 0',
-        gap: '1rem',
-        marginTop: '1rem',
-        borderTop: '1px solid var(--border-subtle)',
-      }}
-    >
-
-      {/* Page Navigation */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
-        {/* Prev Button */}
+    <nav className="pager" aria-label="Result pages">
+      <span>
+        {first}–{Math.min(p.totalItems, first + p.limit - 1)} of {p.totalItems}
+      </span>
+      <div className="pages">
         <button
           type="button"
-          disabled={!hasPrevPage}
-          onClick={() => onPageChange(page - 1)}
-          className="btn-secondary"
-          style={{
-            padding: '0.35rem 0.6rem',
-            opacity: hasPrevPage ? 1 : 0.4,
-            cursor: hasPrevPage ? 'pointer' : 'not-allowed',
-          }}
+          onClick={() => onPageChange(p.page - 1)}
           aria-label="Previous page"
+          disabled={!p.hasPrevPage}
         >
-          <ChevronLeft size={16} />
+          <ChevronLeft size={18} />
         </button>
-
-        {/* Numbered Buttons */}
-        {getPageNumbers().map((p, idx) => {
-          if (p === '...') {
-            return (
-              <span key={`dots-${idx}`} style={{ padding: '0 0.35rem', color: 'var(--text-muted)' }}>
-                ...
-              </span>
-            );
-          }
-
-          const isCurrent = p === page;
-          return (
+        {pageWindow(p).map((n) =>
+          typeof n === 'number' ? (
             <button
-              key={`page-${p}`}
+              key={n}
               type="button"
-              onClick={() => onPageChange(Number(p))}
-              style={{
-                width: '34px',
-                height: '34px',
-                borderRadius: 'var(--radius-sm)',
-                border: '1px solid',
-                borderColor: isCurrent ? 'var(--accent-primary)' : 'var(--border-subtle)',
-                background: isCurrent ? 'var(--accent-primary)' : 'var(--bg-tertiary)',
-                color: isCurrent ? '#ffffff' : 'var(--text-secondary)',
-                fontSize: '0.85rem',
-                fontWeight: isCurrent ? 700 : 500,
-                cursor: 'pointer',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-                transition: 'all 0.1s ease',
-              }}
+              aria-current={n === p.page ? 'page' : undefined}
+              aria-label={'Page ' + n}
+              onClick={() => onPageChange(n)}
             >
-              {p}
+              {n}
             </button>
-          );
-        })}
-
-        {/* Next Button */}
+          ) : (
+            <span key={n}>…</span>
+          ),
+        )}
         <button
           type="button"
-          disabled={!hasNextPage}
-          onClick={() => onPageChange(page + 1)}
-          className="btn-secondary"
-          style={{
-            padding: '0.35rem 0.6rem',
-            opacity: hasNextPage ? 1 : 0.4,
-            cursor: hasNextPage ? 'pointer' : 'not-allowed',
-          }}
+          onClick={() => onPageChange(p.page + 1)}
           aria-label="Next page"
+          disabled={!p.hasNextPage}
         >
-          <ChevronRight size={16} />
+          <ChevronRight size={18} />
         </button>
       </div>
-    </div>
+      <select
+        aria-label="Results per page"
+        name="pageSize"
+        value={p.limit}
+        onChange={(e) => onLimitChange(Number(e.target.value))}
+      >
+        {[10, 20, 50, 100].map((n) => (
+          <option key={n} value={n}>
+            {n} per page
+          </option>
+        ))}
+      </select>
+    </nav>
   );
-};
+}

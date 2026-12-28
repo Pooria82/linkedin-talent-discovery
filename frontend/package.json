@@ -6,19 +6,30 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:e2e": "playwright test",
+    "lint": "biome lint --diagnostic-level=warn src e2e",
+    "typecheck": "tsc --project tsconfig.tests.json",
+    "test:imports": "playwright test --config=playwright.imports.config.ts",
+    "test:visual": "playwright test --config=playwright.visual.config.ts",
+    "format:check": "prettier --check src e2e \"playwright*.config.ts\" vite.config.ts"
   },
   "dependencies": {
-    "@formkit/auto-animate": "^0.10.0",
+    "@fontsource-variable/dm-sans": "6.0.0",
     "lucide-react": "^0.460.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1"
   },
   "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@biomejs/biome": "2.6.12",
+    "@playwright/test": "1.66.1",
+    "@types/node": "22.20.8",
     "@types/react": "^18.3.12",
     "@types/react-dom": "^18.3.1",
-    "@vitejs/plugin-react": "^4.3.3",
+    "@vitejs/plugin-react": "5.2.0",
+    "prettier": "3.10.3",
     "typescript": "^5.6.3",
-    "vite": "^5.4.11"
+    "vite": "7.3.8"
   }
 }

@@ -108,39 +108,45 @@ def export_profiles_to_csv(
         writer.writeheader()
         for p in profiles:
             coords = p.location.coordinates
-            writer.writerow({
-                "id": p.id,
-                "fullName": p.full_name,
-                "firstName": p.first_name or "",
-                "lastName": p.last_name or "",
-                "gender": p.gender or "",
-                "primaryJobTitle": p.primary_job_title or "",
-                "primaryJobRole": p.primary_job_role or "",
-                "primaryJobLevels": "; ".join(p.primary_job_levels),
-                "primaryCompanyName": p.primary_company_name or "",
-                "primaryCompanyIndustry": p.primary_company_industry or "",
-                "primaryCompanySize": p.primary_company_size or "",
-                "location": p.location.formatted,
-                "locality": p.location.locality or "",
-                "region": p.location.region or "",
-                "country": p.location.country or "",
-                "continent": p.location.continent or "",
-                "latitude": coords.lat if coords else "",
-                "longitude": coords.lon if coords else "",
-                "inferredYearsExperience": p.inferred_years_experience if p.inferred_years_experience is not None else "",
-                "experienceTier": ProfileSanitizer.categorize_experience_tier(p.inferred_years_experience),
-                "inferredSalaryRange": p.inferred_salary_range or "",
-                "salaryMin": p.salary_min if p.salary_min is not None else "",
-                "salaryMax": p.salary_max if p.salary_max is not None else "",
-                "primaryEmail": p.primary_email or "",
-                "phoneNumbers": "; ".join(p.phone_numbers),
-                "linkedinUrl": p.linkedin_url or "",
-                "skills": ", ".join(p.skills),
-                "skillsCount": len(p.skills),
-                "experiencesCount": len(p.experiences),
-                "educationCount": len(p.education),
-                "searchBlob": p.search_blob or "",
-            })
+            writer.writerow(
+                {
+                    "id": p.id,
+                    "fullName": p.full_name,
+                    "firstName": p.first_name or "",
+                    "lastName": p.last_name or "",
+                    "gender": p.gender or "",
+                    "primaryJobTitle": p.primary_job_title or "",
+                    "primaryJobRole": p.primary_job_role or "",
+                    "primaryJobLevels": "; ".join(p.primary_job_levels),
+                    "primaryCompanyName": p.primary_company_name or "",
+                    "primaryCompanyIndustry": p.primary_company_industry or "",
+                    "primaryCompanySize": p.primary_company_size or "",
+                    "location": p.location.formatted,
+                    "locality": p.location.locality or "",
+                    "region": p.location.region or "",
+                    "country": p.location.country or "",
+                    "continent": p.location.continent or "",
+                    "latitude": coords.lat if coords else "",
+                    "longitude": coords.lon if coords else "",
+                    "inferredYearsExperience": p.inferred_years_experience
+                    if p.inferred_years_experience is not None
+                    else "",
+                    "experienceTier": ProfileSanitizer.categorize_experience_tier(
+                        p.inferred_years_experience
+                    ),
+                    "inferredSalaryRange": p.inferred_salary_range or "",
+                    "salaryMin": p.salary_min if p.salary_min is not None else "",
+                    "salaryMax": p.salary_max if p.salary_max is not None else "",
+                    "primaryEmail": p.primary_email or "",
+                    "phoneNumbers": "; ".join(p.phone_numbers),
+                    "linkedinUrl": p.linkedin_url or "",
+                    "skills": ", ".join(p.skills),
+                    "skillsCount": len(p.skills),
+                    "experiencesCount": len(p.experiences),
+                    "educationCount": len(p.education),
+                    "searchBlob": p.search_blob or "",
+                }
+            )
 
     logger.info("Exported %d profiles to CSV: %s", len(profiles), output_path)
     return output_path
@@ -156,7 +162,7 @@ def run_export(
     Ingest source dataset, apply sanitization rules, and export clean canonical files.
 
     Args:
-        input_file: Optional path to input file. Defaults to '300 user linkedin.txt' or 'data/sample_input.csv'.
+        input_file: Explicit path to the input file.
         output_dir: Optional output directory. Defaults to 'data/output/'.
         limit: Optional record slice limit.
         pretty: Whether to format JSON with 2-space indentation.
@@ -166,18 +172,9 @@ def run_export(
     """
     base_dir = Path(__file__).resolve().parent.parent.parent.parent
 
-    # Resolve input file
-    resolved_input: Path
-    if input_file and Path(input_file).exists():
-        resolved_input = Path(input_file)
-    elif (base_dir / "300 user linkedin.txt").exists():
-        resolved_input = base_dir / "300 user linkedin.txt"
-    elif (base_dir / "data" / "sample_input.csv").exists():
-        resolved_input = base_dir / "data" / "sample_input.csv"
-    else:
-        raise FileNotFoundError(
-            "No input dataset found. Please provide --input or place '300 user linkedin.txt' in workspace root."
-        )
+    if not input_file or not Path(input_file).is_file():
+        raise FileNotFoundError("Please provide an existing dataset with --input.")
+    resolved_input = Path(input_file)
 
     # Resolve output directory
     target_dir = Path(output_dir) if output_dir else (base_dir / "data" / "output")
@@ -208,19 +205,22 @@ def main() -> None:
         description="LinkedIn Profile Dataset Exporter - Normalize and export canonical JSON and CSV."
     )
     parser.add_argument(
-        "-i", "--input",
+        "-i",
+        "--input",
         type=Path,
-        default=None,
+        required=True,
         help="Path to source dataset file (TXT, CSV, or JSON).",
     )
     parser.add_argument(
-        "-o", "--output-dir",
+        "-o",
+        "--output-dir",
         type=Path,
         default=None,
         help="Target directory for exported clean files (defaults to data/output).",
     )
     parser.add_argument(
-        "-l", "--limit",
+        "-l",
+        "--limit",
         type=int,
         default=None,
         help="Optional maximum number of records to export.",

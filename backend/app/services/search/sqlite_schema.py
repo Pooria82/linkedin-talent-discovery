@@ -15,8 +15,8 @@ PRAGMA foreign_keys = ON;
 PRAGMA journal_mode = WAL;
 PRAGMA synchronous = NORMAL;
 PRAGMA temp_store = MEMORY;
-PRAGMA cache_size = -64000;
-PRAGMA mmap_size = 268435456;
+PRAGMA cache_size = -4096;
+PRAGMA mmap_size = 8388608;
 """
 
 SQLITE_INIT_SCHEMA = """

@@ -30,6 +30,7 @@ def parser() -> MultiFormatParser:
 # 1. Format Detection Unit Tests
 # ==============================================================================
 
+
 class TestFormatDetection:
     def test_detect_json_array(self, parser: MultiFormatParser):
         content = '[{"id": 1, "name": "Alice"}]'
@@ -60,10 +61,7 @@ class TestFormatDetection:
         assert parser.detect_format(content) == FormatType.CSV
 
     def test_detect_txt_with_windows_path_prefix(self, parser: MultiFormatParser):
-        content = (
-            "C:\\data\\dump.csv(1): id,name,role\n"
-            "C:\\data\\dump.csv(2): 1,Alice,Dev\n"
-        )
+        content = "C:\\data\\dump.csv(1): id,name,role\nC:\\data\\dump.csv(2): 1,Alice,Dev\n"
         assert parser.detect_format(content) == FormatType.TXT
 
     def test_detect_empty_or_whitespace_returns_unknown(self, parser: MultiFormatParser):
@@ -83,6 +81,7 @@ class TestFormatDetection:
 # 2. CSV Parsing Unit Tests
 # ==============================================================================
 
+
 class TestCsvParsing:
     def test_parse_standard_csv(self, parser: MultiFormatParser):
         csv_data = "id,full_name,job_title\n1,Sarah Connor,Architect\n2,John Connor,Lead\n"
@@ -93,7 +92,7 @@ class TestCsvParsing:
 
     def test_parse_csv_with_quotes_and_commas_inside_quotes(self, parser: MultiFormatParser):
         csv_data = (
-            'id,name,summary\n'
+            "id,name,summary\n"
             '1,"Smith, Dr. John","Expert in AI, robotics, and cybernetics"\n'
             '2,"Jane Doe","Focus: Cloud, DevOps"\n'
         )
@@ -109,11 +108,7 @@ class TestCsvParsing:
         assert records[0]["title"] == 'Lead "Chief" Architect'
 
     def test_parse_csv_multiline_field(self, parser: MultiFormatParser):
-        csv_data = (
-            'id,name,bio\n'
-            '1,Alice,"Line 1\nLine 2\nLine 3"\n'
-            '2,Bob,"Single line bio"\n'
-        )
+        csv_data = 'id,name,bio\n1,Alice,"Line 1\nLine 2\nLine 3"\n2,Bob,"Single line bio"\n'
         records = parser.parse_csv(csv_data)
         assert len(records) == 2
         assert "Line 1\nLine 2\nLine 3" in records[0]["bio"]
@@ -159,6 +154,7 @@ class TestCsvParsing:
 # 3. JSON & JSONL Parsing Unit Tests
 # ==============================================================================
 
+
 class TestJsonParsing:
     def test_parse_json_array_of_objects(self, parser: MultiFormatParser):
         data = [
@@ -186,11 +182,11 @@ class TestJsonParsing:
     def test_parse_jsonl_with_empty_and_corrupt_lines(self, parser: MultiFormatParser):
         jsonl_content = (
             '{"id": "1", "name": "Valid One"}\n'
-            '\n'
-            '   \n'
-            '{corrupted line this is not json}\n'
+            "\n"
+            "   \n"
+            "{corrupted line this is not json}\n"
             '{"id": "2", "name": "Valid Two"}\n'
-            'another bad line\n'
+            "another bad line\n"
         )
         records = parser.parse_json(jsonl_content)
         assert len(records) == 2
@@ -199,7 +195,12 @@ class TestJsonParsing:
 
     def test_parse_json_unicode_and_emojis(self, parser: MultiFormatParser):
         data = [
-            {"id": "u-1", "full_name": "Björn Müller", "location": "München", "notes": "Softwareentwickler 🚀"},
+            {
+                "id": "u-1",
+                "full_name": "Björn Müller",
+                "location": "München",
+                "notes": "Softwareentwickler 🚀",
+            },
             {"id": "u-2", "full_name": "José García", "location": "Madrid", "notes": "Diseñador ✨"},
         ]
         records = parser.parse_json(json.dumps(data, ensure_ascii=False))
@@ -219,6 +220,7 @@ class TestJsonParsing:
 # ==============================================================================
 # 4. TXT Parsing & Line Repair Unit Tests
 # ==============================================================================
+
 
 class TestTxtParsing:
     def test_clean_txt_content_uniform_prefix(self, parser: MultiFormatParser):
@@ -260,6 +262,7 @@ class TestTxtParsing:
 # ==============================================================================
 # 5. Stream Sources & Encodings Unit Tests
 # ==============================================================================
+
 
 class TestStreamsAndEncodings:
     def test_parse_from_raw_bytes(self, parser: MultiFormatParser):

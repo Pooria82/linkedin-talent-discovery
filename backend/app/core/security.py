@@ -56,13 +56,13 @@ def sanitize_text(val: Optional[str], max_len: int = 250) -> Optional[str]:
         val = str(val)
 
     # 1. Remove control characters
-    cleaned = CONTROL_CHARS_PATTERN.sub("", val)
+    cleaned = CONTROL_CHARS_PATTERN.sub("", html.unescape(val))
 
     # 2. Strip HTML tags
     cleaned = HTML_TAG_PATTERN.sub("", cleaned)
 
-    # 3. Unescape any pre-existing HTML entities (e.g. &lt; -> <) and strip whitespace
-    cleaned = html.unescape(cleaned).strip()
+    # 3. Strip whitespace after decoding and removing markup
+    cleaned = cleaned.strip()
 
     # 4. Truncate
     if len(cleaned) > max_len:
@@ -86,10 +86,12 @@ def validate_safe_id(id_str: str) -> str:
 
     # Reject directory traversal attempts immediately
     if ".." in cleaned or "/" in cleaned or "\\" in cleaned:
-        raise ValueError(f"Invalid identifier: path traversal patterns are strictly forbidden.")
+        raise ValueError("Invalid identifier: path traversal patterns are strictly forbidden.")
 
     if not SAFE_ID_PATTERN.match(cleaned):
-        raise ValueError(f"Invalid identifier format: '{cleaned[:30]}'. Allowed characters: alphanumeric, dash, underscore, colon, dot.")
+        raise ValueError(
+            "Invalid identifier format. Allowed characters: alphanumeric, dash, underscore, colon, dot."
+        )
 
     return cleaned
 

@@ -1,14 +1,22 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import { FacetsResponse, ProfileSummary, SearchResponse } from '../types';
-import { fetchFacets, fetchHealth, searchProfiles, SearchParams } from '../api/client';
-import { useDebounce } from './useDebounce';
+import type { ProfileSummary, SearchResponse, ViewMode } from '../types';
+import { fetchHealth, searchProfiles, type SearchParams } from '../api/client';
 
 export const useSearch = () => {
   const [query, setQuery] = useState('');
-  const debouncedQuery = useDebounce(query, 300);
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  useEffect(() => {
+    if (query === debouncedQuery) return;
+    const handle = window.setTimeout(() => setDebouncedQuery(query), 240);
+    return () => window.clearTimeout(handle);
+  }, [query, debouncedQuery]);
+  const submitQuery = useCallback((value: string) => {
+    setQuery(value);
+    setDebouncedQuery(value);
+  }, []);
 
   const [engine, setEngine] = useState<'elasticsearch' | 'database'>('database');
-  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const [viewMode, setViewMode] = useState<ViewMode>('list');
 
   const [filters, setFilters] = useState<SearchParams>({
     page: 1,
@@ -17,96 +25,79 @@ export const useSearch = () => {
   });
 
   const [response, setResponse] = useState<SearchResponse | null>(null);
-  const [facets, setFacets] = useState<FacetsResponse['facets'] | undefined>(undefined);
+  const [retry, setRetry] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isHealthy, setIsHealthy] = useState(true);
+  const [capabilities, setCapabilities] = useState({
+    demo: false,
+    ingest: false,
+    disabled: false,
+    allowContacts: false,
+  });
   const [isElasticHealthy, setIsElasticHealthy] = useState(false);
 
   const [selectedProfile, setSelectedProfile] = useState<ProfileSummary | null>(null);
   const [isDrawerOpen, setIsDrawerOpen] = useState(false);
 
-  const abortControllerRef = useRef<AbortController | null>(null);
+  const lastQuery = useRef(debouncedQuery);
+  const refetch = useCallback(() => setRetry((n) => n + 1), []);
 
-  // Check health on mount
+  // biome-ignore lint/correctness/useExhaustiveDependencies: retry is a manual refresh trigger.
   useEffect(() => {
-    fetchHealth()
-      .then((res) => {
-        setIsHealthy(res.status === 'healthy' || res.status === 'degraded');
-        setIsElasticHealthy(res.services?.elasticsearch?.status === 'healthy');
+    const controller = new AbortController();
+    fetchHealth(controller.signal)
+      .then(({ services }) => {
+        if (controller.signal.aborted) return;
+        setCapabilities({
+          demo: services.demo === true,
+          allowContacts: services.demo === false,
+          ingest: services.ingest === true,
+          disabled: services.elasticsearch?.status === 'disabled',
+        });
+        setIsElasticHealthy(services.elasticsearch?.status === 'healthy');
       })
       .catch(() => {
-        setIsHealthy(false);
-        setIsElasticHealthy(false);
+        if (!controller.signal.aborted) setIsElasticHealthy(false);
       });
-  }, []);
+    return () => controller.abort();
+  }, [retry]);
 
-  // Fetch search results whenever debouncedQuery, filters, or engine change
-  const executeSearch = useCallback(async () => {
-    // Abort previous in-flight request
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
-
-    const controller = new AbortController();
-    abortControllerRef.current = controller;
-
-    setIsLoading(true);
-    setError(null);
-
-    const activeParams: SearchParams = {
-      ...filters,
-      q: debouncedQuery,
-    };
-
-    try {
-      // Parallelize search profiles and facet aggregation
-      const [searchRes, facetsRes] = await Promise.allSettled([
-        searchProfiles(activeParams, engine, controller.signal),
-        fetchFacets(activeParams, engine, controller.signal),
-      ]);
-
-      // If aborted while in flight, discard results and do not touch state
-      if (controller.signal.aborted) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: retry is a manual refresh trigger.
+  useEffect(() => {
+    if (lastQuery.current !== debouncedQuery) {
+      lastQuery.current = debouncedQuery;
+      if (filters.page !== 1) {
+        setFilters((previous) => ({ ...previous, page: 1 }));
         return;
       }
-
-      if (searchRes.status === 'fulfilled') {
-        setResponse(searchRes.value);
-        setError(null);
-      } else {
-        const isAbort =
-          searchRes.reason?.name === 'AbortError' ||
-          searchRes.reason?.message?.includes('aborted');
-        if (!isAbort) {
-          setError(searchRes.reason?.message || 'Search execution failed');
-        }
-      }
-
-      if (facetsRes.status === 'fulfilled') {
-        setFacets(facetsRes.value.facets);
-      }
-    } catch (err: any) {
-      if (!controller.signal.aborted && err.name !== 'AbortError') {
-        setError(err.message || 'Unable to connect to search service');
-      }
-    } finally {
-      if (!controller.signal.aborted) {
-        setIsLoading(false);
-      }
     }
-  }, [debouncedQuery, filters, engine]);
-
-  // Reset page to 1 when search query changes
-  useEffect(() => {
-    setFilters((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
-  }, [debouncedQuery]);
-
-  useEffect(() => {
-    executeSearch();
-  }, [executeSearch]);
+    const controller = new AbortController();
+    setIsLoading(true);
+    setError(null);
+    searchProfiles({ ...filters, q: debouncedQuery }, engine, controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        if (!Array.isArray(data.data) || !data.pagination || !data.meta)
+          throw new Error('Invalid search response. Please retry.');
+        setResponse(data);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        setResponse(null);
+        setError(
+          err instanceof Error && err.name === 'Error'
+            ? err.message
+            : 'Could not load results. Check your connection and try again.',
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+    return () => controller.abort();
+  }, [debouncedQuery, filters, engine, retry]);
 
   const updateFilters = useCallback((newFilters: Partial<SearchParams>) => {
+    if (!document.querySelector('dialog[open]') && window.scrollY > 100) window.scrollTo({ top: 0 });
     setFilters((prev) => ({
       ...prev,
       ...newFilters,
@@ -114,31 +105,22 @@ export const useSearch = () => {
   }, []);
 
   const clearAllFilters = useCallback(() => {
-    setQuery('');
-    setFilters({
-      page: 1,
-      limit: 20,
-      sortBy: 'relevance',
-      skills: [],
-      jobTitle: undefined,
-      company: undefined,
-      industry: undefined,
-      country: undefined,
-      minExperience: undefined,
-      maxExperience: undefined,
-    });
+    setFilters((prev) => ({ page: 1, limit: prev.limit, sortBy: prev.sortBy }));
   }, []);
 
   const handlePageChange = useCallback((page: number) => {
     setFilters((prev) => ({ ...prev, page }));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
+    document.getElementById('results')?.focus();
+    window.scrollTo({ top: 0 });
   }, []);
 
   const handleLimitChange = useCallback((limit: number) => {
     setFilters((prev) => ({ ...prev, limit, page: 1 }));
+    document.getElementById('results')?.focus();
+    window.scrollTo({ top: 0 });
   }, []);
 
-  const handleSortChange = useCallback((sortBy: any) => {
+  const handleSortChange = useCallback((sortBy: SearchParams['sortBy']) => {
     setFilters((prev) => ({ ...prev, sortBy, page: 1 }));
   }, []);
 
@@ -154,6 +136,7 @@ export const useSearch = () => {
   return {
     query,
     setQuery,
+    submitQuery,
     debouncedQuery,
     engine,
     setEngine,
@@ -163,10 +146,10 @@ export const useSearch = () => {
     updateFilters,
     clearAllFilters,
     response,
-    facets,
-    isLoading,
+    facets: response?.facets,
+    isLoading: isLoading || debouncedQuery !== query,
     error,
-    isHealthy,
+    capabilities,
     isElasticHealthy,
     selectedProfile,
     isDrawerOpen,
@@ -175,6 +158,6 @@ export const useSearch = () => {
     handlePageChange,
     handleLimitChange,
     handleSortChange,
-    refetch: executeSearch,
+    refetch,
   };
 };

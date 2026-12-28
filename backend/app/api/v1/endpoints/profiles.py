@@ -11,6 +11,7 @@ Documentation references:
 from typing import Optional
 from fastapi import APIRouter, Header, HTTPException, Path, Query, status
 
+from app.core.config import settings
 from app.core.security import validate_safe_id
 from app.models.profile import CanonicalProfile
 from app.services.search.strategy import search_manager
@@ -43,10 +44,14 @@ router = APIRouter()
         },
     },
 )
-async def get_profile_by_id(
+def get_profile_by_id(
     id: str = Path(..., min_length=1, max_length=128, description="Unique profile identifier"),
-    engine: Optional[str] = Query(None, max_length=50, description="Engine override: elasticsearch, database, or auto"),
-    x_search_engine: Optional[str] = Header(None, alias="X-Search-Engine", max_length=50, description="Engine override header"),
+    engine: Optional[str] = Query(
+        None, max_length=50, description="Engine override: elasticsearch, database, or auto"
+    ),
+    x_search_engine: Optional[str] = Header(
+        None, alias="X-Search-Engine", max_length=50, description="Engine override header"
+    ),
 ) -> CanonicalProfile:
     """Retrieve full canonical profile by ID with input hardening and fallback support."""
     safe_id = validate_safe_id(id)
@@ -57,7 +62,21 @@ async def get_profile_by_id(
     if profile is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail=f"Profile with id '{safe_id}' was not found.",
+            detail="Profile not found."
+            if settings.DEMO_MODE
+            else f"Profile with id '{safe_id}' was not found.",
         )
 
+    if settings.DEMO_MODE:
+        return profile.model_copy(
+            update={
+                "primary_email": None,
+                "emails": [],
+                "phone_numbers": [],
+                "linkedin_url": None,
+                "linkedin_username": None,
+                "social_profiles": [],
+                "search_blob": None,
+            }
+        )
     return profile
