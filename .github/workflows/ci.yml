@@ -5,14 +5,20 @@ on:
     branches: [main, develop]
   pull_request:
     branches: [main, develop]
+  workflow_dispatch:
 
 permissions:
   contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   backend-test:
     name: Backend Test & Validation
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
         with:
@@ -26,6 +32,7 @@ jobs:
         with:
           python-version: "3.12"
           cache: "pip"
+          cache-dependency-path: backend/requirements.txt
 
       - name: Install dependencies
         run: |
@@ -45,6 +52,7 @@ jobs:
   frontend-build:
     name: Frontend Typecheck & Build
     runs-on: ubuntu-latest
+    timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
         with:
@@ -73,6 +81,11 @@ jobs:
           npm run typecheck
           npm run build
 
+      - name: Validate Compose configurations
+        run: |
+          docker compose -p siberianqa --env-file .env.demo.example -f compose.demo.yml config -q
+          docker compose --env-file .env.demo.example -f docker-compose.yml config -q
+
       - name: Install Chromium for Playwright
         working-directory: frontend
         run: npx playwright install --with-deps chromium --only-shell
@@ -80,6 +93,7 @@ jobs:
       - name: Build and verify synthetic demo
         run: |
           docker compose -p siberianqa --env-file .env.demo.example -f compose.demo.yml up --build -d --wait --wait-timeout 90
+          docker compose -p siberianqa --env-file .env.demo.example -f compose.demo.yml exec -T frontend nginx -t
           python3 scripts/smoke.py
 
       - name: Exercise browser journeys and accessibility

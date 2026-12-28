@@ -1,0 +1,117 @@
+name: PR Governance
+
+on:
+  pull_request:
+    branches: [main, develop]
+    types: [opened, edited, synchronize, reopened, ready_for_review]
+
+permissions:
+  contents: read
+  pull-requests: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  pr-hygiene:
+    name: PR Hygiene & GitFlow
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Validate PR title, GitFlow branch, commits, and data quarantine
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const pr = context.payload.pull_request;
+            const { owner, repo } = context.repo;
+            const base = pr.base.ref;
+            const head = pr.head.ref;
+            const isSameRepo = pr.head.repo && pr.head.repo.full_name === `${owner}/${repo}`;
+            const errors = [];
+
+            const conventionalRe = /^(feat|fix|docs|style|refactor|perf|test|chore|ci|build|revert)(\([a-z0-9._/-]+\))?!?: .+/;
+            const mergeRe = /^merge: .+/;
+
+            // 1. Validate PR title (Conventional Commits or GitFlow merge summary).
+            if (!conventionalRe.test(pr.title) && !mergeRe.test(pr.title)) {
+              errors.push(
+                `PR title does not follow Conventional Commits: "${pr.title}". ` +
+                `Expected e.g. "feat(web): add filter reset" or "merge: integrate ...".`
+              );
+            }
+
+            // 2. Validate GitFlow branch direction (strict for same-repo branches; notice for forks).
+            const allowedForMain = /^(develop|release\/.+|hotfix\/.+)$/;
+            const allowedForDevelop = /^(feature|fix|hotfix|release|docs|chore|refactor|perf|test|ci|build|style|revert|dependabot)\/.+$/;
+
+            if (base === 'main' && !allowedForMain.test(head)) {
+              const msg = `PRs into "main" must come from "develop", "release/*", or "hotfix/*" (got "${head}").`;
+              if (isSameRepo) errors.push(msg);
+              else core.warning(msg);
+            } else if (base === 'develop' && !allowedForDevelop.test(head)) {
+              const msg =
+                `PRs into "develop" must use a standard prefix such as ` +
+                `"feature/*", "fix/*", "docs/*", "chore/*", "refactor/*", "perf/*", "test/*", "ci/*", "release/*", or "hotfix/*" (got "${head}").`;
+              if (isSameRepo) errors.push(msg);
+              else core.warning(msg);
+            }
+
+            // 3. Validate non-merge commit subjects in this PR.
+            const commits = await github.paginate(github.rest.pulls.listCommits, {
+              owner,
+              repo,
+              pull_number: pr.number,
+              per_page: 100,
+            });
+            const invalidCommits = [];
+            for (const c of commits) {
+              const isMerge = (c.parents && c.parents.length > 1) || /^Merge /.test(c.commit.message);
+              if (isMerge) continue;
+              const subject = c.commit.message.split('\n')[0].trim();
+              if (!conventionalRe.test(subject)) {
+                invalidCommits.push(`${c.sha.slice(0, 7)}: ${subject}`);
+              }
+            }
+            if (invalidCommits.length > 0) {
+              errors.push(
+                `Non-conventional commit subject(s) found:\n` +
+                invalidCommits.map((line) => `  - ${line}`).join('\n')
+              );
+            }
+
+            // 4. Guard quarantined legacy data and accidentally committed secrets/DBs.
+            const files = await github.paginate(github.rest.pulls.listFiles, {
+              owner,
+              repo,
+              pull_number: pr.number,
+              per_page: 100,
+            });
+            const blocked = [];
+            for (const f of files) {
+              if (f.status === 'removed') continue;
+              const name = f.filename;
+              if (name.startsWith('data/') && name !== 'data/README.md') {
+                blocked.push(`${name} (quarantined data/ directory — see data/README.md)`);
+              } else if (/(^|\/)\.env(\..+)?$/.test(name) && !/(^|\/)\.env(\.demo)?\.example$/.test(name)) {
+                blocked.push(`${name} (environment file — never commit secrets or local .env)`);
+              } else if (/\.(db|sqlite|sqlite3)(-wal|-shm|-journal)?$/i.test(name)) {
+                blocked.push(`${name} (database artifact — excluded from version control)`);
+              } else if (/\.(pem|key|p12|pfx)$/i.test(name)) {
+                blocked.push(`${name} (private key or certificate material)`);
+              }
+            }
+            if (blocked.length > 0) {
+              errors.push(
+                `Blocked file(s) detected in PR:\n` +
+                blocked.map((line) => `  - ${line}`).join('\n')
+              );
+            }
+
+            if (errors.length > 0) {
+              core.setFailed(errors.join('\n\n'));
+            } else {
+              core.info(
+                `Passed: "${pr.title}" (${head} -> ${base}), ${commits.length} commit(s), ${files.length} file(s).`
+              );
+            }

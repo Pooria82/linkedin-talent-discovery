@@ -1,0 +1,46 @@
+# Normalize text files consistently across Windows, macOS, and Linux CI runners.
+* text=auto
+
+# Shell, Python, web, config, and GitHub workflow files use LF.
+*.sh text eol=lf
+*.py text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.js text eol=lf
+*.jsx text eol=lf
+*.css text eol=lf
+*.json text eol=lf
+*.html text eol=lf
+*.webmanifest text eol=lf
+*.xml text eol=lf
+*.svg text eol=lf
+*.md text eol=lf
+Dockerfile text eol=lf
+nginx.conf text eol=lf
+.dockerignore text eol=lf
+.gitignore text eol=lf
+.gitattributes text eol=lf
+.gitmessage text eol=lf
+.editorconfig text eol=lf
+CODEOWNERS text eol=lf
+
+# Windows scripts keep CRLF.
+*.ps1 text eol=crlf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+
+# Binary assets.
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.db binary
+*.sqlite binary
+*.sqlite3 binary

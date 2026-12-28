@@ -102,4 +102,4 @@ The [v1.0.1 verification record](docs/frontend-redesign.md) covers the 264-test 
 - [Disjunctive facets](docs/adr/0003-disjunctive-faceting-strategy.md)
 - [Read-only synthetic demonstration](docs/adr/0004-synthetic-demo.md)
 
-Follow [CONTRIBUTING.md](CONTRIBUTING.md) for GitFlow, conventional commits and review. Released under the [MIT License](LICENSE).
+Follow [CONTRIBUTING.md](CONTRIBUTING.md) and the [Git & GitHub workflow guide](docs/git-workflow.md) for GitFlow, conventional commits and review. See [CHANGELOG.md](CHANGELOG.md) for release notes and [SECURITY.md](SECURITY.md) for vulnerability reporting. Released under the [MIT License](LICENSE).
