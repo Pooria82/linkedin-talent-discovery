@@ -1,0 +1,9 @@
+# <type>(<scope>): <imperative lowercase summary> (max 72 chars)
+#
+# Why is this change needed? What behavior or invariant changed?
+#
+# Footer (optional): Closes #123 | BREAKING CHANGE: ...
+#
+# Types: feat | fix | docs | style | refactor | perf | test | chore | ci | build | revert
+# Scopes: api | search | etl | runtime | web | ui | results | review | sidebar | dev | deploy | ci | adr | docs | deps
+# Merge PRs: merge: <concise summary>
