@@ -28,7 +28,12 @@ export const useSearch = () => {
   const [retry, setRetry] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [capabilities, setCapabilities] = useState({ demo: false, ingest: false, disabled: false });
+  const [capabilities, setCapabilities] = useState({
+    demo: false,
+    ingest: false,
+    disabled: false,
+    allowContacts: false,
+  });
   const [isElasticHealthy, setIsElasticHealthy] = useState(false);
 
   const [selectedProfile, setSelectedProfile] = useState<ProfileSummary | null>(null);
@@ -45,6 +50,7 @@ export const useSearch = () => {
         if (controller.signal.aborted) return;
         setCapabilities({
           demo: services.demo === true,
+          allowContacts: services.demo === false,
           ingest: services.ingest === true,
           disabled: services.elasticsearch?.status === 'disabled',
         });

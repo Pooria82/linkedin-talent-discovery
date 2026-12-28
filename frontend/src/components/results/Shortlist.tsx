@@ -1,35 +1,31 @@
-import { Bookmark, X } from 'lucide-react';
+import { useState, useRef } from 'react';
+import { Bookmark, ChevronLeft, ChevronRight, FileSpreadsheet, FileJson, X } from 'lucide-react';
 import type { ProfileSummary } from '../../types';
 import { exportToCSV, exportToJSON } from '../../utils/export';
-import { formatExperience, formatLocation, formatSalary, skillLabel } from '../../utils/formatters';
+import {
+  formatLocation,
+  formatExperience,
+  formatSalary,
+  getCleanSkills,
+  skillLabel,
+} from '../../utils/formatters';
 import { Dialog } from '../common/Dialog';
+import type { Selection } from './SaveButton';
+import { Portrait } from './Portrait';
+import { Position } from './ProfileCard';
+import './review.css';
 
-export interface Selection {
-  saved: ProfileSummary[];
-  toggle: (profile: ProfileSummary) => void;
-}
-
-export function SaveButton({ profile, selection }: { profile: ProfileSummary; selection: Selection }) {
-  const saved = selection.saved.some((p) => p.id === profile.id);
-  return (
-    <button
-      type="button"
-      className="btn-ghost save"
-      aria-label={(saved ? 'Saved ' : 'Save ') + profile.fullName}
-      aria-pressed={saved}
-      onClick={(e) => {
-        e.stopPropagation();
-        selection.toggle(profile);
-      }}
-    >
-      <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
-      <span>{saved ? 'Saved' : 'Save'}</span>
-    </button>
+const groupSize = 3;
+export function sharedSkills(profiles: ProfileSummary[]) {
+  if (profiles.length < 2) return [];
+  const others = profiles.slice(1).map((profile) => new Set(getCleanSkills(profile.skills)));
+  return [...new Set(getCleanSkills(profiles[0].skills))].filter((skill) =>
+    others.every((skills) => skills.has(skill)),
   );
 }
 
 export function Shortlist({
-  selection,
+  selection: { saved, toggle },
   onClose,
   onSelect,
 }: {
@@ -37,50 +33,135 @@ export function Shortlist({
   onClose: () => void;
   onSelect: (p: ProfileSummary) => void;
 }) {
-  const { saved, toggle } = selection;
+  const [group, setGroup] = useState(0);
+  const close = useRef<HTMLButtonElement>(null);
+  const groups = Math.ceil(saved.length / groupSize);
+  const current = Math.max(0, Math.min(group, groups - 1));
+  const start = current * groupSize;
+  const items = saved.slice(start, start + groupSize);
+  const common = sharedSkills(items);
   return (
     <Dialog label="Shortlist" onClose={onClose}>
-      <section>
-        <div className="row">
+      <div className="shortlist">
+        <header>
+          <Bookmark size={20} />
           <h2>Shortlist ({saved.length})</h2>
-          <button type="button" className="btn-ghost" onClick={onClose} aria-label="Close shortlist">
+          <button
+            type="button"
+            className="btn-ghost"
+            onClick={onClose}
+            ref={close}
+            aria-label="Close shortlist"
+          >
             <X size={20} />
           </button>
-        </div>
-        <p>These profiles stay here until you refresh or close the tab.</p>
-        {saved.length === 0 ? (
-          <p>Choose Save on a candidate to compare them here.</p>
+        </header>
+        {!items.length ? (
+          <div className="blank-list">
+            <Bookmark size={34} />
+            <h3>No saved profiles yet</h3>
+            <p>Use the bookmark on a candidate to compare experience, salary and skills here.</p>
+            <button type="button" className="btn-primary" onClick={onClose}>
+              Browse candidates
+            </button>
+          </div>
         ) : (
           <>
-            <div className="comparisons">
-              {saved.map((profile) => (
-                <article key={profile.id}>
-                  <button type="button" className="profile-link" onClick={() => onSelect(profile)}>
-                    {profile.fullName}
-                  </button>
-                  <strong>{profile.primaryJobTitle}</strong>
-                  <p>{profile.primaryCompanyName}</p>
-                  <p>{formatLocation(profile.location)}</p>
-                  <p>{formatExperience(profile.inferredYearsExperience)}</p>
-                  <p>{formatSalary(profile.inferredSalaryRange)}</p>
-                  <p>{profile.skills.map(skillLabel).join(', ') || 'No skills listed'}</p>
+            <div className="compare-bar">
+              <span aria-live="polite">
+                {groups > 1
+                  ? 'Showing ' + (start + 1) + '–' + (start + items.length) + ' of ' + saved.length
+                  : 'Saved until you refresh or close the tab.'}
+              </span>
+              {groups > 1 && (
+                <div className="row">
                   <button
                     type="button"
                     className="btn-secondary"
-                    aria-label={'Remove ' + profile.fullName}
-                    onClick={() => toggle(profile)}
+                    aria-label="Previous group"
+                    disabled={current === 0}
+                    onClick={() => setGroup(current - 1)}
                   >
-                    Remove
+                    <ChevronLeft size={17} />
                   </button>
-                </article>
-              ))}
+                  <button
+                    type="button"
+                    className="btn-secondary"
+                    aria-label="Next group"
+                    disabled={current === groups - 1}
+                    onClick={() => setGroup(current + 1)}
+                  >
+                    <ChevronRight size={17} />
+                  </button>
+                </div>
+              )}
             </div>
-            <div className="row">
+            <div className="comparison-body" key={current}>
+              <div className="comparisons">
+                {items.map((p) => (
+                  <article key={p.id} aria-label={p.fullName}>
+                    <div className="comparison-head">
+                      <Portrait profile={p} />
+                      <h3>
+                        <button type="button" onClick={() => onSelect(p)}>
+                          {p.fullName}
+                        </button>
+                      </h3>
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        aria-label={'Remove ' + p.fullName}
+                        title="Remove from shortlist"
+                        onClick={() => {
+                          close.current?.focus();
+                          toggle(p);
+                        }}
+                      >
+                        <X size={16} />
+                      </button>
+                    </div>
+                    <Position profile={p} query="" />
+                    <dl>
+                      <dt>Location</dt>
+                      <dd>{formatLocation(p.location)}</dd>
+                    </dl>
+                    <dl>
+                      <dt>Experience</dt>
+                      <dd>{formatExperience(p.inferredYearsExperience)}</dd>
+                    </dl>
+                    <dl>
+                      <dt>Estimated salary</dt>
+                      <dd>{formatSalary(p.inferredSalaryRange)}</dd>
+                    </dl>
+                    <div>
+                      <h4>Skills</h4>
+                      <div className="skill-set">
+                        {getCleanSkills(p.skills).length
+                          ? [...new Set(getCleanSkills(p.skills))].map((s) => (
+                              <span className={common.includes(s) ? 'skill shared' : 'skill'} key={s}>
+                                {skillLabel(s)}
+                              </span>
+                            ))
+                          : 'No skills listed'}
+                      </div>
+                    </div>
+                  </article>
+                ))}
+              </div>
+              {!!common.length && (
+                <p className="shared-note">
+                  <strong>Skills in common</strong> {common.map(skillLabel).join(', ')}
+                </p>
+              )}
+            </div>
+            <footer>
+              <span>Export all {saved.length}</span>
               <button
                 type="button"
                 className="btn-secondary"
                 onClick={() => exportToCSV(saved, 'shortlist.csv')}
               >
+                <FileSpreadsheet size={16} />
                 Export CSV
               </button>
               <button
@@ -88,12 +169,13 @@ export function Shortlist({
                 className="btn-secondary"
                 onClick={() => exportToJSON(saved, 'shortlist.json')}
               >
+                <FileJson size={16} />
                 Export JSON
               </button>
-            </div>
+            </footer>
           </>
         )}
-      </section>
+      </div>
     </Dialog>
   );
 }

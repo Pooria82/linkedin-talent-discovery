@@ -1,7 +1,7 @@
 import type { ProfileSummary } from '../../types';
 import { formatExperience, formatLocation, formatSalary } from '../../utils/formatters';
 import { HighlightText } from '../common/HighlightText';
-import { SaveButton } from './Shortlist';
+import { SaveButton } from './SaveButton';
 import { Portrait } from './Portrait';
 import { Skills, type ResultProps } from './ProfileCard';
 

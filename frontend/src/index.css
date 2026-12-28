@@ -251,24 +251,6 @@ dialog::backdrop {
   color: var(--text-secondary);
   margin: 10px 0;
 }
-.comparisons {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr));
-  gap: 16px;
-  margin: 16px 0;
-}
-.comparisons article {
-  padding: 16px;
-  background: var(--bg-primary);
-  border-radius: 8px;
-}
-.profile-link {
-  font-weight: 650;
-  color: var(--accent-primary);
-}
-.drawer .save {
-  align-self: flex-start;
-}
 @keyframes enter {
   from {
     transform: translateX(32px);
@@ -300,9 +282,6 @@ dialog::backdrop {
   }
 }
 @media (max-width: 600px) {
-  .drawer .avatar {
-    display: none;
-  }
   input:not([type='range']),
   select,
   textarea {

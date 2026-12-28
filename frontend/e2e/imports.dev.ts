@@ -29,7 +29,29 @@ test('local opt-in import, file validation, templates and search refresh', async
   }
   await modal.getByRole('button', { name: /View candidates/ }).click();
   await page.getByRole('combobox', { name: 'Search candidates' }).fill('Iri Tindral');
-  await expect(page.getByRole('button', { name: 'View profile Iri Tindral' })).toBeVisible();
+  await page.route('**/api/v1/profiles/**', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    json.primaryEmail = 'synthetic@example.invalid';
+    json.socialProfiles = [
+      { network: 'Example', url: 'https://example.invalid/social' },
+      { network: 'Untrusted', url: 'file:///invalid' },
+    ];
+    json.education = [{ schoolName: 'Sample College', degrees: ['BSc'], majors: ['Design'], gpa: '3.8' }];
+    json.certifications = ['Example certification'];
+    json.languages = ['English'];
+    await route.fulfill({ response, json });
+  });
+  await page.getByRole('button', { name: 'View profile Iri Tindral' }).click();
+  await expect(modal.getByRole('link', { name: 'Example', exact: true })).toHaveAttribute(
+    'rel',
+    'noopener noreferrer',
+  );
+  await expect(modal).not.toContainText('Untrusted');
+  await expect(modal).toContainText('synthetic@example.invalid');
+  await expect(modal).toContainText('BSc in Design');
+  await expect(modal).toContainText('Example certification');
+  await expect(modal).toContainText('English');
 });
 
 test('mobile import validates replacement files and recovers from parser errors', async ({ page }) => {

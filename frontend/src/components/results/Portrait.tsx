@@ -23,7 +23,7 @@ const haircuts = [
 ];
 export const Portrait = memo(function Portrait({ profile }: { profile: ProfileSummary }) {
   const number = /^demo-(\d+)$/.exec(profile.id);
-  if (!number)
+  if (!number || !Number.isSafeInteger(Number(number[1])) || Number(number[1]) < 1)
     return (
       <span className="portrait initials" aria-hidden="true">
         {getInitials(profile.fullName)}

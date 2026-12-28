@@ -9,7 +9,7 @@ import {
   skillLabel,
 } from '../../utils/formatters';
 import { HighlightText } from '../common/HighlightText';
-import { SaveButton, type Selection } from './Shortlist';
+import { SaveButton, type Selection } from './SaveButton';
 import { Portrait } from './Portrait';
 import './results.css';
 

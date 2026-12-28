@@ -422,4 +422,90 @@ test.describe('demo', () => {
     await total(page, 121);
     await expect(button(page, 'Page 1')).toHaveAttribute('aria-current', 'page');
   });
+  test('reviewing the page cancels stale details and hides contact fields in the demo', async ({ page }) => {
+    let finish!: () => void;
+    const pause = new Promise<void>((resolve) => {
+      finish = resolve;
+    });
+    await page.route('**/api/v1/profiles/**', async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.primaryEmail = 'synthetic@example.invalid';
+      json.linkedinUrl = 'https://example.invalid/profile';
+      json.socialProfiles = [{ network: 'Example', url: 'https://example.invalid/account' }];
+      if (json.id === 'demo-001') await pause;
+      await route.fulfill({ response, json });
+    });
+    const first = button(page, 'View profile Aven Valewisp');
+    const loading = page.waitForRequest('**/api/v1/profiles/demo-001?*');
+    await first.press('Enter');
+    await loading;
+    const panel = page.getByRole('dialog');
+    try {
+      await expect(panel.getByRole('status')).toContainText('Loading profile');
+      await expect(button(page, 'Previous candidate')).toBeDisabled();
+      await button(page, 'Next candidate').press('Enter');
+      await expect(panel).toHaveAccessibleName('Mira Valewisp');
+      await expect(panel.getByText('Work Experience Timeline')).toBeVisible();
+    } finally {
+      finish();
+    }
+    await expect(panel.getByRole('link')).toHaveCount(0);
+    await expect(panel).not.toContainText('example.invalid');
+    await expect(panel).not.toContainText('Aven Valewisp');
+    await expect(button(page, 'Next candidate')).toBeFocused();
+    await panel.getByRole('button', { name: 'Save Mira Valewisp' }).click();
+    await button(page, 'Previous candidate').click();
+    await expect(panel).toContainText('Builds APIs');
+    await expect(panel).not.toContainText('Mira Valewisp');
+    await page.keyboard.press('Escape');
+    await expect(first).toBeFocused();
+    await expect(button(page, 'Saved Mira Valewisp')).toHaveAttribute('aria-pressed', 'true');
+  });
+  test('compares only visible candidates, exports all and preserves review order on removal', async ({
+    page,
+  }) => {
+    await button(page, 'Shortlist 0').click();
+    await button(page, 'Browse candidates').click();
+    for (const name of ['Aven', 'Zevi', 'Eska', 'Mira'])
+      await button(page, 'Save ' + name + ' Valewisp').click();
+    await button(page, 'Shortlist 4').click();
+    const list = page.getByRole('dialog', { name: 'Shortlist' });
+    await expect(list.getByRole('article')).toHaveCount(3);
+    await expect(list.getByText(/Python, SQL/)).toBeVisible();
+    await expect(list).not.toContainText('Mira');
+    await audit(page);
+    await button(page, 'Next group').click();
+    await expect(list.getByRole('article')).toHaveCount(1);
+    await expect(list).not.toContainText('Skills in common');
+    const downloading = page.waitForEvent('download');
+    await button(page, 'Export CSV').click();
+    expect((await readFile(await (await downloading).path(), 'utf8')).trim().split('\n')).toHaveLength(5);
+    await button(page, 'Previous group').click();
+    await button(page, 'Aven Valewisp').click();
+    await page
+      .getByRole('dialog', { name: 'Aven Valewisp' })
+      .getByRole('button', { name: 'Saved Aven Valewisp' })
+      .click();
+    await button(page, 'Next candidate').click();
+    await expect(page.getByRole('dialog', { name: 'Zevi Valewisp' })).toContainText('2 of 4');
+    await page.keyboard.press('Escape');
+    await expect(list.getByRole('article')).toHaveCount(3);
+    await expect(list).not.toContainText('Aven');
+    await expect(button(page, 'Close shortlist')).toBeFocused();
+    await expect(list).not.toContainText('Skills in common');
+  });
+  test('a mismatched detail response cannot replace the selected profile', async ({ page }) => {
+    await page.route(
+      '**/api/v1/profiles/**',
+      (r) => r.fulfill({ json: { id: 'demo-002', fullName: 'Mira Valewisp' } }),
+      { times: 1 },
+    );
+    await button(page, 'View profile Aven Valewisp').click();
+    const panel = page.getByRole('dialog');
+    await expect(panel.getByRole('alert')).toBeVisible();
+    await expect(panel).not.toContainText('Mira');
+    await button(page, 'Retry details').click();
+    await expect(panel).toContainText('Builds APIs');
+  });
 });

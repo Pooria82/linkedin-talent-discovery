@@ -229,7 +229,11 @@ export const App: React.FC = () => {
       )}
       {isDrawerOpen && selectedProfile && (
         <ProfileDrawer
-          key={selectedProfile.id}
+          profiles={review ? saved : profiles}
+          onSelect={selectProfile}
+          fromShortlist={review}
+          demo={demo}
+          allowContacts={capabilities.allowContacts}
           profile={selectedProfile}
           engine={engine}
           selection={selection}

@@ -7,16 +7,6 @@ export function getInitials(name: string): string {
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
 }
 
-export function getAvatarColor(name: string): string {
-  const gradients = ['#2353a7', '#6447a2', '#0c6681', '#086652', '#904414', '#993563'];
-  let hash = 0;
-  for (let i = 0; i < name.length; i++) {
-    hash = name.charCodeAt(i) + ((hash << 5) - hash);
-  }
-  const index = Math.abs(hash) % gradients.length;
-  return gradients[index];
-}
-
 export function formatExperience(years?: number): string {
   if (years === undefined || years === null || Number.isNaN(years)) return 'Not specified';
   if (years === 0) return '< 1 yr exp';

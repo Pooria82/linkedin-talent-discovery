@@ -235,7 +235,7 @@
   .name:hover {
     color: var(--accent-primary);
   }
-  .skill:hover {
+  button.skill:hover {
     color: var(--accent-primary);
     border-color: currentColor;
   }
