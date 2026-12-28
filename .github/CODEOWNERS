@@ -1,0 +1,33 @@
+# Code Owners for Talent Explorer
+# Any pull request touching owned paths requests review from the listed owner(s).
+# Add your teammate's @username alongside or under specific directories as ownership grows.
+
+# Default owner across the repository
+* @Pooria82
+
+# GitHub workflows, governance, and community standards
+/.github/ @Pooria82
+/CONTRIBUTING.md @Pooria82
+/SECURITY.md @Pooria82
+/CODE_OF_CONDUCT.md @Pooria82
+
+# Backend API, search engines, and ETL pipeline
+/backend/ @Pooria82
+
+# Frontend React/TypeScript UI and Playwright suites
+/frontend/ @Pooria82
+
+# Container orchestration, environment examples, and operational scripts
+/compose.demo.yml @Pooria82
+/docker-compose.yml @Pooria82
+/.env.example @Pooria82
+/.env.demo.example @Pooria82
+/scripts/ @Pooria82
+
+# Quarantined legacy data (never mount, copy, or modify without privacy review)
+/data/ @Pooria82
+
+# Documentation, architecture decisions, and release history
+/docs/ @Pooria82
+/README.md @Pooria82
+/CHANGELOG.md @Pooria82

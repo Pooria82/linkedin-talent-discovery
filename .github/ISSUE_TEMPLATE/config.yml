@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Report a security vulnerability
+    url: https://github.com/Pooria82/linkedin-talent-discovery/security/advisories/new
+    about: Please disclose security issues privately rather than opening a public issue (see SECURITY.md).
+  - name: Contributing & GitFlow guide
+    url: https://github.com/Pooria82/linkedin-talent-discovery/blob/main/CONTRIBUTING.md
+    about: Branching model, commit conventions, testing commands, and PR checklist.

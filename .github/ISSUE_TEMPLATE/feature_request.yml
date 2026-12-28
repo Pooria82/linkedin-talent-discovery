@@ -1,0 +1,61 @@
+name: Feature request
+description: Propose a new feature, enhancement, or workflow improvement
+title: "feat(<scope>): <short description>"
+labels: ["enhancement", "needs-triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Suggest an enhancement using synthetic/fictional examples only.
+        Check [CONTRIBUTING.md](https://github.com/Pooria82/linkedin-talent-discovery/blob/main/CONTRIBUTING.md) and existing ADRs under `docs/adr/` for architectural boundaries.
+
+  - type: dropdown
+    id: area
+    attributes:
+      label: Area
+      options:
+        - Frontend / UI
+        - Backend / API
+        - Search Engine (SQLite FTS5 / Elasticsearch)
+        - ETL / Data Ingestion (local dev)
+        - Accessibility / Performance
+        - Docker / Nginx / CI
+        - Documentation
+    validations:
+      required: true
+
+  - type: textarea
+    id: problem
+    attributes:
+      label: Problem statement
+      description: What problem or friction does this solve for users or contributors?
+    validations:
+      required: true
+
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed solution
+      description: Describe the desired behavior, UX, or API contract.
+    validations:
+      required: true
+
+  - type: textarea
+    id: acceptance
+    attributes:
+      label: Acceptance criteria
+      placeholder: |
+        - [ ] Behavior works in ...
+        - [ ] Tests cover ...
+        - [ ] Docs updated if needed
+    validations:
+      required: false
+
+  - type: checkboxes
+    id: invariants
+    attributes:
+      label: Compatibility checks
+      options:
+        - label: Compatible with read-only synthetic `DEMO_MODE=true` (or scoped strictly to `DEMO_MODE=false`)
+        - label: Preserves English-only UI, Vanilla CSS tokens, and strict same-origin CSP
+        - label: May require a new ADR in `docs/adr/`
