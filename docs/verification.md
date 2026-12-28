@@ -2,6 +2,8 @@
 
 **READY FOR STAGING** for the reviewed synthetic, single-replica configuration subject to provider preflight and separate authorization. All local P0 checks below passed. No provider account, credits, DNS, registry publication, remote CI run or deployment was used. This records the pre-redesign staging review on `feature/synthetic-staging` based on `1c933312e5c9b424faa8cf9aca13509883f2d54c`. The original clean `develop`, `origin/develop` and `origin/main` matched. See the [pre-change audit](staging-audit.md), [decision](adr/0004-synthetic-demo.md) and [operating procedure](staging.md).
 
+See the [redesign verification](frontend-redesign.md) for the later UI changes, final measurements and current browser tests.
+
 ## Acceptance record
 
 | Priority | Check | Evidence |

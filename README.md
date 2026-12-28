@@ -2,7 +2,7 @@
 
 An independent React and FastAPI demonstration of candidate search. The default application serves 300 fictional profiles from SQLite FTS5. It has no affiliation with LinkedIn. No account, external search service, or personal dataset is required.
 
-[Staging runbook](docs/staging.md) · [Verification and performance](docs/verification.md) · [Pre-change audit](docs/staging-audit.md) · [Contributing](CONTRIBUTING.md)
+[Staging runbook](docs/staging.md) · [Redesign and final checks](docs/frontend-redesign.md) · [Staging verification](docs/verification.md) · [Pre-change audit](docs/staging-audit.md) · [Contributing](CONTRIBUTING.md)
 
 ## Run the read-only demo
 
@@ -24,8 +24,9 @@ The legacy files under `data/` have unverified provenance. Keep them out of buil
 
 1. Press `/` to focus search. Type `py` and select Python with the arrow keys and Enter. Results update as you type. Escape dismisses suggestions.
 2. Select Python and SQL in Skills to require both. Pick a company or country. Remove individual chips or clear filters while keeping the query.
-3. Switch between cards and table, sort by experience, then open a profile. Escape returns focus to the control that opened it.
-4. Save candidates across searches and pages. Compare them in Shortlist and export the selection as CSV or JSON. The results toolbar exports only the current page. Refresh clears the shortlist. Up to eight recent submitted searches stay in the tab's session storage and can be cleared.
+3. Choose list, grid or table view and sort by experience. Select a skill on a result to filter the whole directory. On phones, open Filters to see the current match count as you refine the search.
+4. Open a profile and use Previous or Next to review this page. Escape closes the drawer. Save candidates across searches and pages.
+5. Open Shortlist to compare up to three profiles at a time and see their shared skills. Export the full shortlist as CSV or JSON. The results toolbar exports only the current page. Refresh clears the shortlist. Up to eight recent submitted searches stay in the tab's session storage and can be cleared.
 
 Times in the results are measured by the search engine. They exclude debounce, network and rendering. Treat all names, pay ranges, locations, coordinates and career histories as illustrative.
 
@@ -71,7 +72,7 @@ npm ci
 npm run dev
 ```
 
-Open [the Vite app](http://127.0.0.1:3000). It proxies `/api` to `127.0.0.1:8000`. Use [the test commands](docs/verification.md) for builds, formatting, coverage, browser checks and isolated import testing.
+Open [the Vite app](http://127.0.0.1:3000). It proxies `/api` to `127.0.0.1:8000`. Use the [current test commands](docs/frontend-redesign.md) for builds, formatting, coverage, browser checks and isolated import testing.
 
 ### Private import and Elasticsearch development
 
