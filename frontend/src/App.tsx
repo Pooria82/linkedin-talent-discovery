@@ -1,4 +1,6 @@
 import { Discovery } from './components/layout/Discovery';
+import { useToast } from './components/common/Toast';
+import { BackToTop } from './components/layout/Footer';
 import { Footer } from './components/layout/Footer';
 import { NotFoundPage } from './components/common/NotFoundPage';
 import { Shortcuts } from './components/common/Shortcuts';
@@ -41,7 +43,8 @@ export const App: React.FC = () => {
     setViewMode,
     filters,
     updateFilters,
-    clearAllFilters,
+    clearAllFilters: resetFilters,
+    shareURL,
     response,
     facets,
     isLoading,
@@ -108,15 +111,69 @@ export const App: React.FC = () => {
     return () => window.removeEventListener('keydown', shortcut);
   }, [toggleTheme, missing]);
   const [showFilters, setShowFilters] = useState(false);
+  const notify = useToast();
+  const clearAllFilters = () => {
+    resetFilters();
+    notify({ message: 'Filters cleared', group: 'filters' });
+  };
   const selection = useMemo(
     () => ({
       saved,
-      toggle: (p: ProfileSummary) =>
-        setSaved((prev) =>
-          prev.some((item) => item.id === p.id) ? prev.filter((item) => item.id !== p.id) : [...prev, p],
-        ),
+      toggle: (p: ProfileSummary) => {
+        const index = saved.findIndex((item) => item.id === p.id);
+        const group = 'save-' + p.id;
+        if (index === -1) {
+          // A direct link loads a full detail payload. Retain only comparison fields.
+          const {
+            id,
+            fullName,
+            primaryJobTitle,
+            primaryCompanyName,
+            primaryCompanyIndustry,
+            location,
+            inferredYearsExperience,
+            inferredSalaryRange,
+            skills,
+          } = p;
+          setSaved([
+            ...saved,
+            {
+              id,
+              fullName,
+              primaryJobTitle,
+              primaryCompanyName,
+              primaryCompanyIndustry,
+              location,
+              inferredYearsExperience,
+              inferredSalaryRange,
+              skills,
+            },
+          ]);
+          notify({
+            group,
+            message: 'Candidate saved',
+            action: { name: 'View Shortlist', run: review ? closeLayer : openShortlist },
+          });
+        } else {
+          const removed = saved[index];
+          setSaved(saved.filter((item) => item.id !== p.id));
+          notify({
+            group,
+            message: 'Candidate removed',
+            action: {
+              name: 'Undo',
+              run: () =>
+                setSaved((prev) =>
+                  prev.some((item) => item.id === p.id)
+                    ? prev
+                    : [...prev.slice(0, index), removed, ...prev.slice(index)],
+                ),
+            },
+          });
+        }
+      },
     }),
-    [saved],
+    [saved, notify, openShortlist, review, closeLayer],
   );
   const required = filters.skills ?? noSkills;
   const onSkill = useCallback(
@@ -216,6 +273,7 @@ export const App: React.FC = () => {
               </div>
               <div id="results" tabIndex={-1}>
                 <StatsBar
+                  shareURL={shareURL}
                   response={response}
                   viewMode={viewMode}
                   onViewModeChange={setViewMode}
@@ -290,6 +348,7 @@ export const App: React.FC = () => {
           </div>
         </main>
       )}
+      <BackToTop />
       <Footer
         discover={discover}
         onReview={openShortlist}

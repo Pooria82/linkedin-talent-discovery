@@ -42,8 +42,10 @@
   font-weight: 550;
   padding-left: calc(var(--pad) - 8px);
 }
-.profile-panel .save {
+.profile-panel .copy-link {
   margin-left: auto;
+}
+.profile-panel .save {
   border: 1px solid var(--border-control);
 }
 .profile-panel footer,

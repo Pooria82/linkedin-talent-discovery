@@ -33,3 +33,5 @@ public/**
 !src/components/layout/Discovery.tsx
 
 !src/components/sidebar/SalaryRange.tsx
+
+!src/components/common/Toast.tsx

@@ -20,6 +20,8 @@ import {
   getCleanSkills,
   skillLabel,
 } from '../../utils/formatters';
+import { CopyLink } from '../common/Toast';
+import { profilePath } from '../../routes';
 import { Dialog } from '../common/Dialog';
 import { Position } from './ProfileCard';
 import { Portrait } from './Portrait';
@@ -297,6 +299,7 @@ export function ProfileDrawer({
             <X size={20} />
           </button>
           <span>{demo ? 'Synthetic profile' : 'Candidate profile'}</span>
+          {profile && !current?.missing && <CopyLink profile url={profilePath(id)} />}
           {profile && !current?.missing && <SaveButton selection={selection} profile={profile} />}
         </header>
         {current?.missing ? (

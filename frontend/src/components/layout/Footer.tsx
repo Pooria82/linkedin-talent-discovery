@@ -1,4 +1,5 @@
-import { Keyboard, ArrowUpRight } from 'lucide-react';
+import { useState, useEffect } from 'react';
+import { ArrowUp, Keyboard, ArrowUpRight } from 'lucide-react';
 import type { Discover } from './Discovery';
 interface Props {
   demo: boolean;
@@ -56,5 +57,34 @@ export function Footer({ demo, online, discover, onReview, about, shortcuts }: P
         </div>
       </div>
     </footer>
+  );
+}
+
+export function BackToTop() {
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    function update() {
+      setVisible(window.scrollY > 450);
+    }
+    update();
+    window.addEventListener('scroll', update, { passive: true });
+    return () => window.removeEventListener('scroll', update);
+  }, []);
+  if (!visible) return null;
+  return (
+    <button
+      type="button"
+      className="back-top btn-primary"
+      aria-label="Back to top"
+      onClick={() => {
+        document.querySelector<HTMLElement>('.brand')?.focus({ preventScroll: true });
+        window.scrollTo({
+          top: 0,
+          behavior: matchMedia('(prefers-reduced-motion:no-preference)').matches ? 'smooth' : 'instant',
+        });
+      }}
+    >
+      <ArrowUp size={19} />
+    </button>
   );
 }

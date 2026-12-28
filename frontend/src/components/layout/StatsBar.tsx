@@ -1,3 +1,4 @@
+import { useToast, CopyLink } from '../common/Toast';
 import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
 import {
   ArrowDownWideNarrow,
@@ -14,6 +15,7 @@ import type { SearchResponse, ViewMode } from '../../types';
 import { exportToCSV, exportToJSON } from '../../utils/export';
 
 interface Props {
+  shareURL: string;
   response: SearchResponse | null;
   viewMode: ViewMode;
   onViewModeChange: (view: ViewMode) => void;
@@ -23,6 +25,7 @@ interface Props {
   databaseOnly: boolean;
 }
 function DownloadPage({ response, disabled }: { response: SearchResponse | null; disabled: boolean }) {
+  const notify = useToast();
   const ref = useRef<HTMLDivElement>(null);
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -70,6 +73,7 @@ function DownloadPage({ response, disabled }: { response: SearchResponse | null;
             aria-label="CSV"
             onClick={() => {
               exportToCSV(response.data);
+              notify({ message: 'CSV download started' });
               close();
             }}
           >
@@ -82,6 +86,7 @@ function DownloadPage({ response, disabled }: { response: SearchResponse | null;
             aria-label="JSON"
             onClick={() => {
               exportToJSON(response.data);
+              notify({ message: 'JSON download started' });
               close();
             }}
           >
@@ -99,6 +104,7 @@ const modes = [
   ['table', 'Table', Table2],
 ] as const;
 export function StatsBar({
+  shareURL,
   response,
   viewMode,
   onViewModeChange,
@@ -161,6 +167,7 @@ export function StatsBar({
             </button>
           ))}
         </fieldset>
+        <CopyLink url={shareURL} disabled={isLoading} />
         <DownloadPage response={response} disabled={isLoading || !response?.data.length} />
       </div>
     </div>

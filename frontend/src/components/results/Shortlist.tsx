@@ -9,6 +9,7 @@ import {
   getCleanSkills,
   skillLabel,
 } from '../../utils/formatters';
+import { useToast } from '../common/Toast';
 import { Dialog } from '../common/Dialog';
 import type { Selection } from './SaveButton';
 import { Portrait } from './Portrait';
@@ -33,6 +34,7 @@ export function Shortlist({
   onClose: () => void;
   onSelect: (p: ProfileSummary) => void;
 }) {
+  const notify = useToast();
   const [group, setGroup] = useState(0);
   const close = useRef<HTMLButtonElement>(null);
   const groups = Math.ceil(saved.length / groupSize);
@@ -159,7 +161,10 @@ export function Shortlist({
               <button
                 type="button"
                 className="btn-secondary"
-                onClick={() => exportToCSV(saved, 'shortlist.csv')}
+                onClick={() => {
+                  exportToCSV(saved, 'shortlist.csv');
+                  notify({ message: 'CSV download started' });
+                }}
               >
                 <FileSpreadsheet size={16} />
                 Export CSV
@@ -167,7 +172,10 @@ export function Shortlist({
               <button
                 type="button"
                 className="btn-secondary"
-                onClick={() => exportToJSON(saved, 'shortlist.json')}
+                onClick={() => {
+                  exportToJSON(saved, 'shortlist.json');
+                  notify({ message: 'JSON download started' });
+                }}
               >
                 <FileJson size={16} />
                 Export JSON

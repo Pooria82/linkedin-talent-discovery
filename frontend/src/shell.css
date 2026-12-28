@@ -312,3 +312,127 @@
     gap: 10px;
   }
 }
+
+.notices {
+  position: fixed;
+  z-index: 12;
+  display: grid;
+  gap: 7px;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  width: min(370px, calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  pointer-events: none;
+}
+dialog .notices {
+  bottom: calc(80px + env(safe-area-inset-bottom));
+}
+.toast {
+  min-inline-size: 0;
+  pointer-events: auto;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  padding: 4px 5px 4px 14px;
+  border: 1px solid var(--border-control);
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 52px;
+  font-weight: 550;
+  font-size: 13px;
+  border-radius: 12px;
+  box-shadow: var(--shadow-lg);
+}
+.toast > svg {
+  color: var(--badge-emerald-text);
+  flex-shrink: 0;
+}
+.notices .toast > div {
+  flex: 1;
+  min-width: 0;
+}
+.toast input {
+  display: block;
+  width: 100%;
+  background: var(--bg-tertiary);
+  border: 1px solid var(--control);
+  padding: 8px;
+  margin-block: 5px;
+  border-radius: 6px;
+}
+.notices .toast button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 38px;
+  min-width: 35px;
+  border-radius: 7px;
+}
+.toast-action {
+  font-weight: 680;
+  color: var(--accent-primary);
+  padding-inline: 6px;
+}
+.notices .toast button:hover {
+  background: var(--bg-tertiary);
+}
+.back-top {
+  display: grid;
+  place-items: center;
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(20px, env(safe-area-inset-bottom));
+  border-radius: 50%;
+  width: 46px;
+  height: 46px;
+  box-shadow: var(--shadow-lg);
+  z-index: 5;
+}
+.copy-link {
+  font-size: 13px;
+  padding-inline: 11px;
+}
+@media (max-width: 1210px) {
+  .controls .copy-link {
+    padding-inline: 0;
+    width: 42px;
+  }
+  .copy-link span {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr auto auto;
+  }
+  .sort {
+    grid-column: 1/-1;
+  }
+  .sort select {
+    min-width: 100%;
+    padding-inline: 12px 32px;
+  }
+  .controls .views {
+    margin: 0;
+    width: max-content;
+  }
+  .views button {
+    width: 44px;
+  }
+  .profile-panel header .save span {
+    display: none;
+  }
+  .toast {
+    font-size: 12px;
+    gap: 4px;
+  }
+  .toast > svg {
+    display: none;
+  }
+}
+@media (max-height: 500px) {
+  .notices {
+    max-height: 36dvh;
+    overflow: auto;
+  }
+}

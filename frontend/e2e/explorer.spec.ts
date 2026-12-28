@@ -781,3 +781,65 @@ test('salary checks both bounds, excludes over-budget salaries and supports undo
   await button(page, 'Use dark mode').click();
   await audit(page);
 });
+
+test('share links omit unrelated data, support manual copy and remain usable in a modal', async ({
+  page,
+  context,
+}) => {
+  await context.addInitScript(() => {
+    let text = '';
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: {
+        writeText: async (value: string) => {
+          text = value;
+        },
+        readText: async () => text,
+      },
+    });
+  });
+  await page.goto('/?skills=python&view=grid&ignored=abc');
+  await total(page, 121);
+  await button(page, 'Share search').click();
+  const clipboard = () => page.evaluate(() => navigator.clipboard.readText());
+  await expect(page.getByText('Search link copied')).toBeVisible();
+  expect(await clipboard()).toBe('http://127.0.0.1:14301/?skills=python&view=grid');
+  await button(page, 'View profile Aven Valewisp').click();
+  await button(page, 'Copy profile link').click();
+  await expect(page.getByRole('dialog').getByText('Profile link copied')).toBeVisible();
+  expect(await clipboard()).toBe('http://127.0.0.1:14301/profiles/demo-001');
+  await button(page, 'Dismiss notification').click();
+  await page.evaluate(() => Object.defineProperty(navigator, 'clipboard', { value: undefined }));
+  await button(page, 'Copy profile link').click();
+  await expect(page.getByLabel('Link to copy')).toHaveValue('http://127.0.0.1:14301/profiles/demo-001');
+  await page.keyboard.press('Escape');
+  await expect(page.getByLabel('Link to copy')).toHaveCount(0);
+});
+test('saved and removed notifications, restore order, page download feedback and scroll recovery', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await total(page, 300);
+  await button(page, 'Save Aven Valewisp').click();
+  await expect(page.locator('[aria-live=polite].notices')).toContainText('Candidate saved');
+  await button(page, 'View Shortlist').click();
+  await button(page, 'Remove Aven Valewisp').click();
+  await expect(page.getByText('Candidate removed')).toBeVisible();
+  await button(page, 'Undo').click();
+  await expect(button(page, 'Remove Aven Valewisp')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await button(page, 'Python + SQL').click();
+  await total(page, 72);
+  await button(page, 'Clear filters').click();
+  await expect(page.getByText('Filters cleared')).toBeVisible();
+  await total(page, 300);
+  await button(page, 'Export page').click();
+  await button(page, 'JSON').click();
+  await expect(page.getByText('JSON download started')).toBeVisible();
+  await button(page, 'Dismiss notification').first().click();
+  await button(page, 'Dismiss notification').click();
+  await page.evaluate(() => window.scrollTo(0, 800));
+  await button(page, 'Back to top').click();
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
+  await expect(page.locator('.brand')).toBeFocused();
+});
