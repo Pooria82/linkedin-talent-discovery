@@ -1,180 +1,105 @@
-import { useState, useEffect, useCallback, useRef } from 'react';
-import { FacetsResponse, ProfileSummary, SearchResponse } from '../types';
-import { fetchFacets, fetchHealth, searchProfiles, SearchParams } from '../api/client';
-import { useDebounce } from './useDebounce';
+import { useState, useEffect, useCallback } from 'react';
+import type { SearchResponse } from '../types';
+import { fetchHealth, searchProfiles } from '../api/client';
+import { useWorkspace } from './useWorkspace';
 
 export const useSearch = () => {
-  const [query, setQuery] = useState('');
-  const debouncedQuery = useDebounce(query, 300);
-
+  const workspace = useWorkspace();
+  const { debouncedQuery, query, filters, missing, updateFilters } = workspace;
+  const [apiOnline, setOnline] = useState<boolean | null>(null);
   const [engine, setEngine] = useState<'elasticsearch' | 'database'>('database');
-  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
-
-  const [filters, setFilters] = useState<SearchParams>({
-    page: 1,
-    limit: 20,
-    sortBy: 'relevance',
-  });
-
   const [response, setResponse] = useState<SearchResponse | null>(null);
-  const [facets, setFacets] = useState<FacetsResponse['facets'] | undefined>(undefined);
+  const [retry, setRetry] = useState(0);
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  const [isHealthy, setIsHealthy] = useState(true);
+  const [capabilities, setCapabilities] = useState({
+    demo: false,
+    ingest: false,
+    disabled: false,
+    allowContacts: false,
+  });
   const [isElasticHealthy, setIsElasticHealthy] = useState(false);
 
-  const [selectedProfile, setSelectedProfile] = useState<ProfileSummary | null>(null);
-  const [isDrawerOpen, setIsDrawerOpen] = useState(false);
+  const refetch = useCallback(() => setRetry((n) => n + 1), []);
 
-  const abortControllerRef = useRef<AbortController | null>(null);
-
-  // Check health on mount
+  // biome-ignore lint/correctness/useExhaustiveDependencies: retry is a manual refresh trigger.
   useEffect(() => {
-    fetchHealth()
-      .then((res) => {
-        setIsHealthy(res.status === 'healthy' || res.status === 'degraded');
-        setIsElasticHealthy(res.services?.elasticsearch?.status === 'healthy');
-      })
-      .catch(() => {
-        setIsHealthy(false);
-        setIsElasticHealthy(false);
-      });
-  }, []);
-
-  // Fetch search results whenever debouncedQuery, filters, or engine change
-  const executeSearch = useCallback(async () => {
-    // Abort previous in-flight request
-    if (abortControllerRef.current) {
-      abortControllerRef.current.abort();
-    }
-
     const controller = new AbortController();
-    abortControllerRef.current = controller;
+    const check = () =>
+      fetchHealth(controller.signal)
+        .then(({ services }) => {
+          if (controller.signal.aborted) return;
+          setOnline(true);
+          setCapabilities({
+            demo: services.demo === true,
+            allowContacts: services.demo === false,
+            ingest: services.ingest === true,
+            disabled: services.elasticsearch?.status === 'disabled',
+          });
+          setIsElasticHealthy(services.elasticsearch?.status === 'healthy');
+        })
+        .catch(() => {
+          if (!controller.signal.aborted) {
+            setIsElasticHealthy(false);
+            setOnline(false);
+          }
+        });
+    void check();
+    const offline = () => setOnline(false);
+    window.addEventListener('offline', offline);
+    window.addEventListener('online', check);
+    window.addEventListener('focus', check);
+    return () => {
+      controller.abort();
+      window.removeEventListener('online', check);
+      window.removeEventListener('offline', offline);
+      window.removeEventListener('focus', check);
+    };
+  }, [retry]);
 
+  // biome-ignore lint/correctness/useExhaustiveDependencies: retry is a manual refresh trigger.
+  useEffect(() => {
+    if (missing) {
+      setIsLoading(false);
+      return;
+    }
+    const controller = new AbortController();
     setIsLoading(true);
     setError(null);
-
-    const activeParams: SearchParams = {
-      ...filters,
-      q: debouncedQuery,
-    };
-
-    try {
-      // Parallelize search profiles and facet aggregation
-      const [searchRes, facetsRes] = await Promise.allSettled([
-        searchProfiles(activeParams, engine, controller.signal),
-        fetchFacets(activeParams, engine, controller.signal),
-      ]);
-
-      // If aborted while in flight, discard results and do not touch state
-      if (controller.signal.aborted) {
-        return;
-      }
-
-      if (searchRes.status === 'fulfilled') {
-        setResponse(searchRes.value);
-        setError(null);
-      } else {
-        const isAbort =
-          searchRes.reason?.name === 'AbortError' ||
-          searchRes.reason?.message?.includes('aborted');
-        if (!isAbort) {
-          setError(searchRes.reason?.message || 'Search execution failed');
-        }
-      }
-
-      if (facetsRes.status === 'fulfilled') {
-        setFacets(facetsRes.value.facets);
-      }
-    } catch (err: any) {
-      if (!controller.signal.aborted && err.name !== 'AbortError') {
-        setError(err.message || 'Unable to connect to search service');
-      }
-    } finally {
-      if (!controller.signal.aborted) {
-        setIsLoading(false);
-      }
-    }
-  }, [debouncedQuery, filters, engine]);
-
-  // Reset page to 1 when search query changes
-  useEffect(() => {
-    setFilters((prev) => (prev.page === 1 ? prev : { ...prev, page: 1 }));
-  }, [debouncedQuery]);
-
-  useEffect(() => {
-    executeSearch();
-  }, [executeSearch]);
-
-  const updateFilters = useCallback((newFilters: Partial<SearchParams>) => {
-    setFilters((prev) => ({
-      ...prev,
-      ...newFilters,
-    }));
-  }, []);
-
-  const clearAllFilters = useCallback(() => {
-    setQuery('');
-    setFilters({
-      page: 1,
-      limit: 20,
-      sortBy: 'relevance',
-      skills: [],
-      jobTitle: undefined,
-      company: undefined,
-      industry: undefined,
-      country: undefined,
-      minExperience: undefined,
-      maxExperience: undefined,
-    });
-  }, []);
-
-  const handlePageChange = useCallback((page: number) => {
-    setFilters((prev) => ({ ...prev, page }));
-    window.scrollTo({ top: 0, behavior: 'smooth' });
-  }, []);
-
-  const handleLimitChange = useCallback((limit: number) => {
-    setFilters((prev) => ({ ...prev, limit, page: 1 }));
-  }, []);
-
-  const handleSortChange = useCallback((sortBy: any) => {
-    setFilters((prev) => ({ ...prev, sortBy, page: 1 }));
-  }, []);
-
-  const selectProfile = useCallback((profile: ProfileSummary | null) => {
-    setSelectedProfile(profile);
-    setIsDrawerOpen(!!profile);
-  }, []);
-
-  const closeDrawer = useCallback(() => {
-    setIsDrawerOpen(false);
-  }, []);
+    searchProfiles({ ...filters, q: debouncedQuery }, engine, controller.signal)
+      .then((data) => {
+        if (controller.signal.aborted) return;
+        if (!Array.isArray(data.data) || !data.pagination || !data.meta)
+          throw new Error('Invalid search response. Please retry.');
+        if (filters.page > Math.max(1, data.pagination.totalPages)) updateFilters({ page: 1 }, true);
+        else setResponse(data);
+      })
+      .catch((err: unknown) => {
+        if (controller.signal.aborted) return;
+        setResponse(null);
+        setError(
+          err instanceof Error && err.name === 'Error'
+            ? err.message
+            : 'Could not load results. Check your connection and try again.',
+        );
+      })
+      .finally(() => {
+        if (!controller.signal.aborted) setIsLoading(false);
+      });
+    return () => controller.abort();
+  }, [debouncedQuery, filters, engine, retry, missing, updateFilters]);
 
   return {
-    query,
-    setQuery,
-    debouncedQuery,
+    ...workspace,
     engine,
     setEngine,
-    viewMode,
-    setViewMode,
-    filters,
-    updateFilters,
-    clearAllFilters,
+    apiOnline,
     response,
-    facets,
-    isLoading,
+    facets: response?.facets,
+    isLoading: isLoading || query !== debouncedQuery,
     error,
-    isHealthy,
+    capabilities,
     isElasticHealthy,
-    selectedProfile,
-    isDrawerOpen,
-    selectProfile,
-    closeDrawer,
-    handlePageChange,
-    handleLimitChange,
-    handleSortChange,
-    refetch: executeSearch,
+    refetch,
   };
 };

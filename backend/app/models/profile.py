@@ -145,6 +145,7 @@ class SearchExecutionMeta(BaseModel):
     engine: str
     execution_time_ms: float = Field(..., alias="executionTimeMs")
     fallback_used: bool = Field(False, alias="fallbackUsed")
+    synthetic: bool = False
 
 
 class FacetBucket(BaseModel):
@@ -162,7 +163,6 @@ class FacetsData(BaseModel):
     experience_tiers: List[FacetBucket] = Field(default_factory=list, alias="experienceTiers")
     job_titles: List[FacetBucket] = Field(default_factory=list, alias="jobTitles")
     companies: List[FacetBucket] = Field(default_factory=list)
-
 
 
 class SearchResponse(BaseModel):
@@ -237,4 +237,3 @@ class AutocompleteSuggestion(BaseModel):
     text: str = Field(..., description="Suggested keyword, name, job title, company, or skill")
     category: str = Field(..., description="Entity category: People, Job Titles, Companies, or Skills")
     id: Optional[str] = Field(None, description="Matching profile identifier if applicable")
-

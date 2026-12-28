@@ -99,3 +99,10 @@ Desktop.ini
 
 
 .agents/
+backend/synthetic.json
+frontend/test-results/
+frontend/playwright-report/
+output/playwright/
+.ruff_cache/
+*.db-wal
+*.db-shm

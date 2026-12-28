@@ -1,0 +1,433 @@
+.profile-panel,
+.shortlist {
+  --pad: clamp(16px, 3vw, 30px);
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+.profile-panel {
+  height: 100%;
+}
+.profile-panel header,
+.profile-panel footer,
+.shortlist header,
+.shortlist footer,
+.compare-bar,
+.comparison-head,
+.person,
+.place,
+.period,
+.profile-content h3,
+.detail-error,
+.contacts,
+.contacts a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.profile-panel header,
+.profile-panel footer,
+.shortlist header,
+.shortlist footer {
+  padding: 12px var(--pad);
+  flex: none;
+}
+.profile-panel header,
+.shortlist header {
+  border-bottom: 1px solid var(--border-subtle);
+}
+.profile-panel header {
+  font-size: 14px;
+  color: var(--text-secondary);
+  font-weight: 550;
+  padding-left: calc(var(--pad) - 8px);
+}
+.profile-panel .copy-link {
+  margin-left: auto;
+}
+.profile-panel .save {
+  border: 1px solid var(--border-control);
+}
+.profile-panel footer,
+.shortlist footer {
+  border-top: 1px solid var(--border-subtle);
+  justify-content: space-between;
+  padding-bottom: max(env(safe-area-inset-bottom), 14px);
+}
+.profile-panel footer {
+  text-align: center;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.35;
+  font-variant-numeric: tabular-nums;
+}
+.profile-panel small {
+  display: block;
+  color: var(--text-muted);
+  font-size: 12px;
+  font-weight: 450;
+}
+.profile-panel footer button {
+  min-width: 116px;
+  min-height: 42px;
+}
+.profile-panel footer button[aria-disabled='true'] {
+  cursor: default;
+  background: var(--bg-tertiary);
+  border-color: transparent;
+  color: var(--text-muted);
+}
+.profile-content,
+.comparison-body {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  min-height: 0;
+  padding: var(--pad);
+}
+.profile-content {
+  flex: 1;
+}
+.person {
+  gap: 18px;
+}
+.person h2 {
+  font-size: 27px;
+  letter-spacing: -0.04em;
+}
+.person .portrait {
+  width: 76px;
+  height: 76px;
+}
+.person .position {
+  font-size: 15px;
+}
+.place {
+  margin-top: 5px;
+  font-size: 13px;
+  color: var(--text-secondary);
+  gap: 6px;
+}
+.essentials {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 26px;
+  background: var(--bg-primary);
+  padding: 16px 18px;
+  margin: 22px 0 0;
+  border-radius: 10px;
+}
+.essentials div {
+  flex: auto;
+}
+.essentials dt,
+.comparisons dt,
+.comparisons h4 {
+  font-size: 12.5px;
+  font-weight: 500;
+  line-height: 1.5;
+  letter-spacing: 0;
+  color: var(--text-muted);
+  margin-bottom: 3px;
+}
+.essentials dd {
+  font-size: 14px;
+  font-weight: 620;
+}
+.profile-content section {
+  margin-top: 24px;
+}
+.profile-content h3,
+.blank-list h3 {
+  font-size: 17px;
+  margin-bottom: 10px;
+}
+.profile-content :where(h3) span {
+  color: var(--text-muted);
+  font-size: 14px;
+  font-weight: 500;
+}
+.profile-content p,
+.school,
+.history {
+  color: var(--text-secondary);
+  font-size: 14px;
+  line-height: 1.65;
+}
+.profile-content p {
+  white-space: pre-line;
+}
+.profile-content p[role='status'] {
+  margin-block: 18px;
+}
+.detail-error {
+  color: var(--danger);
+  margin-top: 16px;
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+.history {
+  list-style: none;
+  padding: 6px 0 0 5px;
+}
+.history li {
+  position: relative;
+  padding-left: 24px;
+}
+.history li:not(:last-child) {
+  padding-bottom: 22px;
+}
+.history li::before {
+  content: '';
+  position: absolute;
+  top: 7px;
+  left: 0;
+  width: 10px;
+  height: 10px;
+  border: 2px solid var(--control);
+  border-radius: 50%;
+}
+.history [data-current='true']::before {
+  background: var(--accent-primary);
+  border-color: var(--accent-primary);
+}
+.history li:not(:last-child)::after {
+  content: '';
+  position: absolute;
+  top: 20px;
+  bottom: -4px;
+  left: 4px;
+  width: 2px;
+  background: var(--border-subtle);
+}
+.period {
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 14px;
+  flex-wrap: wrap;
+}
+.period h4 {
+  color: var(--text-primary);
+  font-size: 15px;
+  font-weight: 630;
+  line-height: 1.5;
+}
+.period span {
+  font-size: 13px;
+  color: var(--text-muted);
+}
+.school + .school {
+  margin-top: 12px;
+}
+.contacts {
+  flex-wrap: wrap;
+}
+.contacts a {
+  color: var(--accent-primary);
+}
+.shortlist {
+  max-height: 90dvh;
+}
+.blank-list > svg,
+.shortlist header > svg {
+  color: var(--accent-primary);
+}
+.shortlist header {
+  padding-right: calc(var(--pad) - 8px);
+}
+.shortlist footer {
+  justify-content: end;
+  flex-wrap: wrap;
+}
+.shortlist footer span {
+  margin-right: auto;
+  font-size: 13px;
+  color: var(--text-secondary);
+}
+.compare-bar {
+  padding: 14px var(--pad);
+  justify-content: space-between;
+  color: var(--text-secondary);
+  font-size: 13px;
+}
+.compare-bar .btn-secondary {
+  padding: 6px 10px;
+}
+.comparison-body {
+  padding-top: 2px;
+}
+.comparisons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr));
+  gap: 16px;
+}
+.comparisons article {
+  display: grid;
+  grid-row: span 6;
+  grid-template-rows: subgrid;
+  row-gap: 13px;
+  align-items: start;
+  border: 1px solid var(--border-subtle);
+  border-radius: 10px;
+  padding: 16px;
+}
+.comparison-head {
+  gap: 10px;
+}
+.comparison-head .portrait {
+  width: 37px;
+  height: 37px;
+}
+.comparison-head h3 {
+  font-size: 16px;
+}
+.comparison-head h3 button {
+  font: inherit;
+  text-align: start;
+  color: var(--accent-primary);
+}
+.comparison-head h3 button:hover {
+  text-decoration: underline;
+}
+.comparison-head .btn-ghost {
+  margin-left: auto;
+  margin-right: -8px;
+}
+.comparisons .position {
+  padding-bottom: 13px;
+  border-bottom: 1px solid var(--border-subtle);
+  margin: 0;
+  align-self: stretch;
+}
+.comparisons dd {
+  font-weight: 540;
+}
+.comparisons .shared {
+  background: var(--badge-blue-bg);
+  color: var(--accent-primary);
+}
+.comparison-body .shared-note {
+  margin: 18px 0 0;
+}
+.shared-note strong {
+  color: var(--text-primary);
+  margin-right: 8px;
+}
+.blank-list {
+  padding: 46px var(--pad);
+  text-align: center;
+}
+.blank-list h3 {
+  margin-top: 12px;
+  font-size: 20px;
+}
+.blank-list p {
+  max-width: 330px;
+  margin: 12px auto 24px;
+}
+@media (max-width: 740px) {
+  .comparisons {
+    display: flex;
+    flex-direction: column;
+  }
+  .comparisons article {
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: none;
+    column-gap: 12px;
+  }
+  .comparisons article > :not(dl),
+  .comparisons dl:first-of-type {
+    grid-column: 1/-1;
+  }
+  .comparison-head h3 button {
+    min-height: 38px;
+  }
+  .shortlist footer {
+    justify-content: center;
+  }
+  .shortlist footer span {
+    display: none;
+  }
+}
+@media (max-width: 485px) {
+  .person {
+    gap: 14px;
+  }
+  .person h2 {
+    font-size: 22px;
+  }
+  .person .portrait {
+    width: 55px;
+    height: 55px;
+  }
+  .profile-panel footer button {
+    min-width: 44px;
+    padding-inline: 10px;
+  }
+  .profile-panel footer button span {
+    display: none;
+  }
+  .essentials {
+    gap: 10px 20px;
+  }
+  .shortlist footer button {
+    font-size: 13px;
+    padding: 6px 9px;
+  }
+  .profile-panel header {
+    font-size: 13px;
+    gap: 4px;
+  }
+  .profile-panel .save {
+    font-size: 13px;
+  }
+}
+@media (max-height: 500px) {
+  .shortlist,
+  .review:has(.shortlist) {
+    max-height: 100dvh;
+  }
+  .shortlist header,
+  .shortlist footer,
+  .compare-bar,
+  .profile-panel header,
+  .profile-panel footer {
+    padding-block: 3px;
+  }
+}
+
+.drawer {
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  padding-top: env(safe-area-inset-top);
+}
+.review {
+  max-width: calc(100vw - var(--inset) * 2);
+}
+.profile-panel > .empty {
+  overflow: auto;
+}
+@media (max-width: 365px) {
+  .profile-panel header span {
+    font-size: 12px;
+  }
+  .profile-panel header button {
+    padding-inline: 6px;
+  }
+  .shortlist footer {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .shortlist footer button {
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+}
+@media (max-height: 500px) {
+  .profile-panel footer,
+  .shortlist footer {
+    padding-bottom: max(4px, env(safe-area-inset-bottom));
+  }
+  .blank-list {
+    padding-block: 12px;
+    overflow: auto;
+  }
+}

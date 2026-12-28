@@ -1,0 +1,11 @@
+{
+ "name":"Talent Explorer",
+ "short_name":"Talent Explorer",
+ "description":"Explore fictional candidates by role, skills and experience.",
+ "lang":"en","start_url":"/","scope":"/","display":"standalone",
+ "background_color":"#1b1e36","theme_color":"#1b1e36",
+ "icons":[
+  {"src":"/icon-192.png","sizes":"192x192","type":"image/png"},
+  {"src":"/icon-512.png","sizes":"512x512","type":"image/png"}
+ ]
+}

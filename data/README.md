@@ -1,14 +1,7 @@
-# Datasets Directory
+# Legacy data quarantine
 
-This directory contains candidate profile datasets and sample files for testing, benchmarking, and real-time ingestion:
+The three `candidates_300.*` exports and the files under `samples/` are tracked legacy material. Their provenance and permission for publication have not been established. Treat them as potentially personal. Do not copy them into the demo, CI artifacts, a provider build, tests or public examples.
 
-## Canonical Dataset Files
-- `candidates_300.txt`: The primary canonical dataset containing 300 rich LinkedIn candidate profiles.
-- `candidates_300.json`: The 300 candidate profiles sanitized and formatted into structured JSON.
-- `candidates_300.csv`: The 300 candidate profiles exported in standard CSV format.
+Generate a new fictional fixture from `backend/` with `python app/synthetic.py synthetic.json`. The demo build does this independently. It never needs a mount from this directory.
 
-## Sample Files (`data/samples/`)
-Distinct, realistic sample files provided for each of the 3 supported file formats:
-- `samples/sample_candidates.json`: Clean sample profiles in JSON format (AI Research, Product Design, SRE, Data Engineering, Cybersecurity).
-- `samples/sample_candidates.csv`: Clean sample profiles in CSV format (iOS Engineering, Frontend Architecture, DevRel, Blockchain, Engineering Leadership).
-- `samples/sample_candidates.txt`: Clean sample profiles in TXT resume format (Backend Development, Robotics, Cloud Architecture, Machine Learning, Technical Recruitment).
+The original files and history remain intact. The repository owner should separately verify rights, repository visibility, forks and past releases. Restrict access where appropriate, replace tracked samples with generated fixtures on approval and assess whether historical copies require coordinated removal. Review access logs and rotate any credentials discovered during that investigation. Any history rewrite, public release or access change requires a separate decision.

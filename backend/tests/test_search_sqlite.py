@@ -5,7 +5,6 @@ Verifies schema creation, bulk relational and FTS5 indexing, dynamic parameteriz
 WHERE clause filtering, BM25 ranking, multi-field highlighting, and dynamic facets.
 """
 
-import os
 import sqlite3
 import time
 from typing import List
@@ -188,9 +187,7 @@ class TestSqliteSchemaInitialization:
         assert "education" in tables
         assert "profiles_fts" in tables
 
-    def test_indexes_exist(
-        self, sqlite_service: SqliteSearchService, sqlite_conn: sqlite3.Connection
-    ):
+    def test_indexes_exist(self, sqlite_service: SqliteSearchService, sqlite_conn: sqlite3.Connection):
         cursor = sqlite_conn.cursor()
         cursor.execute("SELECT name FROM sqlite_master WHERE type='index';")
         indexes = {row[0] for row in cursor.fetchall()}
@@ -423,13 +420,8 @@ class TestSqliteFacetsAndAutocomplete:
 class TestSqliteFull300IngestionAndSearch:
     """Integration benchmark testing 300 raw dataset records in SQLite FTS5."""
 
-    def test_index_and_query_full_300_dataset(self, sqlite_service: SqliteSearchService):
-        from pathlib import Path
-        raw_dataset_path = Path(__file__).resolve().parent.parent.parent / "data" / "candidates_300.txt"
-        if not raw_dataset_path.exists():
-            raw_dataset_path = Path(__file__).resolve().parent.parent.parent / "300 user linkedin.txt"
-        if not raw_dataset_path.exists():
-            pytest.skip("candidates_300.txt not found in workspace")
+    def test_index_and_query_full_300_dataset(self, sqlite_service: SqliteSearchService, synthetic_file):
+        raw_dataset_path = synthetic_file
 
         # 1. Parse and sanitize all 300 records
         raw_records, _ = MultiFormatParser().parse(raw_dataset_path)
@@ -459,3 +451,35 @@ class TestSqliteFull300IngestionAndSearch:
         assert search_res.facets is not None
         assert len(search_res.facets.industries) > 0
         assert search_duration_ms < 50.0  # High performance requirement
+
+
+@pytest.mark.parametrize(
+    "query",
+    [
+        "C++",
+        "Node.js",
+        "python -",
+        "react ...",
+        "python + . # _",
+        "AND OR NOT",
+        '"python"',
+        "\u65e5\u672c\u8a9e",
+        "cafe\u0301",
+        "\U0001f680 python",
+    ],
+)
+def test_literal_fts_terms(sqlite_service, query):
+    profiles = [
+        CanonicalProfile(
+            id="demo-test",
+            fullName="Fixture One",
+            location=LocationInfo(formatted="West"),
+            skills=["c++", "node.js", "python", "react", "and or not", "\u65e5\u672c\u8a9e", "caf\u00e9"],
+        ),
+        CanonicalProfile(
+            id="demo-other", fullName="Fixture Two", location=LocationInfo(formatted="East"), skills=["ruby"]
+        ),
+    ]
+    assert sqlite_service.index_profiles(profiles) == (2, 0)
+    result = sqlite_service.search(query=query)
+    assert [row.id for row in result.data] == ["demo-test"]

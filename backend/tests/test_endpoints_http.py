@@ -75,7 +75,9 @@ def seed_test_candidate():
     search_manager.index_profiles([profile], sync_both=True)
     if search_manager.elasticsearch_service.is_healthy():
         try:
-            search_manager.elasticsearch_service.client.indices.refresh(index=search_manager.elasticsearch_service.index_name)
+            search_manager.elasticsearch_service.client.indices.refresh(
+                index=search_manager.elasticsearch_service.index_name
+            )
         except Exception:
             pass
     return profile
@@ -84,6 +86,7 @@ def seed_test_candidate():
 # ==============================================================================
 # 1. Health & Root Endpoints (200 OK)
 # ==============================================================================
+
 
 class TestHealthAndRootEndpoints:
     def test_root_endpoint_returns_200_and_metadata(self):
@@ -110,6 +113,7 @@ class TestHealthAndRootEndpoints:
 # ==============================================================================
 # 2. Success Status Codes (200 OK & 201 Created)
 # ==============================================================================
+
 
 class TestSuccessStatusCodes:
     def test_search_endpoint_returns_200(self):
@@ -240,6 +244,7 @@ class TestSuccessStatusCodes:
 # 3. Client Error Status Codes (400, 404, 413, 415, 422)
 # ==============================================================================
 
+
 class TestClientErrorStatusCodes:
     def test_ingest_empty_file_returns_400_bad_request(self):
         files = {"file": ("empty.csv", io.BytesIO(b""), "text/csv")}
@@ -323,6 +328,7 @@ class TestClientErrorStatusCodes:
 # ==============================================================================
 # 4. Security & Observability Headers & RFC 7807 Compliance
 # ==============================================================================
+
 
 class TestHeadersAndRfcCompliance:
     def test_observability_x_request_id_generated_and_propagated(self):

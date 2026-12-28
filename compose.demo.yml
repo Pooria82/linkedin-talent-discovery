@@ -1,0 +1,47 @@
+# Independent of the optional local Elasticsearch stack.
+services:
+  backend:
+    build: ./backend
+    environment:
+      DEMO_MODE: "true"
+      SEARCH_ENGINE: database
+      DATABASE_URL: sqlite:////app/data/demo.db
+      DEFAULT_DATASET_PATH: /app/synthetic.json
+      BACKEND_CORS_ORIGINS: "[]"
+      LOG_LEVEL: WARNING
+    volumes:
+      - demo-data:/app/data
+    networks: [private]
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 256m
+    cpus: 1
+    restart: "on-failure:3"
+
+  frontend:
+    build:
+      context: ./frontend
+      args:
+        PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://127.0.0.1:14301}
+    depends_on:
+      backend:
+        condition: service_healthy
+    environment:
+      API_UPSTREAM: ${API_UPSTREAM:-backend:8000}
+      MAX_BODY: 1k
+      READ_ONLY: "1"
+    ports:
+      - "127.0.0.1:${DEMO_PORT:-14301}:8080"
+    networks: [private, edge]
+    security_opt: ["no-new-privileges:true"]
+    mem_limit: 64m
+    cpus: 0.5
+    restart: "on-failure:3"
+
+networks:
+  private:
+    internal: true
+  edge:
+volumes:
+  demo-data:

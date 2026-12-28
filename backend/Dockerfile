@@ -1,61 +1,18 @@
-# ==============================================================================
-# Stage 1: Build & Dependency Wheel Cache
-# ==============================================================================
-FROM python:3.12-slim-bookworm AS builder
-
-WORKDIR /build
-
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
-
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    build-essential \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
-
-COPY requirements.txt .
-RUN pip install --upgrade pip && \
-    pip wheel --no-cache-dir --wheel-dir /build/wheels -r requirements.txt
-
-# ==============================================================================
-# Stage 2: Production Minimal Runtime
-# ==============================================================================
-FROM python:3.12-slim-bookworm AS runtime
-
+FROM python:3.12-alpine3.24@sha256:c5ba3deef00c7758561a0f03c26f44f10589263d40e732b8748e0d1f38f6dd89
+RUN apk add --no-cache --upgrade busybox=1.37.0-r35 busybox-binsh=1.37.0-r35 ssl_client=1.37.0-r35 \
+    krb5-libs=1.22.5-r0 sqlite-libs=3.54.1-r1 zlib=1.4-r0
 WORKDIR /app
-
-ENV PYTHONDONTWRITEBYTECODE=1 \
-    PYTHONUNBUFFERED=1 \
-    PIP_NO_CACHE_DIR=1
-
-# Install curl for container healthchecking
-RUN apt-get update && apt-get install -y --no-install-recommends \
-    curl \
-    && rm -rf /var/lib/apt/lists/*
-
-# Security: Dedicated unprivileged system user and group
-RUN groupadd -g 10001 appgroup && \
-    useradd -u 10001 -g appgroup -s /bin/sh -d /app appuser
-
-# Install pre-built wheels from builder stage
-COPY --from=builder /build/wheels /wheels
-COPY requirements.txt .
-RUN pip install --upgrade pip && \
-    pip install --no-cache-dir /wheels/* && \
-    rm -rf /wheels
-
-# Copy application source code
-COPY . .
-
-# Create persistent data directory and assign permissions
-RUN mkdir -p /app/data && chown -R appuser:appgroup /app
-
-USER appuser
-
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1
+COPY runtime.txt .
+# This immutable application never installs packages at runtime.
+RUN python -m pip install --no-cache-dir --upgrade pip==26.3.1 && \
+    python -m pip install --no-cache-dir --only-binary=:all: -r runtime.txt && \
+    python -m pip check && python -m pip uninstall -y pip && \
+    rm -rf /usr/local/lib/python3.12/ensurepip
+COPY app/ app/
+RUN python app/synthetic.py /app/synthetic.json && mkdir /app/data && chown 10001:10001 /app/data
+USER 10001:10001
 EXPOSE 8000
-
-HEALTHCHECK --interval=15s --timeout=5s --start-period=15s --retries=3 \
-    CMD curl -f http://localhost:8000/api/v1/health || exit 1
-
-CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]
+HEALTHCHECK --interval=15s --timeout=4s --start-period=10s --retries=3 \
+    CMD ["python","-c","import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/api/v1/ready', timeout=3)"]
+CMD ["uvicorn","app.main:app","--host","0.0.0.0","--port","8000","--no-proxy-headers","--no-access-log","--limit-concurrency","24","--timeout-keep-alive","5"]

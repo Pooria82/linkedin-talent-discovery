@@ -31,6 +31,7 @@ logger = logging.getLogger(__name__)
 
 class SearchEngineType(str, Enum):
     """Supported search engine backend types."""
+
     ELASTICSEARCH = "elasticsearch"
     DATABASE = "database"
     AUTO = "auto"
@@ -47,8 +48,17 @@ class SearchStrategyManager(BaseSearchEngine):
         elasticsearch_service: Optional[ElasticsearchService] = None,
         sqlite_service: Optional[SqliteSearchService] = None,
     ) -> None:
-        self.elasticsearch_service = elasticsearch_service or ElasticsearchService()
+        self._elastic = elasticsearch_service
         self.sqlite_service = sqlite_service or SqliteSearchService()
+
+    @property
+    def elasticsearch_service(self) -> ElasticsearchService:
+        """Database mode must never construct or contact an Elasticsearch client."""
+        if settings.SEARCH_ENGINE == "database":
+            raise RuntimeError("Elasticsearch disabled")
+        if self._elastic is None:
+            self._elastic = ElasticsearchService()
+        return self._elastic
 
     @staticmethod
     def normalize_engine_name(name: Optional[str]) -> Optional[SearchEngineType]:
@@ -91,7 +101,7 @@ class SearchStrategyManager(BaseSearchEngine):
             target_type = self.normalize_engine_name(settings.SEARCH_ENGINE) or SearchEngineType.ELASTICSEARCH
 
         # 2. Database engine requested explicitly
-        if target_type == SearchEngineType.DATABASE:
+        if settings.SEARCH_ENGINE == "database" or target_type == SearchEngineType.DATABASE:
             return self.sqlite_service, SearchEngineType.DATABASE, False
 
         # 3. Elasticsearch requested or auto mode
@@ -103,6 +113,7 @@ class SearchStrategyManager(BaseSearchEngine):
         # 4. Fallback condition: Elasticsearch is requested but unhealthy
         if allow_fallback:
             from app.core.telemetry import telemetry
+
             telemetry.record_failover()
             logger.warning(
                 "Elasticsearch engine is unreachable. Gracefully falling back to SQLite database engine.",
@@ -118,6 +129,8 @@ class SearchStrategyManager(BaseSearchEngine):
 
     def is_healthy(self, engine: Optional[str] = None) -> bool:
         """Check health of the resolved or specified engine."""
+        if settings.SEARCH_ENGINE == "database":
+            return self.sqlite_service.is_healthy()
         if engine:
             target_type = self.normalize_engine_name(engine)
             if target_type == SearchEngineType.DATABASE:
@@ -131,7 +144,7 @@ class SearchStrategyManager(BaseSearchEngine):
         """Ensure search indexes/schemas exist in either the specified or both engines."""
         target_type = self.normalize_engine_name(engine)
 
-        if target_type == SearchEngineType.DATABASE:
+        if settings.SEARCH_ENGINE == "database" or target_type == SearchEngineType.DATABASE:
             return self.sqlite_service.create_index_if_not_exists()
         if target_type == SearchEngineType.ELASTICSEARCH:
             return self.elasticsearch_service.create_index_if_not_exists()
@@ -158,6 +171,8 @@ class SearchStrategyManager(BaseSearchEngine):
 
         target_type = self.normalize_engine_name(engine)
 
+        if settings.SEARCH_ENGINE == "database":
+            return self.sqlite_service.index_profiles(profiles)
         if not sync_both and target_type:
             if target_type == SearchEngineType.DATABASE:
                 return self.sqlite_service.index_profiles(profiles)
@@ -256,7 +271,7 @@ class SearchStrategyManager(BaseSearchEngine):
             allow_fallback=True,
         )
         profile = resolved_engine.get_profile(profile_id)
-        if profile is None and resolved_engine is self.elasticsearch_service:
+        if profile is None and resolved_engine is not self.sqlite_service:
             profile = self.sqlite_service.get_profile(profile_id)
         return profile
 
@@ -267,7 +282,7 @@ class SearchStrategyManager(BaseSearchEngine):
             allow_fallback=True,
         )
         count = resolved_engine.count_profiles()
-        if count == 0 and resolved_engine is self.elasticsearch_service:
+        if count == 0 and resolved_engine is not self.sqlite_service:
             count = self.sqlite_service.count_profiles()
         return count
 

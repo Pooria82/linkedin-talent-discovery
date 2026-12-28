@@ -1,4 +1,4 @@
-import { ProfileSummary } from '../types';
+import type { ProfileSummary } from '../types';
 
 /**
  * Trigger browser file download from a Blob
@@ -20,7 +20,7 @@ function downloadBlob(blob: Blob, filename: string) {
 export function exportToJSON(profiles: ProfileSummary[], customName?: string) {
   if (!profiles || profiles.length === 0) return;
   const timestamp = new Date().toISOString().slice(0, 10);
-  const filename = customName || `linkedin_talent_export_${timestamp}.json`;
+  const filename = customName || `talent_page_${timestamp}.json`;
   const exportPayload = {
     exportedAt: new Date().toISOString(),
     totalExported: profiles.length,
@@ -44,10 +44,10 @@ export function exportToJSON(profiles: ProfileSummary[], customName?: string) {
 /**
  * Clean and escape value for RFC 4180 CSV compliance
  */
-function escapeCSVValue(val: any): string {
+export function escapeCSVValue(val: unknown): string {
   if (val === null || val === undefined) return '""';
   const str = String(val).replace(/"/g, '""');
-  return `"${str}"`;
+  return `"${/^\s*[=+@-]|^[\t\r\n]/.test(str) ? "'" + str : str}"`;
 }
 
 /**
@@ -56,7 +56,7 @@ function escapeCSVValue(val: any): string {
 export function exportToCSV(profiles: ProfileSummary[], customName?: string) {
   if (!profiles || profiles.length === 0) return;
   const timestamp = new Date().toISOString().slice(0, 10);
-  const filename = customName || `linkedin_talent_export_${timestamp}.csv`;
+  const filename = customName || `talent_page_${timestamp}.csv`;
 
   const headers = [
     'Candidate ID',
@@ -77,7 +77,11 @@ export function exportToCSV(profiles: ProfileSummary[], customName?: string) {
     escapeCSVValue(p.primaryCompanyName || ''),
     escapeCSVValue(p.primaryCompanyIndustry || ''),
     escapeCSVValue(p.location?.formatted || ''),
-    escapeCSVValue(p.inferredYearsExperience !== undefined && p.inferredYearsExperience !== null ? p.inferredYearsExperience : ''),
+    escapeCSVValue(
+      p.inferredYearsExperience !== undefined && p.inferredYearsExperience !== null
+        ? p.inferredYearsExperience
+        : '',
+    ),
     escapeCSVValue(p.inferredSalaryRange || ''),
     escapeCSVValue((p.skills || []).join('; ')),
   ]);

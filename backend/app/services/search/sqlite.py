@@ -16,7 +16,9 @@ import json
 import logging
 import math
 import os
+from pathlib import Path
 import re
+import unicodedata
 import sqlite3
 import time
 from typing import Any, Dict, Generator, List, Optional, Tuple
@@ -30,6 +32,7 @@ from app.models.profile import (
     FacetsResponse,
     PaginationMeta,
     ProfileSummaryResponse,
+    LocationInfo,
     SearchExecutionMeta,
     SearchResponse,
 )
@@ -51,6 +54,7 @@ class SqliteSearchService(BaseSearchEngine):
         connection: Optional[sqlite3.Connection] = None,
     ) -> None:
         self._custom_conn = connection
+        self.read_only = False
 
         if db_path:
             self.db_path = db_path
@@ -74,17 +78,20 @@ class SqliteSearchService(BaseSearchEngine):
             return
 
         conn = sqlite3.connect(
-            self.db_path,
+            Path(self.db_path).resolve().as_uri() + "?mode=ro&immutable=1"
+            if self.read_only
+            else self.db_path,
+            uri=self.read_only,
             check_same_thread=False,
-            timeout=10.0,
+            timeout=3.0,
         )
         conn.row_factory = sqlite3.Row
         try:
             conn.execute("PRAGMA foreign_keys = ON;")
             conn.execute("PRAGMA synchronous = NORMAL;")
             conn.execute("PRAGMA temp_store = MEMORY;")
-            conn.execute("PRAGMA cache_size = -64000;")
-            conn.execute("PRAGMA mmap_size = 268435456;")
+            conn.execute("PRAGMA cache_size = -4096;")
+            conn.execute("PRAGMA mmap_size = 8388608;")
             yield conn
         finally:
             conn.close()
@@ -94,8 +101,9 @@ class SqliteSearchService(BaseSearchEngine):
         try:
             with self.get_connection() as conn:
                 cursor = conn.cursor()
-                cursor.execute("SELECT 1;")
-                return cursor.fetchone() is not None
+                cursor.execute("SELECT count(*) FROM profiles_fts WHERE profiles_fts MATCH 'engineer';")
+                result = cursor.fetchone()
+                return result is not None and (not self.read_only or result[0] > 0)
         except Exception as err:
             logger.debug("SQLite health check failed: %s", err)
             return False
@@ -239,14 +247,18 @@ class SqliteSearchService(BaseSearchEngine):
                         # 4. FTS5 Indexing
                         cursor.execute("DELETE FROM profiles_fts WHERE id = ?;", (profile.id,))
 
-                        exp_texts = " ".join([
-                            f"{e.title or ''} {e.company_name or ''} {e.summary or ''}"
-                            for e in profile.experiences
-                        ])
-                        edu_texts = " ".join([
-                            f"{ed.school_name or ''} {' '.join(ed.degrees or [])} {' '.join(ed.majors or [])} {ed.summary or ''}"
-                            for ed in profile.education
-                        ])
+                        exp_texts = " ".join(
+                            [
+                                f"{e.title or ''} {e.company_name or ''} {e.summary or ''}"
+                                for e in profile.experiences
+                            ]
+                        )
+                        edu_texts = " ".join(
+                            [
+                                f"{ed.school_name or ''} {' '.join(ed.degrees or [])} {' '.join(ed.majors or [])} {ed.summary or ''}"
+                                for ed in profile.education
+                            ]
+                        )
                         skills_text = " ".join(profile.skills or [])
                         search_blob = profile.search_blob or (
                             f"{profile.full_name} {profile.primary_job_title or ''} "
@@ -273,9 +285,11 @@ class SqliteSearchService(BaseSearchEngine):
                             ),
                         )
                         success += 1
-                    except Exception as item_err:
-                        logger.warning("Failed indexing profile '%s': %s", profile.id, item_err)
-                        failed += 1
+                    except Exception:
+                        # Keep relational rows, serialized profiles and FTS in sync.
+                        conn.rollback()
+                        logger.warning("Rolled back profile batch after indexing error")
+                        return 0, len(profiles)
 
                 conn.commit()
                 logger.info("Successfully indexed %d profiles into SQLite (%d failed)", success, failed)
@@ -288,10 +302,10 @@ class SqliteSearchService(BaseSearchEngine):
 
     def _sanitize_fts_query(self, query: str) -> str:
         """Sanitize raw query string into safe prefix-matched FTS5 syntax."""
-        cleaned = re.sub(r'[^\w\s\+\#\.\-]', ' ', query)
-        tokens = [t.strip().replace('"', '') for t in cleaned.split() if t.strip()]
-        if not tokens:
-            return ""
+        # Keep dotted names as phrases. unicode61 treats standalone symbols
+        # as separators, so never require an empty phrase alongside a real term.
+        cleaned = re.sub(r"[^\w\s+#.\-]", " ", unicodedata.normalize("NFC", query))
+        tokens = [word for word in cleaned.split() if any(ch.isalnum() for ch in word)]
         return " ".join(f'"{token}"*' for token in tokens)
 
     def _build_where_clause(
@@ -370,8 +384,16 @@ class SqliteSearchService(BaseSearchEngine):
             params.append(float(salary_max))
 
         # Experience range filters
-        exp_min = filters.get("years_experience_min") if filters.get("years_experience_min") is not None else filters.get("min_experience")
-        exp_max = filters.get("years_experience_max") if filters.get("years_experience_max") is not None else filters.get("max_experience")
+        exp_min = (
+            filters.get("years_experience_min")
+            if filters.get("years_experience_min") is not None
+            else filters.get("min_experience")
+        )
+        exp_max = (
+            filters.get("years_experience_max")
+            if filters.get("years_experience_max") is not None
+            else filters.get("max_experience")
+        )
         if exp_min is not None:
             where_conditions.append("profiles.inferred_years_experience >= ?")
             params.append(float(exp_min))
@@ -387,9 +409,7 @@ class SqliteSearchService(BaseSearchEngine):
             lat_delta = radius_km / 111.0
             lon_delta = radius_km / (111.0 * max(0.1, abs(math.cos(math.radians(lat)))))
 
-            where_conditions.append(
-                "profiles.lat BETWEEN ? AND ? AND profiles.lon BETWEEN ? AND ?"
-            )
+            where_conditions.append("profiles.lat BETWEEN ? AND ? AND profiles.lon BETWEEN ? AND ?")
             params.extend([lat - lat_delta, lat + lat_delta, lon - lon_delta, lon + lon_delta])
 
         where_clause = " WHERE " + " AND ".join(where_conditions) if where_conditions else ""
@@ -432,6 +452,8 @@ class SqliteSearchService(BaseSearchEngine):
             sort_clause = "ORDER BY relevance_rank ASC"
         else:
             sort_clause = "ORDER BY profiles.id ASC"
+
+        sort_clause += ", profiles.id ASC"
 
         # 6. Pagination
         offset = max(0, (page - 1) * limit)
@@ -525,9 +547,9 @@ class SqliteSearchService(BaseSearchEngine):
 
                     hl_skills = row["hl_skills"]
                     if hl_skills and "<mark>" in hl_skills:
-                        matched_skills = [
-                            s.strip() for s in hl_skills.split(" ") if "<mark>" in s
-                        ] or [hl_skills]
+                        matched_skills = [s.strip() for s in hl_skills.split(" ") if "<mark>" in s] or [
+                            hl_skills
+                        ]
                         highlights["skills"] = matched_skills
 
                     hl_summary = row["hl_summary"]
@@ -549,12 +571,14 @@ class SqliteSearchService(BaseSearchEngine):
                     primaryJobTitle=row["primary_job_title"],
                     primaryCompanyName=row["primary_company_name"],
                     primaryCompanyIndustry=row["primary_company_industry"],
-                    location={
-                        "formatted": row["formatted_location"] or "Unknown",
-                        "country": row["country"],
-                        "region": row["region"],
-                        "locality": row["locality"],
-                    },
+                    location=LocationInfo.model_validate(
+                        {
+                            "formatted": row["formatted_location"] or "Unknown",
+                            "country": row["country"],
+                            "region": row["region"],
+                            "locality": row["locality"],
+                        }
+                    ),
                     inferredYearsExperience=row["inferred_years_experience"],
                     inferredSalaryRange=row["inferred_salary_range"],
                     skills=skills_list[:8],
@@ -572,6 +596,7 @@ class SqliteSearchService(BaseSearchEngine):
         exec_ms = round(duration_ms, 2)
 
         from app.core.telemetry import telemetry
+
         telemetry.record_query("database", exec_ms)
 
         logger.info(
@@ -603,6 +628,7 @@ class SqliteSearchService(BaseSearchEngine):
             meta=SearchExecutionMeta(
                 engine="database",
                 executionTimeMs=exec_ms,
+                fallbackUsed=False,
             ),
             facets=facets_data,
         )
@@ -645,9 +671,21 @@ class SqliteSearchService(BaseSearchEngine):
         alternative options and accurate multi-select counts remain visible and stable.
         """
         loc_stop_words = {
-            "united states", "district of columbia", "north america", "europe",
-            "south america", "asia", "africa", "australia", "unknown location",
-            "afghanistan", "israel", "jordan", "canada", "united kingdom", "county",
+            "united states",
+            "district of columbia",
+            "north america",
+            "europe",
+            "south america",
+            "asia",
+            "africa",
+            "australia",
+            "unknown location",
+            "afghanistan",
+            "israel",
+            "jordan",
+            "canada",
+            "united kingdom",
+            "county",
         }
 
         with self.get_connection() as conn:
@@ -670,7 +708,9 @@ class SqliteSearchService(BaseSearchEngine):
             industries = [
                 FacetBucket(key=str(r["facet_key"]).strip().strip("'\""), count=int(r["count"]))
                 for r in cursor.fetchall()
-                if str(r["facet_key"]).strip() and not str(r["facet_key"]).startswith("{") and not str(r["facet_key"]).startswith("[")
+                if str(r["facet_key"]).strip()
+                and not str(r["facet_key"]).startswith("{")
+                and not str(r["facet_key"]).startswith("[")
             ]
 
             # 2. Countries
@@ -690,14 +730,25 @@ class SqliteSearchService(BaseSearchEngine):
             countries = [
                 FacetBucket(key=str(r["facet_key"]).strip().strip("'\""), count=int(r["count"]))
                 for r in cursor.fetchall()
-                if str(r["facet_key"]).strip() and not str(r["facet_key"]).startswith("{") and not str(r["facet_key"]).startswith("[")
+                if str(r["facet_key"]).strip()
+                and not str(r["facet_key"]).startswith("{")
+                and not str(r["facet_key"]).startswith("[")
             ]
 
             # 3. Experience Tiers
             cte_exp, params_exp = self._build_filtered_cte(
                 query,
                 filters,
-                ["experience_tier", "experienceTier", "min_experience", "max_experience", "years_experience_min", "years_experience_max", "minExperience", "maxExperience"],
+                [
+                    "experience_tier",
+                    "experienceTier",
+                    "min_experience",
+                    "max_experience",
+                    "years_experience_min",
+                    "years_experience_max",
+                    "minExperience",
+                    "maxExperience",
+                ],
             )
             cursor.execute(
                 f"""
@@ -734,7 +785,9 @@ class SqliteSearchService(BaseSearchEngine):
             job_levels = [
                 FacetBucket(key=str(r["facet_key"]).strip().strip("'\""), count=int(r["count"]))
                 for r in cursor.fetchall()
-                if str(r["facet_key"]).strip() and not str(r["facet_key"]).startswith("{") and not str(r["facet_key"]).startswith("[")
+                if str(r["facet_key"]).strip()
+                and not str(r["facet_key"]).startswith("{")
+                and not str(r["facet_key"]).startswith("[")
             ]
 
             # 5. Skills
@@ -799,7 +852,9 @@ class SqliteSearchService(BaseSearchEngine):
             job_titles = [
                 FacetBucket(key=str(r["facet_key"]).strip().strip("'\""), count=int(r["count"]))
                 for r in cursor.fetchall()
-                if str(r["facet_key"]).strip() != "[]" and not str(r["facet_key"]).startswith("{") and not str(r["facet_key"]).startswith("[")
+                if str(r["facet_key"]).strip() != "[]"
+                and not str(r["facet_key"]).startswith("{")
+                and not str(r["facet_key"]).startswith("[")
             ]
 
             # 7. Companies
@@ -827,7 +882,9 @@ class SqliteSearchService(BaseSearchEngine):
             companies = [
                 FacetBucket(key=str(r["facet_key"]).strip().strip("'\""), count=int(r["count"]))
                 for r in cursor.fetchall()
-                if str(r["facet_key"]).strip() != "[]" and not str(r["facet_key"]).startswith("{") and not str(r["facet_key"]).startswith("[")
+                if str(r["facet_key"]).strip() != "[]"
+                and not str(r["facet_key"]).startswith("{")
+                and not str(r["facet_key"]).startswith("[")
             ]
 
         return FacetsResponse(
@@ -852,7 +909,7 @@ class SqliteSearchService(BaseSearchEngine):
         if not cleaned:
             return []
 
-        like_param = f"{cleaned}%"
+        like_param = cleaned.replace("!", "!!").replace("%", "!%").replace("_", "!_") + "%"
         suggestions: List[Dict[str, Any]] = []
         seen_texts = set()
 
@@ -861,7 +918,7 @@ class SqliteSearchService(BaseSearchEngine):
 
             # 1. People
             cursor.execute(
-                "SELECT id, full_name FROM profiles WHERE full_name LIKE ? ORDER BY full_name LIMIT ?;",
+                "SELECT id, full_name FROM profiles WHERE full_name LIKE ? ESCAPE '!' ORDER BY full_name LIMIT ?;",
                 (like_param, limit),
             )
             for row in cursor.fetchall():
@@ -873,7 +930,7 @@ class SqliteSearchService(BaseSearchEngine):
             # 2. Job Titles
             if len(suggestions) < limit:
                 cursor.execute(
-                    "SELECT id, primary_job_title FROM profiles WHERE primary_job_title LIKE ? LIMIT ?;",
+                    "SELECT MIN(id) AS id, primary_job_title FROM profiles WHERE primary_job_title LIKE ? ESCAPE '!' GROUP BY primary_job_title ORDER BY primary_job_title LIMIT ?;",
                     (like_param, limit - len(suggestions)),
                 )
                 for row in cursor.fetchall():
@@ -885,7 +942,7 @@ class SqliteSearchService(BaseSearchEngine):
             # 3. Companies
             if len(suggestions) < limit:
                 cursor.execute(
-                    "SELECT id, primary_company_name FROM profiles WHERE primary_company_name LIKE ? LIMIT ?;",
+                    "SELECT MIN(id) AS id, primary_company_name FROM profiles WHERE primary_company_name LIKE ? ESCAPE '!' GROUP BY primary_company_name ORDER BY primary_company_name LIMIT ?;",
                     (like_param, limit - len(suggestions)),
                 )
                 for row in cursor.fetchall():
@@ -898,9 +955,9 @@ class SqliteSearchService(BaseSearchEngine):
             if len(suggestions) < limit:
                 cursor.execute(
                     """
-                    SELECT profiles.id, value FROM profiles, json_each(profiles.skills_json)
-                    WHERE value LIKE ?
-                    LIMIT ?;
+                    SELECT MIN(profiles.id) AS id, value FROM profiles, json_each(profiles.skills_json)
+                    WHERE value LIKE ? ESCAPE '!'
+                    GROUP BY value ORDER BY value LIMIT ?;
                     """,
                     (like_param, limit - len(suggestions)),
                 )
@@ -930,7 +987,9 @@ class SqliteSearchService(BaseSearchEngine):
                 if row and row["profile_json"]:
                     return CanonicalProfile.model_validate_json(row["profile_json"])
         except Exception as err:
-            logger.debug("Failed to retrieve profile '%s' from SQLite: %s", profile_id, err)
+            if self.read_only:
+                raise
+            logger.debug("Failed to retrieve profile from SQLite: %s", err)
 
         return None
 

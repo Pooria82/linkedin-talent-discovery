@@ -5,7 +5,6 @@ Unit and integration tests for MultiFormatParser and ProfileSanitizer.
 import io
 import json
 import time
-from pathlib import Path
 
 import pytest
 
@@ -71,6 +70,7 @@ def sample_broken_txt_content() -> str:
 
 # --- Format Detection Tests ---
 
+
 def test_detect_format_json_array(parser: MultiFormatParser, sample_json_content: str):
     assert parser.detect_format(sample_json_content) == FormatType.JSON
 
@@ -101,6 +101,7 @@ def test_detect_format_extension_fallback(parser: MultiFormatParser):
 
 # --- CSV Parsing Tests ---
 
+
 def test_parse_csv_records(parser: MultiFormatParser, sample_csv_content: str):
     records = parser.parse_csv(sample_csv_content)
     assert len(records) == 2
@@ -113,9 +114,7 @@ def test_parse_csv_records(parser: MultiFormatParser, sample_csv_content: str):
 
 def test_parse_csv_semicolon_delimited(parser: MultiFormatParser):
     semicolon_csv = (
-        "id;full_name;job_title\n"
-        "501;Sarah Connor;Security Specialist\n"
-        "502;John Connor;Field Leader\n"
+        "id;full_name;job_title\n501;Sarah Connor;Security Specialist\n502;John Connor;Field Leader\n"
     )
     records = parser.parse_csv(semicolon_csv)
     assert len(records) == 2
@@ -124,6 +123,7 @@ def test_parse_csv_semicolon_delimited(parser: MultiFormatParser):
 
 
 # --- JSON & JSONL Parsing Tests ---
+
 
 def test_parse_json_array(parser: MultiFormatParser, sample_json_content: str):
     records = parser.parse_json(sample_json_content)
@@ -135,12 +135,14 @@ def test_parse_json_array(parser: MultiFormatParser, sample_json_content: str):
 
 
 def test_parse_json_wrapped_dict(parser: MultiFormatParser):
-    wrapped = json.dumps({
-        "data": [
-            {"id": "601", "full_name": "Neo Anderson", "job_title": "Programmer"},
-            {"id": "602", "full_name": "Trinity", "job_title": "Security Analyst"},
-        ]
-    })
+    wrapped = json.dumps(
+        {
+            "data": [
+                {"id": "601", "full_name": "Neo Anderson", "job_title": "Programmer"},
+                {"id": "602", "full_name": "Trinity", "job_title": "Security Analyst"},
+            ]
+        }
+    )
     records = parser.parse_json(wrapped)
     assert len(records) == 2
     assert records[0]["full_name"] == "Neo Anderson"
@@ -158,6 +160,7 @@ def test_parse_jsonl(parser: MultiFormatParser, sample_jsonl_content: str):
 
 # --- Raw TXT Repair Tests ---
 
+
 def test_parse_txt_broken_lines_cleanup(parser: MultiFormatParser, sample_broken_txt_content: str):
     records = parser.parse_txt(sample_broken_txt_content)
     assert len(records) == 2
@@ -173,6 +176,7 @@ def test_parse_txt_broken_lines_cleanup(parser: MultiFormatParser, sample_broken
 
 
 # --- Unified Parser Entry Point & Streams ---
+
 
 def test_unified_parse_with_bytes(parser: MultiFormatParser, sample_csv_content: str):
     content_bytes = sample_csv_content.encode("utf-8")
@@ -193,6 +197,7 @@ def test_unified_parse_with_stringio(parser: MultiFormatParser, sample_json_cont
 
 
 # --- Sanitizer & CanonicalProfile Transformation Tests ---
+
 
 def test_sanitizer_salary_parsing():
     s_min, s_max = ProfileSanitizer.parse_salary_range("85,000-100,000")
@@ -273,12 +278,9 @@ def test_sanitize_full_profile():
 
 # --- Performance Benchmark ---
 
-def test_performance_benchmark_raw_dataset(parser: MultiFormatParser):
-    dataset_path = Path(__file__).resolve().parent.parent.parent / "data" / "candidates_300.txt"
-    if not dataset_path.exists():
-        dataset_path = Path(__file__).resolve().parent.parent.parent / "300 user linkedin.txt"
-    if not dataset_path.exists():
-        pytest.skip("Raw candidates_300.txt dataset not found")
+
+def test_performance_benchmark_raw_dataset(parser: MultiFormatParser, synthetic_file):
+    dataset_path = synthetic_file
 
     start_time = time.perf_counter()
     records, metrics = parser.parse(dataset_path)

@@ -6,24 +6,21 @@ const MAX_HISTORY_ITEMS = 8;
 export const useSearchHistory = () => {
   const [history, setHistory] = useState<string[]>(() => {
     try {
-      const saved = localStorage.getItem(STORAGE_KEY);
+      const saved = sessionStorage.getItem(STORAGE_KEY);
       if (saved) {
-        return JSON.parse(saved);
+        const data: unknown = JSON.parse(saved);
+        if (Array.isArray(data))
+          return data.filter((v) => typeof v === 'string' && v.length <= 250).slice(0, MAX_HISTORY_ITEMS);
       }
     } catch {
       // Ignore JSON parse errors
     }
-    return [
-      'Senior Python Engineer',
-      'Data Scientist Machine Learning',
-      'Frontend React TypeScript',
-      'Engineering Manager',
-    ];
+    return [];
   });
 
   useEffect(() => {
     try {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(history));
+      sessionStorage.setItem(STORAGE_KEY, JSON.stringify(history));
     } catch {
       // Ignore quota errors
     }
@@ -46,7 +43,7 @@ export const useSearchHistory = () => {
   const clearHistory = useCallback(() => {
     setHistory([]);
     try {
-      localStorage.removeItem(STORAGE_KEY);
+      sessionStorage.removeItem(STORAGE_KEY);
     } catch {
       // Ignore
     }

@@ -1,12 +1,64 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <link rel="icon" type="image/svg+xml" href="/vite.svg" />
-    <title>LinkedIn Talent Search & Discovery Engine</title>
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <meta name="theme-color" media="(prefers-color-scheme: light)" content="#f6f7fa" />
+    <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#11131f" />
+    <script src="/theme-init.js"></script>
+    <style>
+      html {
+        background: #f6f7fa;
+        color: #191e31;
+      }
+      html[data-theme='dark'] {
+        background: #11131f;
+        color: #f4f4fc;
+        color-scheme: dark;
+      }
+      noscript {
+        display: block;
+        font: 18px/1.6 system-ui;
+        max-width: 34rem;
+        margin: 14vh auto;
+        padding: 24px;
+      }
+    </style>
+    <title>Talent Explorer · Instant Candidate Discovery</title>
+    <meta
+      name="description"
+      content="Search 300 fictional candidate profiles by skill, role, experience and salary. Compare your shortlist in this independent, read-only demo."
+    />
+    <link rel="canonical" href="http://127.0.0.1:14301/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Talent Explorer" />
+    <meta property="og:title" content="Talent Explorer · Instant Candidate Discovery" />
+    <meta
+      property="og:description"
+      content="Filter 300 fictional profiles and compare skills, roles and experience in one workspace."
+    />
+    <meta property="og:url" content="http://127.0.0.1:14301/" />
+    <meta property="og:image" content="http://127.0.0.1:14301/og-image.png" />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content="Talent Explorer with a lavender compass on midnight blue" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="Talent Explorer · Instant Candidate Discovery" />
+    <meta
+      name="twitter:description"
+      content="Explore 300 fictional profiles by role, skills and experience."
+    />
+    <meta name="twitter:image" content="http://127.0.0.1:14301/og-image.png" />
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="manifest" href="/manifest.webmanifest" />
   </head>
   <body>
+    <noscript
+      ><strong>Talent Explorer</strong>
+      <p>Enable JavaScript and reload to search and compare the fictional candidate profiles.</p></noscript
+    >
     <div id="root"></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>

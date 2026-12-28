@@ -13,8 +13,9 @@ Documentation references:
 """
 
 from typing import Any, Dict, List, Optional
-from fastapi import APIRouter, Header, Query, status
+from fastapi import APIRouter, Header, HTTPException, Query
 
+from app.core.config import settings
 from app.core.security import sanitize_text
 from app.models.profile import (
     AutocompleteSuggestion,
@@ -24,6 +25,15 @@ from app.models.profile import (
 from app.services.search.strategy import search_manager
 
 router = APIRouter()
+
+
+def clean_query(query: Optional[str]) -> Optional[str]:
+    """Avoid broad scans for invalid, non-token input in public search."""
+    cleaned = sanitize_text(query, max_len=250)
+    if settings.DEMO_MODE and query and query.strip() and cleaned != "*":
+        if not cleaned or not any(c.isalnum() for c in cleaned) or len(cleaned.split()) > 24:
+            raise HTTPException(422, "Use up to 24 search terms containing letters or numbers.")
+    return cleaned
 
 
 def build_filter_dict(
@@ -46,12 +56,18 @@ def build_filter_dict(
     """Assemble and sanitize structured query filter dictionary from request parameters."""
     filters: Dict[str, Any] = {}
 
+    if (min_experience is not None and max_experience is not None and min_experience > max_experience) or (
+        salary_min is not None and salary_max is not None and salary_min > salary_max
+    ):
+        raise HTTPException(422, "Minimum cannot exceed maximum.")
+    if (lat is None) != (lon is None) or (radius_km is not None and lat is None):
+        raise HTTPException(422, "Provide both latitude and longitude.")
     if skills:
         cleaned_skills = sanitize_text(skills, max_len=500)
-        if cleaned_skills:
-            parsed = [s.strip() for s in cleaned_skills.split(",") if s.strip()]
-            if parsed:
-                filters["skills"] = parsed
+        parsed = [s.strip() for s in (cleaned_skills or "").split(",")]
+        if len(parsed) > 20 or not all(parsed):
+            raise HTTPException(422, "Provide 1 to 20 nonempty skills.")
+        filters["skills"] = parsed
 
     cleaned_title = sanitize_text(job_title, max_len=150)
     if cleaned_title:
@@ -101,6 +117,7 @@ def build_filter_dict(
             "lon": lon,
             "radius_km": radius_km if radius_km is not None else 50.0,
         }
+        filters.update(filters["location"])
 
     return filters
 
@@ -128,39 +145,73 @@ def build_filter_dict(
         },
     },
 )
-async def search_profiles(
+def search_profiles(
     q: Optional[str] = Query(None, max_length=250, description="Full-text search keyword"),
-    skills: Optional[str] = Query(None, max_length=500, description="Comma-separated skill names (e.g. 'Python,Docker')"),
-    job_title: Optional[str] = Query(None, alias="jobTitle", max_length=150, description="Primary or historical job title"),
-    job_title_alt: Optional[str] = Query(None, alias="job_title", max_length=150, description="Job title alternative alias"),
+    skills: Optional[str] = Query(
+        None, max_length=500, description="Comma-separated skill names (e.g. 'Python,Docker')"
+    ),
+    job_title: Optional[str] = Query(
+        None, alias="jobTitle", max_length=150, description="Primary or historical job title"
+    ),
+    job_title_alt: Optional[str] = Query(
+        None, alias="job_title", max_length=150, description="Job title alternative alias"
+    ),
     company: Optional[str] = Query(None, max_length=150, description="Company name filter"),
     industry: Optional[str] = Query(None, max_length=150, description="Industry sector filter"),
     country: Optional[str] = Query(None, max_length=100, description="Country filter"),
     locality: Optional[str] = Query(None, max_length=100, description="City / locality filter"),
-    min_experience: Optional[float] = Query(None, alias="minExperience", ge=0, description="Minimum experience years"),
-    min_experience_alt: Optional[float] = Query(None, alias="min_experience", ge=0, description="Minimum experience years alternative"),
-    max_experience: Optional[float] = Query(None, alias="maxExperience", ge=0, description="Maximum experience years"),
-    max_experience_alt: Optional[float] = Query(None, alias="max_experience", ge=0, description="Maximum experience years alternative"),
-    salary_min: Optional[float] = Query(None, alias="salaryMin", ge=0, description="Minimum inferred salary"),
-    salary_min_alt: Optional[float] = Query(None, alias="salary_min", ge=0, description="Minimum inferred salary alternative"),
-    salary_max: Optional[float] = Query(None, alias="salaryMax", ge=0, description="Maximum inferred salary"),
-    salary_max_alt: Optional[float] = Query(None, alias="salary_max", ge=0, description="Maximum inferred salary alternative"),
+    min_experience: Optional[float] = Query(
+        None, alias="minExperience", ge=0, le=100, description="Minimum experience years"
+    ),
+    min_experience_alt: Optional[float] = Query(
+        None, alias="min_experience", ge=0, le=100, description="Minimum experience years alternative"
+    ),
+    max_experience: Optional[float] = Query(
+        None, alias="maxExperience", ge=0, le=100, description="Maximum experience years"
+    ),
+    max_experience_alt: Optional[float] = Query(
+        None, alias="max_experience", ge=0, le=100, description="Maximum experience years alternative"
+    ),
+    salary_min: Optional[float] = Query(
+        None, alias="salaryMin", ge=0, le=1e9, description="Minimum inferred salary"
+    ),
+    salary_min_alt: Optional[float] = Query(
+        None, alias="salary_min", ge=0, le=1e9, description="Minimum inferred salary alternative"
+    ),
+    salary_max: Optional[float] = Query(
+        None, alias="salaryMax", ge=0, le=1e9, description="Maximum inferred salary"
+    ),
+    salary_max_alt: Optional[float] = Query(
+        None, alias="salary_max", ge=0, le=1e9, description="Maximum inferred salary alternative"
+    ),
     gender: Optional[str] = Query(None, max_length=50, description="Gender filter"),
-    experience_tier: Optional[str] = Query(None, alias="experienceTier", max_length=100, description="Experience tier"),
-    experience_tier_alt: Optional[str] = Query(None, alias="experience_tier", max_length=100, description="Experience tier alternative alias"),
+    experience_tier: Optional[str] = Query(
+        None, alias="experienceTier", max_length=100, description="Experience tier"
+    ),
+    experience_tier_alt: Optional[str] = Query(
+        None, alias="experience_tier", max_length=100, description="Experience tier alternative alias"
+    ),
     lat: Optional[float] = Query(None, ge=-90, le=90, description="Latitude for geo-distance search"),
     lon: Optional[float] = Query(None, ge=-180, le=180, description="Longitude for geo-distance search"),
-    radius_km: Optional[float] = Query(None, alias="radiusKm", gt=0, description="Radius in kilometers"),
-    sort_by: Optional[str] = Query("relevance", alias="sortBy", pattern="^(relevance|experience|salary|name)$"),
-    sort_order: Optional[str] = Query("desc", alias="sortOrder", pattern="^(asc|desc)$"),
-    page: int = Query(1, ge=1, description="Page number (1-based)"),
+    radius_km: Optional[float] = Query(
+        None, alias="radiusKm", gt=0, le=20040, description="Radius in kilometers"
+    ),
+    sort_by: Optional[str] = Query(
+        "relevance", alias="sortBy", pattern="^(relevance|experience|salary|name)$"
+    ),
+    sort_order: str = Query("desc", alias="sortOrder", pattern="^(asc|desc)$"),
+    page: int = Query(1, ge=1, le=10000, description="Page number (1-based)"),
     limit: int = Query(20, ge=1, le=100, description="Page size limit (1-100)"),
     include_facets: bool = Query(True, alias="includeFacets", description="Whether to include aggregations"),
-    engine: Optional[str] = Query(None, max_length=50, description="Engine override: elasticsearch, database, or auto"),
-    x_search_engine: Optional[str] = Header(None, alias="X-Search-Engine", max_length=50, description="Engine override header"),
+    engine: Optional[str] = Query(
+        None, max_length=50, description="Engine override: elasticsearch, database, or auto"
+    ),
+    x_search_engine: Optional[str] = Header(
+        None, alias="X-Search-Engine", max_length=50, description="Engine override header"
+    ),
 ) -> SearchResponse:
     """Execute profile search with specified query, filters, sorting, and pagination."""
-    sanitized_q = sanitize_text(q, max_len=250)
+    sanitized_q = clean_query(q)
 
     effective_job_title = job_title or job_title_alt
     effective_min_exp = min_experience if min_experience is not None else min_experience_alt
@@ -189,7 +240,7 @@ async def search_profiles(
 
     effective_engine = x_search_engine or engine
 
-    return search_manager.search(
+    result = search_manager.search(
         query=sanitized_q,
         filters=filters,
         page=page,
@@ -199,6 +250,9 @@ async def search_profiles(
         include_facets=include_facets,
         engine=effective_engine,
     )
+    # Results remain identifiable if the separate health probe is unavailable.
+    result.meta.synthetic = settings.DEMO_MODE
+    return result
 
 
 @router.get(
@@ -224,11 +278,17 @@ async def search_profiles(
         },
     },
 )
-async def autocomplete_suggestions(
-    prefix: str = Query(..., min_length=1, max_length=100, description="Prefix string to generate typeahead suggestions for"),
+def autocomplete_suggestions(
+    prefix: str = Query(
+        ..., min_length=1, max_length=100, description="Prefix string to generate typeahead suggestions for"
+    ),
     limit: int = Query(10, ge=1, le=50, description="Maximum number of suggestions to return (1-50)"),
-    engine: Optional[str] = Query(None, max_length=50, description="Engine override: elasticsearch, database, or auto"),
-    x_search_engine: Optional[str] = Header(None, alias="X-Search-Engine", max_length=50, description="Engine override header"),
+    engine: Optional[str] = Query(
+        None, max_length=50, description="Engine override: elasticsearch, database, or auto"
+    ),
+    x_search_engine: Optional[str] = Header(
+        None, alias="X-Search-Engine", max_length=50, description="Engine override header"
+    ),
 ) -> List[AutocompleteSuggestion]:
     """Query edge_ngram fields or prefix indexes for rapid instant search suggestions."""
     sanitized_prefix = sanitize_text(prefix, max_len=100) or ""
@@ -267,34 +327,40 @@ async def autocomplete_suggestions(
         },
     },
 )
-async def get_filter_facets(
+def get_filter_facets(
     q: Optional[str] = Query(None, max_length=250, description="Full-text search keyword"),
     skills: Optional[str] = Query(None, max_length=500, description="Comma-separated skill names"),
     job_title: Optional[str] = Query(None, alias="jobTitle", max_length=150, description="Job title filter"),
-    job_title_alt: Optional[str] = Query(None, alias="job_title", max_length=150, description="Job title alternative alias"),
+    job_title_alt: Optional[str] = Query(
+        None, alias="job_title", max_length=150, description="Job title alternative alias"
+    ),
     company: Optional[str] = Query(None, max_length=150, description="Company name filter"),
     industry: Optional[str] = Query(None, max_length=150, description="Industry sector filter"),
     country: Optional[str] = Query(None, max_length=100, description="Country filter"),
     locality: Optional[str] = Query(None, max_length=100, description="City / locality filter"),
-    min_experience: Optional[float] = Query(None, alias="minExperience", ge=0),
-    min_experience_alt: Optional[float] = Query(None, alias="min_experience", ge=0),
-    max_experience: Optional[float] = Query(None, alias="maxExperience", ge=0),
-    max_experience_alt: Optional[float] = Query(None, alias="max_experience", ge=0),
-    salary_min: Optional[float] = Query(None, alias="salaryMin", ge=0),
-    salary_min_alt: Optional[float] = Query(None, alias="salary_min", ge=0),
-    salary_max: Optional[float] = Query(None, alias="salaryMax", ge=0),
-    salary_max_alt: Optional[float] = Query(None, alias="salary_max", ge=0),
+    min_experience: Optional[float] = Query(None, alias="minExperience", ge=0, le=100),
+    min_experience_alt: Optional[float] = Query(None, alias="min_experience", ge=0, le=100),
+    max_experience: Optional[float] = Query(None, alias="maxExperience", ge=0, le=100),
+    max_experience_alt: Optional[float] = Query(None, alias="max_experience", ge=0, le=100),
+    salary_min: Optional[float] = Query(None, alias="salaryMin", ge=0, le=1e9),
+    salary_min_alt: Optional[float] = Query(None, alias="salary_min", ge=0, le=1e9),
+    salary_max: Optional[float] = Query(None, alias="salaryMax", ge=0, le=1e9),
+    salary_max_alt: Optional[float] = Query(None, alias="salary_max", ge=0, le=1e9),
     gender: Optional[str] = Query(None, max_length=50),
     experience_tier: Optional[str] = Query(None, alias="experienceTier", max_length=100),
     experience_tier_alt: Optional[str] = Query(None, alias="experience_tier", max_length=100),
     lat: Optional[float] = Query(None, ge=-90, le=90),
     lon: Optional[float] = Query(None, ge=-180, le=180),
-    radius_km: Optional[float] = Query(None, alias="radiusKm", gt=0),
-    engine: Optional[str] = Query(None, max_length=50, description="Engine override: elasticsearch, database, or auto"),
-    x_search_engine: Optional[str] = Header(None, alias="X-Search-Engine", max_length=50, description="Engine override header"),
+    radius_km: Optional[float] = Query(None, alias="radiusKm", gt=0, le=20040),
+    engine: Optional[str] = Query(
+        None, max_length=50, description="Engine override: elasticsearch, database, or auto"
+    ),
+    x_search_engine: Optional[str] = Header(
+        None, alias="X-Search-Engine", max_length=50, description="Engine override header"
+    ),
 ) -> FacetsResponse:
     """Compute and return facet counts matching current query parameters."""
-    sanitized_q = sanitize_text(q, max_len=250)
+    sanitized_q = clean_query(q)
 
     effective_job_title = job_title or job_title_alt
     effective_min_exp = min_experience if min_experience is not None else min_experience_alt

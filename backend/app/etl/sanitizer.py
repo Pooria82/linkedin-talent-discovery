@@ -16,7 +16,7 @@ import json
 import logging
 import re
 import uuid
-from typing import Any, Dict, List, Optional, Set, Tuple, Union
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from app.models.profile import (
     CanonicalProfile,
@@ -52,9 +52,22 @@ class ProfileSanitizer:
 
     # Degree standardization mapping
     DEGREE_STANDARDIZATION_RULES = [
-        (re.compile(r"\b(?:ph\.?d|doctorate|doctor of philosophy|dr\.?)\b", re.IGNORECASE), "Doctorate / Ph.D."),
-        (re.compile(r"\b(?:master(?:'?s)?|m\.?s\.?|m\.?a\.?|mba|m\.?tech|m\.?eng|m\.?sc)\b", re.IGNORECASE), "Master's"),
-        (re.compile(r"\b(?:bachelor(?:'?s)?|b\.?s\.?|b\.?a\.?|bba|b\.?tech|b\.?eng|b\.?sc)\b", re.IGNORECASE), "Bachelor's"),
+        (
+            re.compile(r"\b(?:ph\.?d|doctorate|doctor of philosophy|dr\.?)\b", re.IGNORECASE),
+            "Doctorate / Ph.D.",
+        ),
+        (
+            re.compile(
+                r"\b(?:master(?:'?s)?|m\.?s\.?|m\.?a\.?|mba|m\.?tech|m\.?eng|m\.?sc)\b", re.IGNORECASE
+            ),
+            "Master's",
+        ),
+        (
+            re.compile(
+                r"\b(?:bachelor(?:'?s)?|b\.?s\.?|b\.?a\.?|bba|b\.?tech|b\.?eng|b\.?sc)\b", re.IGNORECASE
+            ),
+            "Bachelor's",
+        ),
         (re.compile(r"\b(?:associate(?:'?s)?|a\.?s\.?|a\.?a\.?)\b", re.IGNORECASE), "Associate's"),
         (re.compile(r"\b(?:diploma|certificate|certification)\b", re.IGNORECASE), "Certificate"),
         (re.compile(r"\b(?:high school|secondary)\b", re.IGNORECASE), "High School"),
@@ -87,9 +100,13 @@ class ProfileSanitizer:
             return default if default is not None else []
 
         # Strip wrapping extra quotes if present (e.g. '"[\'a\', \'b\']"')
-        if (val_str.startswith('"') and val_str.endswith('"')) or (val_str.startswith("'") and val_str.endswith("'")):
+        if (val_str.startswith('"') and val_str.endswith('"')) or (
+            val_str.startswith("'") and val_str.endswith("'")
+        ):
             inner = val_str[1:-1].strip()
-            if (inner.startswith("[") and inner.endswith("]")) or (inner.startswith("{") and inner.endswith("}")):
+            if (inner.startswith("[") and inner.endswith("]")) or (
+                inner.startswith("{") and inner.endswith("}")
+            ):
                 val_str = inner
 
         # 1. Standard Python ast.literal_eval (properly parses commas inside quotes)
@@ -164,7 +181,9 @@ class ProfileSanitizer:
             val_min = float(raw_min)
             val_max = float(raw_max)
 
-            if "k" in salary_str.lower() or (val_min < 1000 and ("$" in salary_str or "k" in salary_str.lower())):
+            if "k" in salary_str.lower() or (
+                val_min < 1000 and ("$" in salary_str or "k" in salary_str.lower())
+            ):
                 if val_min < 1000:
                     val_min *= 1000
                 if val_max < 1000:
@@ -273,9 +292,21 @@ class ProfileSanitizer:
         seen: Set[str] = set()
         normalized: List[str] = []
         loc_stop_words = {
-            "united states", "district of columbia", "north america", "europe",
-            "south america", "asia", "africa", "australia", "unknown location",
-            "afghanistan", "israel", "jordan", "canada", "united kingdom", "county",
+            "united states",
+            "district of columbia",
+            "north america",
+            "europe",
+            "south america",
+            "asia",
+            "africa",
+            "australia",
+            "unknown location",
+            "afghanistan",
+            "israel",
+            "jordan",
+            "canada",
+            "united kingdom",
+            "county",
         }
         for s in skills:
             if not s or not isinstance(s, str):
@@ -285,9 +316,32 @@ class ProfileSanitizer:
                 continue
             if item in loc_stop_words:
                 continue
-            if item.endswith(", united states") or item.endswith(", us") or item.endswith(", usa") or "united states" in item:
+            if (
+                item.endswith(", united states")
+                or item.endswith(", us")
+                or item.endswith(", usa")
+                or "united states" in item
+            ):
                 continue
-            if any(marker in item for marker in ["salt lake", "boca raton", "county, ", "city, ", ", california", ", texas", ", new york", ", florida", ", ohio", ", utah", ", indiana", ", illinois", ", georgia", ", missouri"]):
+            if any(
+                marker in item
+                for marker in [
+                    "salt lake",
+                    "boca raton",
+                    "county, ",
+                    "city, ",
+                    ", california",
+                    ", texas",
+                    ", new york",
+                    ", florida",
+                    ", ohio",
+                    ", utah",
+                    ", indiana",
+                    ", illinois",
+                    ", georgia",
+                    ", missouri",
+                ]
+            ):
                 continue
             # Filter empty or trivial single-character non-letter tokens
             if len(item) > 1 and not item.isdigit() and item not in seen:
@@ -441,7 +495,7 @@ class ProfileSanitizer:
             if not isinstance(entry, dict):
                 continue
 
-            company_obj = entry.get("company") if isinstance(entry.get("company"), dict) else {}
+            company_obj = entry["company"] if isinstance(entry.get("company"), dict) else {}
             company_name = (
                 company_obj.get("name")
                 or entry.get("company_name")
@@ -462,7 +516,11 @@ class ProfileSanitizer:
                 levels = entry.get("levels") or []
 
             location_str = None
-            if "location_names" in entry and isinstance(entry["location_names"], list) and entry["location_names"]:
+            if (
+                "location_names" in entry
+                and isinstance(entry["location_names"], list)
+                and entry["location_names"]
+            ):
                 location_str = entry["location_names"][0]
             elif isinstance(company_obj.get("location"), dict):
                 location_str = company_obj["location"].get("name")
@@ -506,7 +564,7 @@ class ProfileSanitizer:
             if not isinstance(entry, dict):
                 continue
 
-            school_obj = entry.get("school") if isinstance(entry.get("school"), dict) else {}
+            school_obj = entry["school"] if isinstance(entry.get("school"), dict) else {}
             school_name = (
                 school_obj.get("name")
                 or entry.get("school_name")
@@ -595,13 +653,39 @@ class ProfileSanitizer:
     def _is_shifted_record(cls, raw: Dict[str, Any]) -> bool:
         """Fast pre-check to verify if a record has shifted columns before running heavy correction."""
         skills_str = str(raw.get("skills") or "")
-        if "{'school':" in skills_str or "{'company':" in skills_str or "{'address':" in skills_str or "{'network':" in skills_str:
+        if (
+            "{'school':" in skills_str
+            or "{'company':" in skills_str
+            or "{'address':" in skills_str
+            or "{'network':" in skills_str
+        ):
             return True
 
         skills_lower = skills_str.lower()
-        if "united states" in skills_lower or "district of columbia" in skills_lower or "canada" in skills_lower:
+        if (
+            "united states" in skills_lower
+            or "district of columbia" in skills_lower
+            or "canada" in skills_lower
+        ):
             return True
-        if any(st in skills_lower for st in [", texas", ", california", ", new york", ", florida", ", ohio", ", utah", ", indiana", ", illinois", ", pennsylvania", ", missouri", ", georgia", ", michigan", ", virginia"]):
+        if any(
+            st in skills_lower
+            for st in [
+                ", texas",
+                ", california",
+                ", new york",
+                ", florida",
+                ", ohio",
+                ", utah",
+                ", indiana",
+                ", illinois",
+                ", pennsylvania",
+                ", missouri",
+                ", georgia",
+                ", michigan",
+                ", virginia",
+            ]
+        ):
             return True
 
         salary_str = str(raw.get("inferred_salary") or raw.get("inferred_salary_range") or "")
@@ -644,12 +728,24 @@ class ProfileSanitizer:
 
         # Pre-parse candidate literal structures ONLY for candidate shift keys
         candidate_shift_keys = (
-            "skills", "interests", "location_locality", "regions", "location_names",
-            "location_name", "inferred_salary", "inferred_salary_range", "location_last_updated",
-            "location_metro", "countries", "linkedin_connections", "job_company_location_locality",
-            "twitter_url", "summary", "phone_numbers"
+            "skills",
+            "interests",
+            "location_locality",
+            "regions",
+            "location_names",
+            "location_name",
+            "inferred_salary",
+            "inferred_salary_range",
+            "location_last_updated",
+            "location_metro",
+            "countries",
+            "linkedin_connections",
+            "job_company_location_locality",
+            "twitter_url",
+            "summary",
+            "phone_numbers",
         )
-        all_parsed = {}
+        all_parsed: Dict[str, Any] = {}
         for k in candidate_shift_keys:
             v = rec.get(k)
             if v is not None and v != "" and v != "None":
@@ -713,12 +809,37 @@ class ProfileSanitizer:
         # 6. Check if skills contains location strings and swap with true skills
         skills_val = all_parsed.get("skills")
         loc_indicators = {
-            "united states", "district of columbia", "north america", "europe",
-            "south america", "asia", "africa", "australia", "unknown location",
-            "afghanistan", "israel", "jordan", "canada", "united kingdom", "county",
-            "california", "texas", "new york", "florida", "ohio", "utah", "indiana",
-            "illinois", "pennsylvania", "missouri", "georgia", "michigan", "virginia",
-            "amman", "boca raton", "jerusalem",
+            "united states",
+            "district of columbia",
+            "north america",
+            "europe",
+            "south america",
+            "asia",
+            "africa",
+            "australia",
+            "unknown location",
+            "afghanistan",
+            "israel",
+            "jordan",
+            "canada",
+            "united kingdom",
+            "county",
+            "california",
+            "texas",
+            "new york",
+            "florida",
+            "ohio",
+            "utah",
+            "indiana",
+            "illinois",
+            "pennsylvania",
+            "missouri",
+            "georgia",
+            "michigan",
+            "virginia",
+            "amman",
+            "boca raton",
+            "jerusalem",
         }
 
         def is_valid_skills_list(items: Any) -> bool:
@@ -740,7 +861,10 @@ class ProfileSanitizer:
 
         if isinstance(skills_val, list) and skills_val and isinstance(skills_val[0], str):
             has_location_skill = any(
-                (s.lower().strip() in loc_indicators or any(f", {loc}" in s.lower() for loc in loc_indicators))
+                (
+                    s.lower().strip() in loc_indicators
+                    or any(f", {loc}" in s.lower() for loc in loc_indicators)
+                )
                 for s in skills_val
             )
             if has_location_skill:
@@ -759,7 +883,13 @@ class ProfileSanitizer:
 
         # 7. Detect true Skills lists in candidate shifted fields if skills is missing
         if not rec.get("skills"):
-            for candidate_key in ["interests", "phone_numbers", "summary", "inferred_salary", "inferred_salary_range"]:
+            for candidate_key in [
+                "interests",
+                "phone_numbers",
+                "summary",
+                "inferred_salary",
+                "inferred_salary_range",
+            ]:
                 val = all_parsed.get(candidate_key)
                 if is_valid_skills_list(val):
                     rec["skills"] = val
@@ -768,7 +898,13 @@ class ProfileSanitizer:
                     break
 
         # 8. Detect valid Salary ranges placed in location and company fields
-        for k in ["location_country", "location_continent", "job_company_facebook_url", "job_company_linkedin_url", "location_region"]:
+        for k in [
+            "location_country",
+            "location_continent",
+            "job_company_facebook_url",
+            "job_company_linkedin_url",
+            "location_region",
+        ]:
             val = str(rec.get(k) or "").strip()
             min_v, max_v = cls.parse_salary_range(val)
             if min_v is not None or max_v is not None:
@@ -789,7 +925,12 @@ class ProfileSanitizer:
         # 9. Recover location strings from company location fields if primary location was shifted
         for k in ["job_company_location_geo", "job_company_founded", "job_company_location_street_address"]:
             val = str(rec.get(k) or "").strip()
-            if "united states" in val.lower() or "texas" in val.lower() or "colorado" in val.lower() or "north carolina" in val.lower():
+            if (
+                "united states" in val.lower()
+                or "texas" in val.lower()
+                or "colorado" in val.lower()
+                or "north carolina" in val.lower()
+            ):
                 rec["location_formatted"] = val
                 rec["location_name"] = val
                 parts = [p.strip() for p in val.split(",")]
@@ -819,7 +960,13 @@ class ProfileSanitizer:
         curr_role = str(rec.get("job_title_role") or "").strip()
         curr_levels = str(rec.get("job_title_levels") or "").strip()
 
-        if fb_user and "president" in fb_user.lower() or "instructor" in fb_id.lower() or "specialist" in fb_id.lower() or "manager" in fb_id.lower():
+        if (
+            fb_user
+            and "president" in fb_user.lower()
+            or "instructor" in fb_id.lower()
+            or "specialist" in fb_id.lower()
+            or "manager" in fb_id.lower()
+        ):
             if "president" in fb_user.lower():
                 rec["job_title"] = fb_user
                 rec["job_company_name"] = curr_title.title() if curr_title and curr_title != "[]" else None
@@ -870,10 +1017,9 @@ class ProfileSanitizer:
             else:
                 full_name = "Anonymous Profile"
 
-        profile_id = (
-            str(raw.get("id") or raw.get("linkedin_id") or raw.get("linkedin_username") or "").strip()
-            or str(uuid.uuid4())
-        )
+        profile_id = str(
+            raw.get("id") or raw.get("linkedin_id") or raw.get("linkedin_username") or ""
+        ).strip() or str(uuid.uuid4())
 
         # 2. Location
         formatted_loc = (
@@ -994,21 +1140,33 @@ class ProfileSanitizer:
 
         languages_raw = cls.safe_eval_literal(raw.get("languages"), default=[])
         languages_list = (
-            [str(l).strip() for l in languages_raw if str(l).strip() and not str(l).strip().startswith("{")]
+            [
+                str(language).strip()
+                for language in languages_raw
+                if str(language).strip() and not str(language).strip().startswith("{")
+            ]
             if isinstance(languages_raw, list)
             else []
         )
 
         certifications_raw = cls.safe_eval_literal(raw.get("certifications"), default=[])
         certifications_list = (
-            [str(c).strip() for c in certifications_raw if str(c).strip() and not str(c).strip().startswith("{")]
+            [
+                str(c).strip()
+                for c in certifications_raw
+                if str(c).strip() and not str(c).strip().startswith("{")
+            ]
             if isinstance(certifications_raw, list)
             else []
         )
 
         job_levels_raw = cls.safe_eval_literal(raw.get("job_title_levels"), default=[])
         job_levels_list = (
-            [str(lvl).strip() for lvl in job_levels_raw if str(lvl).strip() and not str(lvl).strip().startswith("{")]
+            [
+                str(lvl).strip()
+                for lvl in job_levels_raw
+                if str(lvl).strip() and not str(lvl).strip().startswith("{")
+            ]
             if isinstance(job_levels_raw, list)
             else []
         )
@@ -1028,7 +1186,9 @@ class ProfileSanitizer:
             clean_company_name = experiences[0].company_name
 
         raw_summary = raw.get("summary")
-        if raw_summary and (str(raw_summary).strip().startswith("{") or str(raw_summary).strip().startswith("[")):
+        if raw_summary and (
+            str(raw_summary).strip().startswith("{") or str(raw_summary).strip().startswith("[")
+        ):
             summary_val = None
         else:
             summary_val = raw_summary
@@ -1066,6 +1226,7 @@ class ProfileSanitizer:
             languages=languages_list,
             certifications=certifications_list,
             location=location_info,
+            searchBlob=None,
             lastUpdated=raw.get("location_last_updated"),
         )
 
@@ -1081,8 +1242,8 @@ class ProfileSanitizer:
         for raw in raw_records:
             try:
                 sanitized.append(cls.sanitize_record(raw))
-            except Exception as e:
-                logger.error("Failed to sanitize record %s: %s", raw.get("id"), e)
+            except Exception:
+                logger.error("Failed to sanitize record")
         return sanitized
 
     @classmethod
