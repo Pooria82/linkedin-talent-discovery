@@ -4,6 +4,8 @@ export type Theme = 'dark' | 'light';
 
 export const useTheme = () => {
   const [theme, setTheme] = useState<Theme>(() => {
+    const initial = document.documentElement.dataset.theme;
+    if (initial === 'light' || initial === 'dark') return initial;
     let saved: string | null | undefined;
     try {
       saved = localStorage.getItem('siberian_theme');

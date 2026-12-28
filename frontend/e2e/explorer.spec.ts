@@ -548,3 +548,58 @@ test.describe('demo', () => {
     }
   });
 });
+
+test('same-origin metadata, icon dimensions and cache boundaries', async ({ page, request }) => {
+  const index = await page.goto('/');
+  expect(index?.headers()['cache-control']).toBe('no-cache');
+  await expect(page.locator('link[rel=canonical]')).toHaveAttribute('href', 'http://127.0.0.1:14301/');
+  await expect(page.locator('meta[property="og:image"]')).toHaveAttribute(
+    'content',
+    'http://127.0.0.1:14301/og-image.png',
+  );
+  const script = await page.locator('script[type=module]').getAttribute('src');
+  expect(script).toMatch(/^\/assets\//);
+  for (const path of [
+    script || '',
+    '/robots.txt',
+    '/sitemap.xml',
+    '/manifest.webmanifest',
+    '/theme-init.js',
+    '/og-image.png',
+    '/apple-touch-icon.png',
+    '/icon-192.png',
+    '/icon-512.png',
+  ]) {
+    const res = await request.get(path);
+    expect(res.status()).toBe(200);
+    const h = res.headers();
+    expect(h['cache-control']).toBe(
+      path === script ? 'public, max-age=31536000, immutable' : 'public, max-age=3600',
+    );
+    expect(h['content-security-policy']).toContain("script-src 'self'");
+    expect(h['content-security-policy']).toContain("frame-ancestors 'none'");
+    expect(h['x-content-type-options']).toBe('nosniff');
+    expect(h['x-frame-options']).toBe('DENY');
+    expect(h['permissions-policy']).toContain('camera=()');
+    expect(h['referrer-policy']).toBe('no-referrer');
+    if (path.endsWith('.png')) {
+      const buf = await res.body();
+      const dims = path.includes('og-image')
+        ? [1200, 630]
+        : Array(2).fill(Number(path.match(/\d+/)?.[0] ?? 180));
+      expect([buf.readUInt32BE(16), buf.readUInt32BE(20)]).toEqual(dims);
+    }
+    if (path.endsWith('webmanifest')) expect((await res.json()).icons).toHaveLength(2);
+  }
+  const cached = await request.get('/api/v1/search?q=python');
+  expect(cached.headers()['cache-control']).toContain('stale-while-revalidate=300');
+  expect(
+    (
+      await request.get('/api/v1/search?q=python', { headers: { 'If-None-Match': cached.headers().etag } })
+    ).status(),
+  ).toBe(304);
+  await page.evaluate(() => localStorage.setItem('siberian_theme', 'dark'));
+  await page.route('**/assets/*.js', (r) => r.abort());
+  await page.reload();
+  await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+});

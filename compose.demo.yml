@@ -20,7 +20,10 @@ services:
     restart: "on-failure:3"
 
   frontend:
-    build: ./frontend
+    build:
+      context: ./frontend
+      args:
+        PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:-http://127.0.0.1:14301}
     depends_on:
       backend:
         condition: service_healthy
@@ -29,7 +32,7 @@ services:
       MAX_BODY: 1k
       READ_ONLY: "1"
     ports:
-      - "127.0.0.1:${DEMO_PORT:-14301}:80"
+      - "127.0.0.1:${DEMO_PORT:-14301}:8080"
     networks: [private, edge]
     security_opt: ["no-new-privileges:true"]
     mem_limit: 64m

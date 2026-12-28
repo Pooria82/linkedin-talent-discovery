@@ -55,11 +55,13 @@ services:
   frontend:
     build:
       context: ./frontend
+      args:
+        PUBLIC_ORIGIN: http://127.0.0.1:3000
       dockerfile: Dockerfile
     container_name: linkedin_frontend
     restart: unless-stopped
     ports:
-      - "127.0.0.1:3000:80"
+      - "127.0.0.1:3000:8080"
     environment:
       MAX_BODY: 16m
       READ_ONLY: "0"
@@ -67,7 +69,7 @@ services:
       backend:
         condition: service_healthy
     healthcheck:
-      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1/healthz || exit 1"]
+      test: ["CMD-SHELL", "wget -q --spider http://127.0.0.1:8080/healthz || exit 1"]
       interval: 10s
       timeout: 5s
       retries: 3

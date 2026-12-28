@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /shortlist
+Sitemap: http://127.0.0.1:14301/sitemap.xml
