@@ -508,4 +508,43 @@ test.describe('demo', () => {
     await button(page, 'Retry details').click();
     await expect(panel).toContainText('Builds APIs');
   });
+  test('narrow controls fit each selected label and apply the requested ordering', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 680 });
+    await page.evaluate(() => document.fonts.ready);
+    const select = page.getByLabel('Sort results');
+    for (const [sort, field, direction] of [
+      ['experience_asc', 'experience', 'asc'],
+      ['experience_desc', 'experience', 'desc'],
+      ['salary_desc', 'salary', 'desc'],
+      ['name_asc', 'name', 'asc'],
+      ['relevance', '', ''],
+    ] as const) {
+      const requested = page.waitForResponse((r) => new URL(r.url()).pathname === '/api/v1/search');
+      await select.selectOption(sort);
+      const result = await requested;
+      expect(result.ok()).toBe(true);
+      const query = new URL(result.url()).searchParams;
+      expect(query.get('sortBy')).toEqual(field || null);
+      expect(query.get('sortOrder')).toEqual(direction || null);
+      const { data } = await result.json();
+      await expect(page.getByRole('article').first().getByRole('heading')).toHaveText(data[0].fullName);
+      const size = await select.evaluate((element: HTMLSelectElement) => {
+        const text = document.createElement('span');
+        const style = getComputedStyle(element);
+        text.style.font = style.font;
+        text.style.whiteSpace = 'nowrap';
+        text.style.position = 'absolute';
+        text.textContent = element.selectedOptions[0].text;
+        document.body.append(text);
+        const width = text.getBoundingClientRect().width;
+        text.remove();
+        return {
+          width,
+          space: element.clientWidth - parseFloat(style.paddingLeft) - parseFloat(style.paddingRight),
+        };
+      });
+      expect(size.width, sort).toBeLessThanOrEqual(size.space + 1);
+      await expect(button(page, 'Export page')).toBeInViewport({ ratio: 1 });
+    }
+  });
 });

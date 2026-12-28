@@ -140,8 +140,8 @@ export function StatsBar({
             onChange={(e) => onSortChange(e.target.value as SearchParams['sortBy'])}
           >
             <option value="relevance">Best match</option>
-            <option value="experience_desc">Most experienced</option>
-            <option value="experience_asc">Least experienced</option>
+            <option value="experience_desc">Most experience</option>
+            <option value="experience_asc">Least experience</option>
             <option value="salary_desc">Highest salary</option>
             <option value="name_asc">Name A–Z</option>
           </select>

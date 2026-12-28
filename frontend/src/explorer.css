@@ -652,7 +652,11 @@
     flex-direction: column;
   }
   .sort select {
-    max-width: 38vw;
+    max-width: calc(100vw - 183px);
+    padding-inline: 6px 20px;
+  }
+  .sort svg:where(:last-child) {
+    right: 4px;
   }
   .pages {
     gap: 0;
