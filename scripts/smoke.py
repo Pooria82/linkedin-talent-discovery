@@ -66,29 +66,39 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as temp:
         dest = Path(temp) / "copy.db"
         docker(*COMPOSE, "cp", "backend:/app/data/demo.db", str(dest))
-        assert hashlib.sha256(dest.read_bytes()).hexdigest() == before.split()[0]
-        # Rehearse restore in a fresh writable container, outside the live volume.
-        print(
-            docker(
+        backup = dest.read_bytes()
+        digest = hashlib.sha256(backup).hexdigest()
+        assert digest == before.split()[0]
+        # Stream bytes without exposing the private host directory to the container UID.
+        subprocess.run(
+            [
+                "docker",
                 "run",
                 "--rm",
                 "--network",
                 "none",
-                "-v",
-                f"{temp}:/backup:ro",
+                "-i",
                 "siberianqa-backend",
                 "python",
                 "-c",
                 """from pathlib import Path
-import shutil
+import hashlib, os, sys
 from app.demo import initialize
 from app.services.search.sqlite import SqliteSearchService
-db=SqliteSearchService(db_path='/app/data/restore.db')
-shutil.copyfile('/backup/copy.db',db.db_path)
-initialize(db,Path('/app/synthetic.json'))
-assert db.count_profiles()==300 and db.search(query='python').pagination.total_items==121
-print('Restore validated')""",
-            )
+assert os.geteuid() == 10001
+target = Path("/app/data/restore.db")
+assert not target.exists()
+target.write_bytes(sys.stdin.buffer.read())
+assert hashlib.sha256(target.read_bytes()).hexdigest() == sys.argv[1]
+db = SqliteSearchService(db_path=str(target))
+initialize(db, Path("/app/synthetic.json"))
+assert db.read_only and db.count_profiles() == 300
+assert db.search(query="python").pagination.total_items == 121
+print("Restore validated")""",
+                digest,
+            ],
+            input=backup,
+            check=True,
         )
     docker(*COMPOSE, "restart", "backend")
     for _ in range(60):
