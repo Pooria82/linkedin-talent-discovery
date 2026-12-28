@@ -119,6 +119,24 @@ test.describe('demo', () => {
       await button(page, 'Reset').click();
     }
   });
+  test('browse list, filter from skills, switch layout and preserve selection', async ({ page }) => {
+    const first = page.getByRole('article').first();
+    await expect(button(page, 'List view')).toHaveAttribute('aria-pressed', 'true');
+    await first.getByRole('button', { name: 'Filter by Python', exact: true }).click();
+    await total(page, 121);
+    await expect(button(page, 'Python')).toHaveAttribute('aria-pressed', 'true');
+    await button(page, 'Grid view').click();
+    await first.getByRole('button', { name: 'Filter by SQL', exact: true }).click();
+    await total(page, 72);
+    await button(page, 'Save Aven Valewisp').click();
+    await button(page, 'Table view').click();
+    await expect(button(page, 'Saved Aven Valewisp')).toHaveAttribute('aria-pressed', 'true');
+    await button(page, 'List view').click();
+    await expect(button(page, 'Shortlist (1)')).toBeVisible();
+    await expect(page.getByRole('table')).toHaveCount(0);
+    await button(page, 'Clear filters').click();
+    await total(page, 300);
+  });
   test('table, paging, sorting, page-only downloads and shortlist across pages', async ({ page }) => {
     await button(page, 'Save Aven Valewisp').click();
     await button(page, 'Table view').click();

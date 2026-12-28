@@ -143,3 +143,5 @@ export interface IngestResponse {
   durationMs: number;
   message: string;
 }
+
+export type ViewMode = 'list' | 'grid' | 'table';

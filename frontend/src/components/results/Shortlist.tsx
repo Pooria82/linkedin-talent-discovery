@@ -23,7 +23,7 @@ export function SaveButton({ profile, selection }: { profile: ProfileSummary; se
       }}
     >
       <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
-      {saved ? 'Saved' : 'Save'}
+      <span>{saved ? 'Saved' : 'Save'}</span>
     </button>
   );
 }

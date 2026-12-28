@@ -1,12 +1,12 @@
-import { LayoutGrid, List, Timer } from 'lucide-react';
+import { LayoutGrid, List, Table2, Timer } from 'lucide-react';
 import type { SearchParams } from '../../api/client';
-import type { SearchResponse } from '../../types';
+import type { SearchResponse, ViewMode } from '../../types';
 import { exportToCSV, exportToJSON } from '../../utils/export';
 
 interface StatsBarProps {
   response: SearchResponse | null;
-  viewMode: 'grid' | 'table';
-  onViewModeChange: (mode: 'grid' | 'table') => void;
+  viewMode: ViewMode;
+  onViewModeChange: (mode: ViewMode) => void;
   sortBy: string;
   onSortChange: (sort: SearchParams['sortBy']) => void;
   limit: number;
@@ -72,6 +72,15 @@ export function StatsBar({
           <button
             type="button"
             className="btn-ghost"
+            aria-label="List view"
+            aria-pressed={viewMode === 'list'}
+            onClick={() => onViewModeChange('list')}
+          >
+            <List size={17} />
+          </button>
+          <button
+            type="button"
+            className="btn-ghost"
             aria-label="Grid view"
             aria-pressed={viewMode === 'grid'}
             onClick={() => onViewModeChange('grid')}
@@ -85,7 +94,7 @@ export function StatsBar({
             aria-pressed={viewMode === 'table'}
             onClick={() => onViewModeChange('table')}
           >
-            <List size={17} />
+            <Table2 size={17} />
           </button>
         </div>
         <div className="export row">

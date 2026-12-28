@@ -1,7 +1,7 @@
 import type { LocationInfo } from '../types';
 
 export function getInitials(name: string): string {
-  if (!name) return 'U';
+  if (!name.trim()) return 'U';
   const parts = name.trim().split(/\s+/);
   if (parts.length === 1) return parts[0].slice(0, 2).toUpperCase();
   return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
@@ -25,11 +25,11 @@ export function formatExperience(years?: number): string {
 }
 
 export function formatLocation(location?: LocationInfo | string): string {
-  if (!location) return 'Remote / Unspecified';
+  if (!location) return 'Location not listed';
   if (typeof location === 'string') {
     const trimmed = location.trim();
     if (trimmed.startsWith('{') || trimmed.startsWith('[') || trimmed === '[]' || trimmed === '{}') {
-      return 'Remote / Unspecified';
+      return 'Location not listed';
     }
     return trimmed;
   }
@@ -41,7 +41,7 @@ export function formatLocation(location?: LocationInfo | string): string {
   if (country && !country.startsWith('{') && !country.startsWith('[')) {
     return country;
   }
-  return 'Remote / Unspecified';
+  return 'Location not listed';
 }
 
 export function isValidSalary(range?: string | null): boolean {
@@ -95,6 +95,9 @@ export function getCleanSkills(skills?: string[] | null): string[] {
 export function skillLabel(skill: string) {
   const names: Record<string, string> = {
     sql: 'SQL',
+    ux: 'UX',
+    javascript: 'JavaScript',
+    pandas: 'pandas',
     typescript: 'TypeScript',
     fastapi: 'FastAPI',
     css: 'CSS',

@@ -14,3 +14,4 @@ src/**
 !public/
 public/**
 !public/favicon.svg
+!public/dm-sans-license.txt

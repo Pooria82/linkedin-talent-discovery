@@ -1,240 +1,144 @@
-import { SaveButton, type Selection } from './Shortlist';
-import type React from 'react';
-import { MapPin, Building2, Briefcase, ArrowRight } from 'lucide-react';
+import { memo, useState } from 'react';
+import { MapPin, BriefcaseBusiness, Banknote, ChevronRight } from 'lucide-react';
 import type { ProfileSummary } from '../../types';
-import { HighlightText } from '../common/HighlightText';
 import {
-  skillLabel,
   formatExperience,
   formatLocation,
   formatSalary,
-  isValidSalary,
   getCleanSkills,
-  getAvatarColor,
-  getInitials,
+  skillLabel,
 } from '../../utils/formatters';
+import { HighlightText } from '../common/HighlightText';
+import { SaveButton, type Selection } from './Shortlist';
+import { Portrait } from './Portrait';
+import './results.css';
 
-interface ProfileCardProps {
-  profile: ProfileSummary;
-  searchQuery?: string;
+export interface ResultProps {
+  searchQuery: string;
+  onSelect: (p: ProfileSummary) => void;
   selection: Selection;
-  onSelect: (profile: ProfileSummary) => void;
+  required: string[];
+  onSkill: (skill: string) => void;
 }
 
-export const ProfileCard: React.FC<ProfileCardProps> = ({ profile, searchQuery, onSelect, selection }) => {
-  const avatarBg = getAvatarColor(profile.fullName);
-  const initials = getInitials(profile.fullName);
-  const highlights = profile.highlights || {};
-
-  // Extract highlights if present from search response
-  const nameHighlight = highlights['full_name']?.[0] || highlights['fullName']?.[0];
-  const titleHighlight = highlights['primary_job_title']?.[0] || highlights['primaryJobTitle']?.[0];
-  const summaryHighlight = highlights['summary']?.[0];
-
-  // Defensive sanitization of title and company
-  const cleanTitle =
-    profile.primaryJobTitle &&
-    !profile.primaryJobTitle.startsWith('[') &&
-    !profile.primaryJobTitle.startsWith('{') &&
-    profile.primaryJobTitle !== '[]'
-      ? profile.primaryJobTitle
-      : 'Professional';
-
-  const cleanCompany =
-    profile.primaryCompanyName &&
-    !profile.primaryCompanyName.startsWith('[') &&
-    !profile.primaryCompanyName.startsWith('{') &&
-    profile.primaryCompanyName !== '[]'
-      ? profile.primaryCompanyName
-      : null;
-
-  const cleanSkills = getCleanSkills(profile.skills);
-  const displayedSkills = cleanSkills.slice(0, 4);
-  const remainingSkillsCount = Math.max(0, cleanSkills.length - 4);
-
+export function Skills({
+  skills,
+  searchQuery,
+  required,
+  onSkill,
+  limit = 6,
+}: Pick<ResultProps, 'searchQuery' | 'required' | 'onSkill'> & { skills: string[]; limit?: number }) {
+  const [expanded, setExpanded] = useState(false);
+  const priority = (skill: string) =>
+    required.includes(skill) ? 2 : searchQuery && skill.includes(searchQuery.toLowerCase()) ? 1 : 0;
+  const items = [...new Set(getCleanSkills(skills))].sort((a, b) => priority(b) - priority(a));
+  if (!items.length) return null;
   return (
-    <article
-      className="glass-card"
-      style={{
-        display: 'flex',
-        flexDirection: 'column',
-        justifyContent: 'space-between',
-        padding: '1.25rem',
-        cursor: 'pointer',
-        height: '100%',
-      }}
-    >
-      {/* Top Header: Avatar & Key Details */}
-      <div>
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: '0.85rem', marginBottom: '0.75rem' }}>
-          {/* Avatar Initials */}
-          <div
-            style={{
-              width: '46px',
-              height: '46px',
-              borderRadius: 'var(--radius-full)',
-              background: avatarBg,
-              color: '#ffffff',
-              fontWeight: 700,
-              fontSize: '1rem',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-              boxShadow: '0 2px 8px rgba(0,0,0,0.2)',
-            }}
+    <div className="skill-set">
+      {(expanded ? items : items.slice(0, limit)).map((s) => {
+        const selected = required.includes(s);
+        const label = skillLabel(s);
+        return (
+          <button
+            key={s}
+            type="button"
+            className="skill"
+            onClick={() => onSkill(s)}
+            aria-pressed={selected}
+            title={selected ? 'Remove skill filter' : 'Filter by this skill'}
+            aria-label={(selected ? 'Remove filter for ' : 'Filter by ') + label}
           >
-            {initials}
-          </div>
-
-          <div style={{ flex: 1, minWidth: 0 }}>
-            {/* Candidate Name */}
-            <h3
-              style={{
-                fontSize: '1.05rem',
-                fontWeight: 700,
-                color: 'var(--text-primary)',
-                lineHeight: 1.3,
-                marginBottom: '0.2rem',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <HighlightText text={nameHighlight || profile.fullName} highlight={searchQuery} />
-            </h3>
-
-            {/* Primary Job Title */}
-            <p
-              style={{
-                fontSize: '0.85rem',
-                fontWeight: 500,
-                color: 'var(--accent-primary)',
-                overflow: 'hidden',
-                textOverflow: 'ellipsis',
-                whiteSpace: 'nowrap',
-              }}
-            >
-              <HighlightText text={titleHighlight || cleanTitle} highlight={searchQuery} />
-            </p>
-          </div>
-        </div>
-
-        {/* Company & Location Metadata */}
-        <div
-          style={{
-            display: 'flex',
-            flexDirection: 'column',
-            gap: '0.35rem',
-            fontSize: '0.8rem',
-            color: 'var(--text-secondary)',
-            marginBottom: '0.85rem',
-          }}
-        >
-          {cleanCompany && (
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-              <Building2 size={13} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-              <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                {cleanCompany}
-                {profile.primaryCompanyIndustry &&
-                  !profile.primaryCompanyIndustry.startsWith('[') &&
-                  !profile.primaryCompanyIndustry.startsWith('{') &&
-                  ` • ${profile.primaryCompanyIndustry}`}
-              </span>
-            </div>
-          )}
-
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-            <MapPin size={13} style={{ color: 'var(--text-muted)', flexShrink: 0 }} />
-            <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-              {formatLocation(profile.location)}
-            </span>
-          </div>
-        </div>
-
-        {/* Highlighted snippet if matched in summary */}
-        {summaryHighlight && (
-          <div
-            style={{
-              padding: '0.45rem 0.65rem',
-              background: 'var(--bg-tertiary)',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: '0.75rem',
-              color: 'var(--text-secondary)',
-              lineHeight: 1.4,
-              marginBottom: '0.85rem',
-              borderLeft: '2px solid var(--accent-primary)',
-            }}
-          >
-            <HighlightText text={summaryHighlight} highlight={searchQuery} />
-          </div>
-        )}
-
-        {/* Metric Badges: Experience & Salary */}
-        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '0.85rem' }}>
-          {profile.inferredYearsExperience !== undefined && (
-            <span className="badge badge-amber">
-              <Briefcase size={11} />
-              <span>{formatExperience(profile.inferredYearsExperience)}</span>
-            </span>
-          )}
-
-          {profile.inferredSalaryRange && isValidSalary(profile.inferredSalaryRange) && (
-            <span className="badge badge-emerald">
-              <span>{formatSalary(profile.inferredSalaryRange)}</span>
-            </span>
-          )}
-        </div>
-
-        {/* Skills Chips */}
-        {displayedSkills.length > 0 && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.85rem' }}>
-            {displayedSkills.map((skill) => (
-              <span
-                key={skill}
-                className="badge badge-blue table-skill-pill"
-                style={{
-                  fontSize: '0.72rem',
-                  padding: '0.18rem 0.5rem',
-                  borderRadius: 'var(--radius-full)',
-                  border: '1px solid rgba(59, 130, 246, 0.25)',
-                }}
-                title={skillLabel(skill)}
-              >
-                <HighlightText text={skillLabel(skill)} highlight={searchQuery} />
-              </span>
-            ))}
-            {remainingSkillsCount > 0 && (
-              <span
-                className="badge badge-purple table-skill-pill"
-                style={{
-                  fontSize: '0.72rem',
-                  padding: '0.18rem 0.5rem',
-                  borderRadius: 'var(--radius-full)',
-                  border: '1px solid rgba(139, 92, 246, 0.3)',
-                  fontWeight: 600,
-                  cursor: 'pointer',
-                }}
-                title={`Additional skills:\n${cleanSkills.slice(4).join(', ')}`}
-              >
-                +{remainingSkillsCount} more
-              </span>
-            )}
-          </div>
-        )}
-      </div>
-
-      <div className="row card-actions">
-        <SaveButton selection={selection} profile={profile} />
+            <HighlightText text={label} highlight={searchQuery} />
+          </button>
+        );
+      })}
+      {items.length > limit && (
         <button
           type="button"
-          className="btn-ghost view"
-          onClick={() => onSelect(profile)}
-          aria-label={'View profile ' + profile.fullName}
+          className="skill expand"
+          aria-expanded={expanded}
+          onClick={() => setExpanded(!expanded)}
         >
-          View profile <ArrowRight size={15} />
+          {expanded ? 'Show less' : '+' + (items.length - limit) + ' more'}
         </button>
+      )}
+    </div>
+  );
+}
+
+export function Position({ profile, query }: { profile: ProfileSummary; query: string }) {
+  const role = profile.primaryJobTitle;
+  const company = profile.primaryCompanyName;
+  return (
+    <div className="position">
+      <strong>
+        <HighlightText text={role && !role.match(/^[{[]/) ? role : 'Role not specified'} highlight={query} />
+      </strong>
+      {company && !company.match(/^[{[]/) && (
+        <>
+          {' '}
+          at <HighlightText text={company} highlight={query} />
+        </>
+      )}
+    </div>
+  );
+}
+
+export const ProfileCard = memo(function ProfileCard({
+  profile: p,
+  searchQuery,
+  onSelect,
+  selection,
+  required,
+  onSkill,
+}: ResultProps & { profile: ProfileSummary }) {
+  const salary = formatSalary(p.inferredSalaryRange);
+  return (
+    <article className="candidate">
+      <Portrait profile={p} />
+      <div className="identity">
+        <h3>
+          <button
+            className="name"
+            type="button"
+            aria-label={'View profile ' + p.fullName}
+            onClick={() => onSelect(p)}
+          >
+            <HighlightText text={p.fullName} highlight={searchQuery} />
+          </button>
+        </h3>
+        <Position profile={p} query={searchQuery} />
+      </div>
+      <div className="facts">
+        <span>
+          <MapPin size={15} />
+          <HighlightText text={formatLocation(p.location)} highlight={searchQuery} />
+        </span>
+        <span>
+          <BriefcaseBusiness size={15} />
+          {p.inferredYearsExperience == null
+            ? 'Experience not listed'
+            : formatExperience(p.inferredYearsExperience)}
+        </span>
+        {salary !== 'Not specified' && (
+          <span title="Estimated salary">
+            <Banknote size={16} />
+            <span className="sr-only">Estimated salary </span>
+            {salary}
+          </span>
+        )}
+        {p.primaryCompanyIndustry && <span className="industry">{p.primaryCompanyIndustry}</span>}
+      </div>
+      {p.highlights?.summary?.[0] && (
+        <p className="excerpt">
+          <HighlightText text={p.highlights.summary[0]} highlight={searchQuery} />
+        </p>
+      )}
+      <Skills skills={p.skills} required={required} searchQuery={searchQuery} onSkill={onSkill} />
+      <div className="candidate-actions">
+        <SaveButton profile={p} selection={selection} />
+        <ChevronRight aria-hidden="true" size={18} />
       </div>
     </article>
   );
-};
+});

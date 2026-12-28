@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import { useTheme } from './hooks/useTheme';
 import { useSearch } from './hooks/useSearch';
 import { Navbar } from './components/layout/Navbar';
@@ -19,6 +19,8 @@ import { SlidersHorizontal } from 'lucide-react';
 const DataImportModal = React.lazy(() =>
   import('./components/ingest/DataImportModal').then((m) => ({ default: m.DataImportModal })),
 );
+
+const noSkills: string[] = [];
 
 export const App: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
@@ -55,13 +57,26 @@ export const App: React.FC = () => {
   const [saved, setSaved] = useState<ProfileSummary[]>([]);
   const [review, setReview] = useState(false);
   const [showFilters, setShowFilters] = useState(false);
-  const selection = {
-    saved,
-    toggle: (p: ProfileSummary) =>
-      setSaved((prev) =>
-        prev.some((item) => item.id === p.id) ? prev.filter((item) => item.id !== p.id) : [...prev, p],
-      ),
-  };
+  const selection = useMemo(
+    () => ({
+      saved,
+      toggle: (p: ProfileSummary) =>
+        setSaved((prev) =>
+          prev.some((item) => item.id === p.id) ? prev.filter((item) => item.id !== p.id) : [...prev, p],
+        ),
+    }),
+    [saved],
+  );
+  const required = filters.skills ?? noSkills;
+  const onSkill = useCallback(
+    (skill: string) => {
+      updateFilters({
+        skills: required.includes(skill) ? required.filter((item) => item !== skill) : [...required, skill],
+        page: 1,
+      });
+    },
+    [required, updateFilters],
+  );
   const demo = capabilities.demo || response?.meta.synthetic === true;
   const openImport = !demo && capabilities.ingest ? () => setIsImportModalOpen(true) : undefined;
   return (
@@ -150,13 +165,15 @@ export const App: React.FC = () => {
                 aria-busy={isLoading}
                 className={isLoading ? 'results-container is-refetching' : 'results-container'}
               >
-                {viewMode === 'grid' ? (
-                  <div className="cards">
+                {viewMode !== 'table' ? (
+                  <div className={'cards directory-' + viewMode}>
                     {profiles.map((profile) => (
                       <ProfileCard
                         key={profile.id}
                         profile={profile}
                         searchQuery={debouncedQuery}
+                        required={required}
+                        onSkill={onSkill}
                         onSelect={selectProfile}
                         selection={selection}
                       />
@@ -165,6 +182,8 @@ export const App: React.FC = () => {
                 ) : (
                   <ProfileTable
                     profiles={profiles}
+                    required={required}
+                    onSkill={onSkill}
                     searchQuery={debouncedQuery}
                     onSelect={selectProfile}
                     selection={selection}

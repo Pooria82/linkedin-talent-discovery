@@ -1,5 +1,5 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
-import type { ProfileSummary, SearchResponse } from '../types';
+import type { ProfileSummary, SearchResponse, ViewMode } from '../types';
 import { fetchHealth, searchProfiles, type SearchParams } from '../api/client';
 import { useDebounce } from './useDebounce';
 
@@ -8,7 +8,7 @@ export const useSearch = () => {
   const debouncedQuery = useDebounce(query, 300);
 
   const [engine, setEngine] = useState<'elasticsearch' | 'database'>('database');
-  const [viewMode, setViewMode] = useState<'grid' | 'table'>('grid');
+  const [viewMode, setViewMode] = useState<ViewMode>('list');
 
   const [filters, setFilters] = useState<SearchParams>({
     page: 1,
