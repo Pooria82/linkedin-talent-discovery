@@ -85,3 +85,37 @@ test('mobile import validates replacement files and recovers from parser errors'
   await page.keyboard.press('Escape');
   await expect(page.getByRole('button', { name: 'Import', exact: true })).toBeFocused();
 });
+
+test('local engine control honors health and transmits the selected engine', async ({ page }) => {
+  await page.route('**/api/v1/health', async (route) => {
+    const response = await route.fetch();
+    const json = await response.json();
+    expect(json.services.demo).toBe(false);
+    json.services.elasticsearch = { status: 'healthy' };
+    await route.fulfill({ response, json });
+  });
+  await page.goto('http://127.0.0.1:14302');
+  const engines = page.getByLabel('Search engine');
+  for (const [option, engine] of [
+    ['elasticsearch', 'elasticsearch'],
+    ['database', 'db'],
+  ]) {
+    const request = page.waitForRequest((req) => {
+      const url = new URL(req.url());
+      return url.pathname === '/api/v1/search' && url.searchParams.get('engine') === engine;
+    });
+    await engines.selectOption(option);
+    await request;
+    await expect(engines).toHaveValue(option);
+  }
+  await page.setViewportSize({ width: 640, height: 360 });
+  await page.getByRole('button', { name: 'Use dark mode' }).click();
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: 'Import records' })).toBeInViewport({ ratio: 1 });
+  expect(await dialog.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  const audit = await new AxeBuilder({ page })
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa'])
+    .analyze();
+  expect(audit.violations.map((v) => [v.id, v.nodes[0].target, v.nodes[0].failureSummary])).toEqual([]);
+});

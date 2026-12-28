@@ -32,6 +32,8 @@ test('desktop directory, comparison and dark table', async ({ page }) => {
   await shot(page, 'directory');
   await press(page, 'Save Aven Valewisp');
   await press(page, 'Save Zevi Valewisp');
+  await page.getByRole('button', { name: 'Dismiss notification' }).first().click();
+  await press(page, 'Dismiss notification');
   await press(page, 'Shortlist 2');
   await shot(page, 'comparison');
   await page.keyboard.press('Escape');
@@ -57,4 +59,15 @@ test('phone discovery, filter sheet and profile', async ({ page }) => {
   await press(page, 'View profile Aven Valewisp');
   await expect(page.getByText('Work Experience Timeline')).toBeVisible();
   await shot(page, 'profile');
+});
+
+test('branded recovery on desktop and a narrow dark screen', async ({ page }) => {
+  await page.goto('/does-not-exist');
+  await expect(page.getByRole('heading', { name: /404/ })).toBeVisible();
+  await expect(page.getByText('API online')).toBeVisible();
+  await page.evaluate(() => document.fonts.ready);
+  await shot(page, 'not-found');
+  await page.setViewportSize({ width: 320, height: 680 });
+  await press(page, 'Use dark mode');
+  await shot(page, 'not-found-mobile');
 });

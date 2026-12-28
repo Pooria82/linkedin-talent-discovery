@@ -952,3 +952,99 @@ test('reduced motion is static and normal motion never fades result text', async
     ]),
   ).toEqual([0, 0, '1']);
 });
+
+for (const colorScheme of ['light', 'dark'] as const) {
+  test(
+    'accessible dialogs, suggestions, notifications and error recovery in ' + colorScheme,
+    async ({ page }) => {
+      test.setTimeout(80000);
+      await page.emulateMedia({ colorScheme });
+      await page.goto('/');
+      await total(page, 300);
+      await expect(page.locator('html')).toHaveAttribute('data-theme', colorScheme);
+      await button(page, 'Synthetic profiles').click();
+      await audit(page);
+      await page.keyboard.press('Escape');
+      await button(page, 'Grid view').click();
+      await button(page, 'Save Aven Valewisp').click();
+      await audit(page);
+      await button(page, 'Shortlist 1').click();
+      await audit(page);
+      await button(page, 'Aven Valewisp').click();
+      await expect(page.getByText('Work Experience Timeline')).toBeVisible();
+      await audit(page);
+      await page.keyboard.press('Escape');
+      await expect(page.getByRole('dialog')).toHaveCount(1);
+      await page.keyboard.press('Escape');
+      await button(page, 'Export page').click();
+      await audit(page);
+      await page.keyboard.press('Escape');
+      await search(page).fill('py');
+      await expect(page.getByRole('listbox')).toBeVisible();
+      await audit(page);
+      await search(page).fill('zzzMissingSkill');
+      await search(page).press('Enter');
+      await expect(button(page, 'Reset search and filters')).toBeVisible();
+      await audit(page);
+      await page.route('**/api/v1/search?*', (route) => route.abort(), { times: 1 });
+      await button(page, 'Reset search and filters').click();
+      await expect(button(page, 'Try Again')).toBeVisible();
+      await audit(page);
+      await button(page, 'Try Again').click();
+      await total(page, 300);
+      await page.setViewportSize({ width: 375, height: 667 });
+      await button(page, 'Filters').click();
+      await button(page, 'Salary range').click();
+      await audit(page);
+      await page.keyboard.press('Escape');
+      await page.goto('/profiles/unavailable');
+      await expect(page.getByRole('heading', { name: 'Candidate Not Found' })).toBeVisible();
+      await audit(page);
+    },
+  );
+}
+test('root boundary contains unexpected rendering failures and reloads a working workspace', async ({
+  page,
+}) => {
+  await page.route(
+    '**/api/v1/search?*',
+    async (route) => {
+      const response = await route.fetch();
+      const json = await response.json();
+      json.data[0].fullName = { bad: 'synthetic internal marker' };
+      await route.fulfill({ response, json });
+    },
+    { times: 1 },
+  );
+  await page.goto('/explore');
+  await expect(page.getByRole('alert')).toContainText('open this workspace');
+  await expect(page.locator('body')).not.toContainText('synthetic internal marker');
+  await expect(page.getByRole('link', { name: 'Return to Home' })).toHaveAttribute('href', '/');
+  await audit(page);
+  await button(page, 'Try Reloading').click();
+  await total(page, 300);
+});
+test('conditional demo reads revalidate through the reverse proxy and private probes stay uncached', async ({
+  request,
+}) => {
+  for (const path of [
+    '/search?q=python',
+    '/search/autocomplete?prefix=py',
+    '/facets',
+    '/profiles/demo-001',
+  ]) {
+    const response = await request.get('/api/v1' + path);
+    expect(response.status()).toBe(200);
+    expect(response.headers()['cache-control']).toBe('public, max-age=60, stale-while-revalidate=300');
+    const tag = response.headers().etag;
+    expect(tag.startsWith('W/')).toBe(true);
+    const check = await request.get('/api/v1' + path, { headers: { 'If-None-Match': tag } });
+    expect(check.status()).toBe(304);
+    expect((await check.body()).length).toBe(0);
+    expect(check.headers().etag).toBe(tag);
+  }
+  for (const path of ['live', 'ready', 'health']) {
+    const response = await request.get('/api/v1/' + path);
+    expect(response.headers()['cache-control']).toBe('no-store');
+  }
+});
