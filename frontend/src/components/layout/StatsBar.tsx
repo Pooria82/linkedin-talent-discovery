@@ -1,121 +1,167 @@
-import { LayoutGrid, List, Table2, Timer } from 'lucide-react';
+import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import {
+  ArrowDownWideNarrow,
+  ChevronDown,
+  Download,
+  FileJson,
+  FileSpreadsheet,
+  LayoutGrid,
+  List,
+  Table2,
+} from 'lucide-react';
 import type { SearchParams } from '../../api/client';
 import type { SearchResponse, ViewMode } from '../../types';
 import { exportToCSV, exportToJSON } from '../../utils/export';
 
-interface StatsBarProps {
+interface Props {
   response: SearchResponse | null;
   viewMode: ViewMode;
-  onViewModeChange: (mode: ViewMode) => void;
+  onViewModeChange: (view: ViewMode) => void;
   sortBy: string;
   onSortChange: (sort: SearchParams['sortBy']) => void;
-  limit: number;
-  onLimitChange: (limit: number) => void;
   isLoading: boolean;
+  databaseOnly: boolean;
 }
-
+function DownloadPage({ response, disabled }: { response: SearchResponse | null; disabled: boolean }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const trigger = useRef<HTMLButtonElement>(null);
+  const [open, setOpen] = useState(false);
+  useEffect(() => {
+    if (!open) return;
+    function dismiss(e: Event) {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    }
+    document.addEventListener('pointerdown', dismiss);
+    document.addEventListener('focusin', dismiss);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      document.removeEventListener('focusin', dismiss);
+    };
+  }, [open]);
+  function handleEscape(e: KeyboardEvent<HTMLButtonElement>) {
+    if (e.key === 'Escape') close();
+  }
+  function close() {
+    setOpen(false);
+    trigger.current?.focus();
+  }
+  return (
+    <div ref={ref} className="export">
+      <button
+        type="button"
+        onKeyDown={handleEscape}
+        className="btn-secondary"
+        ref={trigger}
+        disabled={disabled}
+        aria-label="Export page"
+        aria-expanded={open && !disabled}
+        onClick={() => setOpen(!open)}
+        title="Export this page"
+      >
+        <Download size={16} /> <span>Export</span>
+        <ChevronDown size={14} />
+      </button>
+      {open && response && !disabled && (
+        <div className="downloads">
+          <p>Current page ({response.data.length})</p>
+          <button
+            type="button"
+            onKeyDown={handleEscape}
+            aria-label="CSV"
+            onClick={() => {
+              exportToCSV(response.data);
+              close();
+            }}
+          >
+            <FileSpreadsheet size={16} />
+            CSV
+          </button>
+          <button
+            type="button"
+            onKeyDown={handleEscape}
+            aria-label="JSON"
+            onClick={() => {
+              exportToJSON(response.data);
+              close();
+            }}
+          >
+            <FileJson size={16} />
+            JSON
+          </button>
+        </div>
+      )}
+    </div>
+  );
+}
+const modes = [
+  ['list', 'List', List],
+  ['grid', 'Grid', LayoutGrid],
+  ['table', 'Table', Table2],
+] as const;
 export function StatsBar({
   response,
   viewMode,
   onViewModeChange,
   sortBy,
   onSortChange,
-  limit,
-  onLimitChange,
   isLoading,
-}: StatsBarProps) {
+  databaseOnly,
+}: Props) {
   const meta = response?.meta;
   const total = response?.pagination.totalItems;
-  const disabled = isLoading || !response?.data.length;
   return (
     <div className="stats">
-      <div role="status" className="row status">
+      <div role="status" className="status">
         <h2>
           {isLoading
             ? 'Searching…'
             : total === undefined
               ? 'Search results'
-              : total + ' ' + (total === 1 ? 'candidate' : 'candidates')}
+              : total.toLocaleString('en-US') + (total === 1 ? ' candidate' : ' candidates')}
         </h2>
         {!isLoading && meta && (
-          <span className="row timing">
-            <Timer size={15} /> {meta.executionTimeMs} ms on{' '}
-            {meta.engine === 'database' ? 'SQLite' : 'Elasticsearch'}
-            {meta.fallbackUsed ? ' (fallback · Elasticsearch unavailable)' : ''}
+          <span className="timing">
+            <span className="signal" data-degraded={!!meta.fallbackUsed} />
+            <span>
+              {meta.engine === 'database' ? (databaseOnly ? 'SQLite FTS5' : 'SQLite') : 'Elasticsearch'}
+            </span>
+            <span>{meta.executionTimeMs} ms</span>
+            {meta.fallbackUsed && <strong>SQLite fallback · Elasticsearch unavailable</strong>}
           </span>
         )}
       </div>
-      <div className="row controls">
-        <select
-          aria-label="Sort results"
-          value={sortBy}
-          onChange={(e) => onSortChange(e.target.value as SearchParams['sortBy'])}
-        >
-          <option value="relevance">Best match</option>
-          <option value="experience_desc">Most experienced</option>
-          <option value="experience_asc">Least experienced</option>
-          <option value="salary_desc">Highest salary</option>
-          <option value="name_asc">Name A–Z</option>
-        </select>
-        <select
-          aria-label="Results per page"
-          value={limit}
-          onChange={(e) => onLimitChange(Number(e.target.value))}
-        >
-          {[10, 20, 50, 100].map((n) => (
-            <option key={n} value={n}>
-              {n} per page
-            </option>
+      <div className="controls">
+        <label className="sort">
+          <ArrowDownWideNarrow size={16} />
+          <select
+            aria-label="Sort results"
+            name="sortBy"
+            value={sortBy}
+            onChange={(e) => onSortChange(e.target.value as SearchParams['sortBy'])}
+          >
+            <option value="relevance">Best match</option>
+            <option value="experience_desc">Most experienced</option>
+            <option value="experience_asc">Least experienced</option>
+            <option value="salary_desc">Highest salary</option>
+            <option value="name_asc">Name A–Z</option>
+          </select>
+          <ChevronDown size={14} />
+        </label>
+        <fieldset aria-label="Results layout" className="views">
+          {modes.map(([mode, label, Icon]) => (
+            <button
+              type="button"
+              key={mode}
+              title={label + ' view'}
+              aria-label={label + ' view'}
+              aria-pressed={viewMode === mode}
+              onClick={() => onViewModeChange(mode)}
+            >
+              <Icon size={17} />
+            </button>
           ))}
-        </select>
-        <div className="row views">
-          <button
-            type="button"
-            className="btn-ghost"
-            aria-label="List view"
-            aria-pressed={viewMode === 'list'}
-            onClick={() => onViewModeChange('list')}
-          >
-            <List size={17} />
-          </button>
-          <button
-            type="button"
-            className="btn-ghost"
-            aria-label="Grid view"
-            aria-pressed={viewMode === 'grid'}
-            onClick={() => onViewModeChange('grid')}
-          >
-            <LayoutGrid size={17} />
-          </button>
-          <button
-            type="button"
-            className="btn-ghost"
-            aria-label="Table view"
-            aria-pressed={viewMode === 'table'}
-            onClick={() => onViewModeChange('table')}
-          >
-            <Table2 size={17} />
-          </button>
-        </div>
-        <div className="export row">
-          Export page
-          <button
-            type="button"
-            className="btn-ghost"
-            disabled={disabled}
-            onClick={() => response && exportToCSV(response.data)}
-          >
-            CSV
-          </button>
-          <button
-            type="button"
-            className="btn-ghost"
-            disabled={disabled}
-            onClick={() => response && exportToJSON(response.data)}
-          >
-            JSON
-          </button>
-        </div>
+        </fieldset>
+        <DownloadPage response={response} disabled={isLoading || !response?.data.length} />
       </div>
     </div>
   );

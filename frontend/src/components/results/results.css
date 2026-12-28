@@ -63,7 +63,11 @@
   align-items: start;
   padding: 18px 24px;
   overflow-wrap: anywhere;
-  transition: background-color 0.15s ease;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .candidate {
+    transition: background-color 0.15s ease;
+  }
 }
 .directory-list,
 .table-frame,

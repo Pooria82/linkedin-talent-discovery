@@ -1,11 +1,19 @@
 import { useState, useEffect, useCallback, useRef } from 'react';
 import type { ProfileSummary, SearchResponse, ViewMode } from '../types';
 import { fetchHealth, searchProfiles, type SearchParams } from '../api/client';
-import { useDebounce } from './useDebounce';
 
 export const useSearch = () => {
   const [query, setQuery] = useState('');
-  const debouncedQuery = useDebounce(query, 300);
+  const [debouncedQuery, setDebouncedQuery] = useState('');
+  useEffect(() => {
+    if (query === debouncedQuery) return;
+    const handle = window.setTimeout(() => setDebouncedQuery(query), 240);
+    return () => window.clearTimeout(handle);
+  }, [query, debouncedQuery]);
+  const submitQuery = useCallback((value: string) => {
+    setQuery(value);
+    setDebouncedQuery(value);
+  }, []);
 
   const [engine, setEngine] = useState<'elasticsearch' | 'database'>('database');
   const [viewMode, setViewMode] = useState<ViewMode>('list');
@@ -83,6 +91,7 @@ export const useSearch = () => {
   }, [debouncedQuery, filters, engine, retry]);
 
   const updateFilters = useCallback((newFilters: Partial<SearchParams>) => {
+    if (!document.querySelector('dialog[open]') && window.scrollY > 100) window.scrollTo({ top: 0 });
     setFilters((prev) => ({
       ...prev,
       ...newFilters,
@@ -101,6 +110,8 @@ export const useSearch = () => {
 
   const handleLimitChange = useCallback((limit: number) => {
     setFilters((prev) => ({ ...prev, limit, page: 1 }));
+    document.getElementById('results')?.focus();
+    window.scrollTo({ top: 0 });
   }, []);
 
   const handleSortChange = useCallback((sortBy: SearchParams['sortBy']) => {
@@ -119,6 +130,7 @@ export const useSearch = () => {
   return {
     query,
     setQuery,
+    submitQuery,
     debouncedQuery,
     engine,
     setEngine,

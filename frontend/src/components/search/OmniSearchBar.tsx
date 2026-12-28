@@ -7,11 +7,19 @@ import { useDebounce } from '../../hooks/useDebounce';
 interface Props {
   query: string;
   onQueryChange: (q: string) => void;
+  onSubmit: (value: string) => void;
   isLoading: boolean;
   engine: Engine;
 }
 
-export function OmniSearchBar({ query, onQueryChange, isLoading, engine }: Props) {
+export function OmniSearchBar({ query, onQueryChange, onSubmit, isLoading, engine }: Props) {
+  const [compact, setCompact] = useState(() => window.matchMedia('(max-width: 700px)').matches);
+  useEffect(() => {
+    const breakpoint = window.matchMedia('(max-width: 700px)');
+    const update = () => setCompact(breakpoint.matches);
+    breakpoint.addEventListener('change', update);
+    return () => breakpoint.removeEventListener('change', update);
+  }, []);
   const input = useRef<HTMLInputElement>(null);
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(-1);
@@ -61,7 +69,7 @@ export function OmniSearchBar({ query, onQueryChange, isLoading, engine }: Props
   }, [prefix, term, engine, open]);
 
   function submit(value: string) {
-    onQueryChange(value);
+    onSubmit(value);
     if (value.trim()) addTerm(value);
     setOpen(false);
     setActive(-1);
@@ -77,6 +85,9 @@ export function OmniSearchBar({ query, onQueryChange, isLoading, engine }: Props
         <Search size={21} aria-hidden="true" />
         <input
           ref={input}
+          name="query"
+          enterKeyHint="search"
+          aria-keyshortcuts="/"
           role="combobox"
           aria-label="Search candidates"
           aria-autocomplete="list"
@@ -92,7 +103,7 @@ export function OmniSearchBar({ query, onQueryChange, isLoading, engine }: Props
           onFocus={() => setOpen(true)}
           onClick={() => setOpen(true)}
           autoComplete="off"
-          placeholder="Search names, roles, skills or companies"
+          placeholder={compact ? 'Find talent…' : 'Search candidates, skills, roles or companies…'}
           onKeyDown={(e) => {
             if (e.nativeEvent.isComposing) return;
             if (e.key === 'Escape') {
@@ -126,7 +137,7 @@ export function OmniSearchBar({ query, onQueryChange, isLoading, engine }: Props
             aria-label="Clear search"
             className="btn-ghost"
             onClick={() => {
-              onQueryChange('');
+              onSubmit('');
               input.current?.focus();
             }}
           >
@@ -135,6 +146,9 @@ export function OmniSearchBar({ query, onQueryChange, isLoading, engine }: Props
         ) : (
           <kbd>/</kbd>
         )}
+        <button type="button" className="btn-primary run-search" onClick={() => submit(query)}>
+          Search
+        </button>
       </div>
       {open && (show || unavailable) && (
         <div className="suggestions">
@@ -152,7 +166,8 @@ export function OmniSearchBar({ query, onQueryChange, isLoading, engine }: Props
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => submit(text)}
                 >
-                  {text}
+                  <Search size={15} aria-hidden="true" />
+                  <span>{text}</span>
                   <small>{category}</small>
                 </button>
               ))}

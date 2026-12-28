@@ -7,7 +7,7 @@ interface Props {
 }
 export function EmptyState({ onResetFilters, searchQuery, onOpenImport }: Props) {
   return (
-    <div className="glass-panel empty">
+    <div className="empty">
       <SearchX aria-hidden="true" />
       <h3>No matching candidates{searchQuery && ' for “' + searchQuery + '”'}</h3>
       <p>Try a shorter keyword or remove a filter. Candidates must match every selected skill.</p>

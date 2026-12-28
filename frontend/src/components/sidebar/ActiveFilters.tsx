@@ -1,4 +1,5 @@
 import type React from 'react';
+import { skillLabel } from '../../utils/formatters';
 import { X, RotateCcw } from 'lucide-react';
 import type { SearchParams } from '../../api/client';
 
@@ -25,7 +26,7 @@ export const ActiveFilters: React.FC<ActiveFiltersProps> = ({ filters, onRemoveF
   }
   if (filters.skills && filters.skills.length > 0) {
     filters.skills.forEach((skill) => {
-      chips.push({ key: 'skills', label: `Skill: ${skill}`, value: skill, id: `skill-${skill}` });
+      chips.push({ key: 'skills', label: `Skill: ${skillLabel(skill)}`, value: skill, id: `skill-${skill}` });
     });
   }
   if (

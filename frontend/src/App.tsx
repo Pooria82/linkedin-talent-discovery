@@ -3,7 +3,8 @@ import { useTheme } from './hooks/useTheme';
 import { useSearch } from './hooks/useSearch';
 import { Navbar } from './components/layout/Navbar';
 import { OmniSearchBar } from './components/search/OmniSearchBar';
-import { FacetedSidebar } from './components/sidebar/FacetedSidebar';
+import { Dialog } from './components/common/Dialog';
+import { FacetedSidebar, filterCount } from './components/sidebar/FacetedSidebar';
 import { StatsBar } from './components/layout/StatsBar';
 import { ProfileCard } from './components/results/ProfileCard';
 import { ProfileTable } from './components/results/ProfileTable';
@@ -28,6 +29,7 @@ export const App: React.FC = () => {
   const {
     query,
     setQuery,
+    submitQuery,
     debouncedQuery,
     engine,
     setEngine,
@@ -78,6 +80,17 @@ export const App: React.FC = () => {
     [required, updateFilters],
   );
   const demo = capabilities.demo || response?.meta.synthetic === true;
+  const count = filterCount(filters);
+  const sidebar = (
+    <FacetedSidebar
+      facets={facets}
+      filters={filters}
+      onFilterChange={updateFilters}
+      onSkill={onSkill}
+      onClearAll={clearAllFilters}
+      onClose={showFilters ? () => setShowFilters(false) : undefined}
+    />
+  );
   const openImport = !demo && capabilities.ingest ? () => setIsImportModalOpen(true) : undefined;
   return (
     <>
@@ -96,34 +109,47 @@ export const App: React.FC = () => {
         count={saved.length}
         onReview={() => setReview(true)}
       />
-      <main className="wrap">
-        <OmniSearchBar query={query} onQueryChange={setQuery} isLoading={isLoading} engine={engine} />
-        <button
-          type="button"
-          className="btn-secondary mobile-filters"
-          aria-expanded={showFilters}
-          aria-controls="filters"
-          onClick={() => setShowFilters(!showFilters)}
-        >
-          <SlidersHorizontal size={16} /> {showFilters ? 'Show results' : 'Filters'}
-        </button>
-        <div className="layout">
-          <div id="filters" className={showFilters ? 'open' : ''}>
-            <FacetedSidebar
-              facets={facets}
-              filters={filters}
-              onFilterChange={updateFilters}
-              onClearAll={clearAllFilters}
+      <main className="wrap layout" id="discovery">
+        <div id="filters">{!showFilters && sidebar}</div>
+        {showFilters && (
+          <Dialog label="Filter candidates" onClose={() => setShowFilters(false)}>
+            <div className="sheet">
+              {sidebar}
+              <footer>
+                <span aria-live="polite">
+                  {isLoading
+                    ? 'Updating…'
+                    : error
+                      ? 'Results unavailable'
+                      : (response?.pagination.totalItems ?? 0) + ' matches'}
+                </span>
+                <button type="button" className="btn-primary" onClick={() => setShowFilters(false)}>
+                  Show results
+                </button>
+              </footer>
+            </div>
+          </Dialog>
+        )}
+        <div className="workspace">
+          <div className="search-row">
+            <OmniSearchBar
+              query={query}
+              onQueryChange={setQuery}
+              onSubmit={submitQuery}
+              isLoading={isLoading}
+              engine={engine}
             />
             <button
               type="button"
-              className="btn-primary mobile-filters"
-              onClick={() => {
-                setShowFilters(false);
-                document.getElementById('results')?.focus();
-              }}
+              className="btn-secondary mobile-filters"
+              aria-label="Filters"
+              aria-haspopup="dialog"
+              aria-expanded={showFilters}
+              onClick={() => setShowFilters(true)}
             >
-              Show results
+              <SlidersHorizontal size={17} />
+              <span>Filters</span>
+              {count > 0 && <b>{count}</b>}
             </button>
           </div>
           <div id="results" tabIndex={-1}>
@@ -133,8 +159,7 @@ export const App: React.FC = () => {
               onViewModeChange={setViewMode}
               sortBy={filters.sortBy || 'relevance'}
               onSortChange={handleSortChange}
-              limit={filters.limit || 20}
-              onLimitChange={handleLimitChange}
+              databaseOnly={demo || capabilities.disabled}
               isLoading={isLoading}
             />
             <ActiveFilters
@@ -153,7 +178,7 @@ export const App: React.FC = () => {
             {!isLoading && !error && !profiles.length && (
               <EmptyState
                 onResetFilters={() => {
-                  setQuery('');
+                  submitQuery('');
                   clearAllFilters();
                 }}
                 searchQuery={debouncedQuery}
@@ -189,7 +214,11 @@ export const App: React.FC = () => {
                     selection={selection}
                   />
                 )}
-                <Pagination pagination={response.pagination} onPageChange={handlePageChange} />
+                <Pagination
+                  onLimitChange={handleLimitChange}
+                  pagination={response.pagination}
+                  onPageChange={handlePageChange}
+                />
               </div>
             )}
           </div>

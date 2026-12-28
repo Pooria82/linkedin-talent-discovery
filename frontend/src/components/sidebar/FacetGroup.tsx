@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ChevronDown } from 'lucide-react';
+import { ChevronDown, Search } from 'lucide-react';
 import type { FacetBucket } from '../../types';
 import { skillLabel } from '../../utils/formatters';
 
@@ -27,8 +27,12 @@ export function FacetGroup({
   const [open, setOpen] = useState(defaultOpen);
   const [filter, setFilter] = useState('');
   const [expanded, setExpanded] = useState(false);
-  const visible = buckets.filter(({ key }) => key.toLowerCase().includes(filter.trim().toLowerCase()));
-  const rows = expanded || filter ? visible : visible.slice(0, initialLimit);
+  // Always allow removing selected options, even if a different filter rules them out.
+  const selected = selectedValues.map((key) => buckets.find((b) => b.key === key) ?? { key, count: 0 });
+  const choices = [...selected, ...buckets.filter((b) => !selectedValues.includes(b.key))];
+  const visible = choices.filter(({ key }) => key.toLowerCase().includes(filter.trim().toLowerCase()));
+  const limit = Math.max(initialLimit, selected.length);
+  const rows = expanded || filter ? visible : visible.slice(0, limit);
   return (
     <section className="facet">
       <button className="row facet-title" type="button" onClick={() => setOpen(!open)} aria-expanded={open}>
@@ -38,16 +42,21 @@ export function FacetGroup({
       </button>
       {open && (
         <>
-          {isMulti && <small>Matches all selected skills</small>}
+          {isMulti && <small>Match all selected skills</small>}
           {searchable && (
-            <input
-              type="search"
-              className="facet-search"
-              aria-label={'Filter ' + title}
-              placeholder={'Find ' + title.toLowerCase()}
-              value={filter}
-              onChange={(e) => setFilter(e.target.value)}
-            />
+            <div className="find">
+              <Search size={15} aria-hidden="true" />
+              <input
+                type="search"
+                autoComplete="off"
+                name={title}
+                className="facet-search"
+                aria-label={'Filter ' + title}
+                placeholder={'Find ' + title.toLowerCase() + '…'}
+                value={filter}
+                onChange={(e) => setFilter(e.target.value)}
+              />
+            </div>
           )}
           {rows.map(({ key, count }) => {
             const selected = selectedValues.includes(key);
@@ -70,9 +79,9 @@ export function FacetGroup({
             );
           })}
           {!rows.length && <p>No matching options</p>}
-          {!filter && visible.length > initialLimit && (
-            <button type="button" className="btn-ghost" onClick={() => setExpanded(!expanded)}>
-              {expanded ? 'Show fewer' : 'Show ' + (visible.length - initialLimit) + ' more'}
+          {!filter && visible.length > limit && (
+            <button type="button" className="btn-ghost more" onClick={() => setExpanded(!expanded)}>
+              {expanded ? 'Show fewer' : 'Show ' + (visible.length - limit) + ' more'}
             </button>
           )}
         </>

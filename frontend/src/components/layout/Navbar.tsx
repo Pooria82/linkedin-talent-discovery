@@ -1,4 +1,6 @@
-import { Bookmark, Database, FileUp, Layers, Moon, Sun } from 'lucide-react';
+import { useState } from 'react';
+import { Bookmark, ChevronDown, Compass, Database, Moon, Sun, Upload, X } from 'lucide-react';
+import { Dialog } from '../common/Dialog';
 import type { Engine } from '../../api/client';
 
 interface Props {
@@ -13,7 +15,6 @@ interface Props {
   count: number;
   onReview: () => void;
 }
-
 export function Navbar({
   theme,
   onToggleTheme,
@@ -26,22 +27,33 @@ export function Navbar({
   count,
   onReview,
 }: Props) {
+  const [about, setAbout] = useState(false);
   return (
     <header className="top">
-      <div className="wrap row">
-        <div className="brand row">
-          <Layers size={38} aria-hidden="true" />
-          <div>
-            <h1>Talent Explorer</h1>
-            <p>{demo ? 'Independent demo · Synthetic profiles' : 'Independent talent search'}</p>
-          </div>
-        </div>
-        <div className="row tools">
-          {databaseOnly ? (
-            <span className="engine row">
-              <Database size={15} /> SQLite FTS5
-            </span>
-          ) : isElasticHealthy || searchEngine === 'elasticsearch' ? (
+      <div className="wrap masthead">
+        <h1 className="brand">
+          <img src="/favicon.svg" width="34" height="34" alt="" />
+          Talent Explorer
+        </h1>
+        <nav aria-label="Workspace">
+          <a href="#discovery" aria-current="page">
+            <Compass size={17} />
+            Discover
+          </a>
+          <button type="button" onClick={onReview}>
+            <Bookmark size={17} />
+            Shortlist <span className="saved-count">{count}</span>
+          </button>
+        </nav>
+        <div className="tools">
+          {demo && (
+            <button className="dataset" type="button" onClick={() => setAbout(true)}>
+              <Database size={15} />
+              Synthetic profiles
+              <ChevronDown size={14} />
+            </button>
+          )}
+          {!databaseOnly && (isElasticHealthy || searchEngine === 'elasticsearch') && (
             <select
               aria-label="Search engine"
               value={searchEngine}
@@ -50,25 +62,51 @@ export function Navbar({
               <option value="database">SQLite FTS5</option>
               <option value="elasticsearch">Elasticsearch</option>
             </select>
-          ) : null}
+          )}
           {onOpenImport && (
-            <button type="button" className="btn-secondary" onClick={onOpenImport}>
-              <FileUp size={16} /> Import
+            <button type="button" onClick={onOpenImport}>
+              <Upload size={16} /> Import
             </button>
           )}
-          <button type="button" className="btn-secondary" onClick={onReview}>
-            <Bookmark size={16} /> Shortlist ({count})
-          </button>
           <button
             type="button"
+            className="mode-toggle"
             aria-label={theme === 'light' ? 'Use dark mode' : 'Use light mode'}
             onClick={onToggleTheme}
-            className="btn-ghost"
           >
             {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
           </button>
         </div>
       </div>
+      {about && (
+        <Dialog label="About this dataset" onClose={() => setAbout(false)}>
+          <section className="dataset-info">
+            <div className="row">
+              <h2>About this dataset</h2>
+              <button
+                className="btn-ghost"
+                type="button"
+                onClick={() => setAbout(false)}
+                aria-label="Close dataset details"
+              >
+                <X size={20} />
+              </button>
+            </div>
+            <p>
+              This independent demo searches 300 fictional profiles. Names, illustrations, companies,
+              locations and pay ranges are synthetic.
+            </p>
+            <p>
+              The dataset is read-only. Your shortlist lasts until you refresh or close the tab. Recent
+              searches stay in this tab and can be cleared from the search box.
+            </p>
+            <p>
+              Search runs on SQLite FTS5. Best match uses full-text relevance for keyword searches. Times
+              measure the query on the server.
+            </p>
+          </section>
+        </Dialog>
+      )}
     </header>
   );
 }
