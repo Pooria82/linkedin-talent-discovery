@@ -113,12 +113,13 @@ export interface PaginationInfo {
 
 export interface SearchResponse {
   data: ProfileSummary[];
+  facets?: FacetsResponse['facets'];
   pagination: PaginationInfo;
   meta: {
     engine: 'elasticsearch' | 'database';
     executionTimeMs: number;
     fallbackUsed?: boolean;
-    fallback_used?: boolean;
+    synthetic?: boolean;
   };
 }
 
@@ -142,4 +143,3 @@ export interface IngestResponse {
   durationMs: number;
   message: string;
 }
-

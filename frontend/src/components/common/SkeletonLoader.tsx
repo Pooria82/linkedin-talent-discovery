@@ -1,19 +1,16 @@
-import React from 'react';
+import type React from 'react';
 
 interface SkeletonLoaderProps {
   viewMode?: 'grid' | 'table';
   count?: number;
 }
 
-export const SkeletonLoader: React.FC<SkeletonLoaderProps> = ({
-  viewMode = 'grid',
-  count = 6,
-}) => {
+export const SkeletonLoader: React.FC<SkeletonLoaderProps> = ({ viewMode = 'grid', count = 6 }) => {
   if (viewMode === 'table') {
     return (
       <div className="glass-panel" style={{ padding: '1rem', marginBottom: '1rem' }}>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '1rem' }}>
-          {Array.from({ length: count }).map((_, i) => (
+          {Array.from({ length: count }, (_, index) => index).map((i) => (
             <div
               key={`skel-row-${i}`}
               style={{
@@ -24,7 +21,10 @@ export const SkeletonLoader: React.FC<SkeletonLoaderProps> = ({
                 borderBottom: '1px solid var(--border-subtle)',
               }}
             >
-              <div className="skeleton" style={{ width: '36px', height: '36px', borderRadius: '9999px', flexShrink: 0 }} />
+              <div
+                className="skeleton"
+                style={{ width: '36px', height: '36px', borderRadius: '9999px', flexShrink: 0 }}
+              />
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.4rem' }}>
                 <div className="skeleton" style={{ width: '30%', height: '14px' }} />
                 <div className="skeleton" style={{ width: '20%', height: '10px' }} />
@@ -43,12 +43,12 @@ export const SkeletonLoader: React.FC<SkeletonLoaderProps> = ({
     <div
       style={{
         display: 'grid',
-        gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
+        gridTemplateColumns: 'repeat(auto-fill, minmax(min(100%, 312px), 1fr))',
         gap: '1.25rem',
         marginBottom: '1.5rem',
       }}
     >
-      {Array.from({ length: count }).map((_, i) => (
+      {Array.from({ length: count }, (_, index) => index).map((i) => (
         <div
           key={`skel-card-${i}`}
           className="glass-card"
@@ -62,7 +62,10 @@ export const SkeletonLoader: React.FC<SkeletonLoaderProps> = ({
         >
           <div>
             <div style={{ display: 'flex', gap: '0.85rem', marginBottom: '1rem' }}>
-              <div className="skeleton" style={{ width: '46px', height: '46px', borderRadius: '9999px', flexShrink: 0 }} />
+              <div
+                className="skeleton"
+                style={{ width: '46px', height: '46px', borderRadius: '9999px', flexShrink: 0 }}
+              />
               <div style={{ flex: 1, display: 'flex', flexDirection: 'column', gap: '0.5rem' }}>
                 <div className="skeleton" style={{ width: '60%', height: '16px' }} />
                 <div className="skeleton" style={{ width: '40%', height: '12px' }} />

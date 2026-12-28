@@ -1,4 +1,4 @@
-import { FacetsResponse, FullProfile, IngestResponse, SearchResponse } from '../types';
+import type { FullProfile, IngestResponse, SearchResponse } from '../types';
 
 const API_BASE = '/api/v1';
 
@@ -39,7 +39,6 @@ function buildQueryString(params: SearchParams, engine?: 'elasticsearch' | 'data
   }
   if (params.jobTitle?.trim()) {
     query.set('jobTitle', params.jobTitle.trim());
-    query.set('job_title', params.jobTitle.trim());
   }
   if (params.company?.trim()) query.set('company', params.company.trim());
   if (params.industry?.trim()) query.set('industry', params.industry.trim());
@@ -47,19 +46,15 @@ function buildQueryString(params: SearchParams, engine?: 'elasticsearch' | 'data
 
   if (params.minExperience !== undefined && params.minExperience > 0) {
     query.set('minExperience', String(params.minExperience));
-    query.set('min_experience', String(params.minExperience));
   }
   if (params.maxExperience !== undefined && params.maxExperience < 30) {
     query.set('maxExperience', String(params.maxExperience));
-    query.set('max_experience', String(params.maxExperience));
   }
   if (params.salaryMin !== undefined && params.salaryMin > 0) {
     query.set('salaryMin', String(params.salaryMin));
-    query.set('salary_min', String(params.salaryMin));
   }
   if (params.salaryMax !== undefined) {
     query.set('salaryMax', String(params.salaryMax));
-    query.set('salary_max', String(params.salaryMax));
   }
 
   if (engine) {
@@ -69,89 +64,45 @@ function buildQueryString(params: SearchParams, engine?: 'elasticsearch' | 'data
   return query.toString();
 }
 
-export async function searchProfiles(
-  params: SearchParams,
-  engine: 'elasticsearch' | 'database',
-  signal?: AbortSignal
-): Promise<SearchResponse> {
-  const qs = buildQueryString(params, engine);
-  const response = await fetch(`${API_BASE}/search?${qs}`, {
-    method: 'GET',
-    headers: {
-      'Accept': 'application/json',
-      'X-Search-Engine': engine === 'elasticsearch' ? 'elasticsearch' : 'db',
-    },
-    signal,
+export type Engine = 'elasticsearch' | 'database';
+export interface Suggestion {
+  text: string;
+  category: string;
+}
+interface Health {
+  services: { demo?: boolean; ingest?: boolean; elasticsearch?: { status: string } };
+}
+
+async function get<T>(path: string, signal?: AbortSignal): Promise<T> {
+  const timeout = AbortSignal.timeout(10000);
+  const response = await fetch(API_BASE + path, {
+    signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
   });
-
   if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData?.error?.message || `Search request failed with status ${response.status}`);
+    if (response.status === 429) throw new Error('Too many searches. Wait a moment, then try again.');
+    if (response.status === 422)
+      throw new Error('Use letters or numbers and up to 24 search terms. Check the filter ranges.');
+    throw new Error('The service is unavailable. Check your connection and try again.');
   }
-
   return response.json();
 }
 
-export async function fetchFacets(
-  params: SearchParams,
-  engine: 'elasticsearch' | 'database',
-  signal?: AbortSignal
-): Promise<FacetsResponse> {
-  const qs = buildQueryString(params, engine);
-  const response = await fetch(`${API_BASE}/facets?${qs}`, {
-    method: 'GET',
-    headers: {
-      'Accept': 'application/json',
-      'X-Search-Engine': engine === 'elasticsearch' ? 'elasticsearch' : 'db',
-    },
-    signal,
-  });
+export const searchProfiles = (params: SearchParams, engine: Engine, signal: AbortSignal) =>
+  get<SearchResponse>('/search?' + buildQueryString(params, engine), signal);
 
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData?.error?.message || `Facets request failed with status ${response.status}`);
-  }
+export const autocomplete = (prefix: string, engine: Engine, signal: AbortSignal) =>
+  get<Suggestion[]>('/search/autocomplete?' + new URLSearchParams({ prefix, engine, limit: '7' }), signal);
 
-  return response.json();
-}
+export const fetchProfileById = (id: string, engine: Engine, signal: AbortSignal) =>
+  get<FullProfile>('/profiles/' + encodeURIComponent(id) + '?engine=' + engine, signal);
 
-export async function fetchProfileById(id: string, signal?: AbortSignal): Promise<FullProfile> {
-  const response = await fetch(`${API_BASE}/profiles/${encodeURIComponent(id)}`, {
-    method: 'GET',
-    headers: {
-      'Accept': 'application/json',
-    },
-    signal,
-  });
-
-  if (!response.ok) {
-    const errorData = await response.json().catch(() => ({}));
-    throw new Error(errorData?.error?.message || `Failed to fetch profile with status ${response.status}`);
-  }
-
-  return response.json();
-}
-
-export async function fetchHealth(): Promise<any> {
-  const response = await fetch(`${API_BASE}/health`, {
-    method: 'GET',
-    headers: {
-      'Accept': 'application/json',
-    },
-  });
-
-  if (!response.ok) {
-    throw new Error('Health check failed');
-  }
-
-  return response.json();
-}
+export const fetchHealth = (signal: AbortSignal) => get<Health>('/health', signal);
 
 export async function ingestDataset(
   file: File | Blob,
   format?: string,
   filename?: string,
-  signal?: AbortSignal
+  signal?: AbortSignal,
 ): Promise<IngestResponse> {
   const formData = new FormData();
   const effectiveFilename = filename || (file instanceof File ? file.name : 'uploaded_dataset');
@@ -168,10 +119,10 @@ export async function ingestDataset(
 
   if (!response.ok) {
     const errorData = await response.json().catch(() => ({}));
-    const message = errorData?.detail || errorData?.error?.message || `Ingest failed with status ${response.status}`;
+    const message =
+      errorData?.detail || errorData?.error?.message || `Ingest failed with status ${response.status}`;
     throw new Error(message);
   }
 
   return response.json();
 }
-

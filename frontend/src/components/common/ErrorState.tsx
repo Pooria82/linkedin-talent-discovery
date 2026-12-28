@@ -1,4 +1,4 @@
-import React from 'react';
+import type React from 'react';
 import { AlertCircle, RefreshCw } from 'lucide-react';
 
 interface ErrorStateProps {
@@ -12,6 +12,7 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
 }) => {
   return (
     <div
+      role="alert"
       className="glass-panel"
       style={{
         padding: '2.5rem 1.5rem',
@@ -40,7 +41,7 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
         <AlertCircle size={28} style={{ color: '#ef4444' }} />
       </div>
 
-      <h3 style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: '0.4rem', color: '#f87171' }}>
+      <h3 style={{ fontSize: '1.15rem', fontWeight: 700, marginBottom: '0.4rem', color: 'var(--danger)' }}>
         Unable to load search results
       </h3>
 
@@ -60,7 +61,7 @@ export const ErrorState: React.FC<ErrorStateProps> = ({
         type="button"
         onClick={onRetry}
         className="btn-primary"
-        style={{ background: '#ef4444', borderColor: '#dc2626' }}
+        style={{ background: '#ae2236', borderColor: '#dc2626' }}
       >
         <RefreshCw size={15} />
         <span>Try Again</span>

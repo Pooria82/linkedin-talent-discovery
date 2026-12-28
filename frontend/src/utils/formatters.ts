@@ -1,4 +1,4 @@
-import { LocationInfo } from '../types';
+import type { LocationInfo } from '../types';
 
 export function getInitials(name: string): string {
   if (!name) return 'U';
@@ -8,14 +8,7 @@ export function getInitials(name: string): string {
 }
 
 export function getAvatarColor(name: string): string {
-  const gradients = [
-    'linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%)',
-    'linear-gradient(135deg, #8b5cf6 0%, #6d28d9 100%)',
-    'linear-gradient(135deg, #06b6d4 0%, #0e7490 100%)',
-    'linear-gradient(135deg, #10b981 0%, #047857 100%)',
-    'linear-gradient(135deg, #f59e0b 0%, #b45309 100%)',
-    'linear-gradient(135deg, #ec4899 0%, #be185d 100%)',
-  ];
+  const gradients = ['#2353a7', '#6447a2', '#0c6681', '#086652', '#904414', '#993563'];
   let hash = 0;
   for (let i = 0; i < name.length; i++) {
     hash = name.charCodeAt(i) + ((hash << 5) - hash);
@@ -25,10 +18,10 @@ export function getAvatarColor(name: string): string {
 }
 
 export function formatExperience(years?: number): string {
-  if (years === undefined || years === null || isNaN(years)) return 'Not specified';
+  if (years === undefined || years === null || Number.isNaN(years)) return 'Not specified';
   if (years === 0) return '< 1 yr exp';
   if (years === 1) return '1 yr exp';
-  return `${years.toFixed(1)} yrs exp`;
+  return `${years} yrs exp`;
 }
 
 export function formatLocation(location?: LocationInfo | string): string {
@@ -54,7 +47,13 @@ export function formatLocation(location?: LocationInfo | string): string {
 export function isValidSalary(range?: string | null): boolean {
   if (!range || typeof range !== 'string') return false;
   const trimmed = range.trim();
-  if (!trimmed || trimmed.startsWith('{') || trimmed.startsWith('[') || trimmed === '[]' || trimmed === '{}') {
+  if (
+    !trimmed ||
+    trimmed.startsWith('{') ||
+    trimmed.startsWith('[') ||
+    trimmed === '[]' ||
+    trimmed === '{}'
+  ) {
     return false;
   }
   // Exclude dates (e.g. 2018-12-01, 2020-11)
@@ -66,8 +65,13 @@ export function isValidSalary(range?: string | null): boolean {
 }
 
 export function formatSalary(range?: string | null): string {
-  if (!isValidSalary(range)) return 'Competitive';
-  const trimmed = range!.trim();
+  if (!range || !isValidSalary(range)) return 'Not specified';
+  const trimmed = range.trim();
+  if (/^\d+-\d+$/.test(trimmed))
+    return trimmed
+      .split('-')
+      .map((x) => '$' + Number(x).toLocaleString('en-US'))
+      .join(' – ');
   if (!trimmed.startsWith('$') && !trimmed.startsWith('<') && !trimmed.startsWith('>')) {
     return `$${trimmed}`;
   }
@@ -84,7 +88,16 @@ export function getCleanSkills(skills?: string[] | null): string[] {
       !s.trim().startsWith('[') &&
       !s.trim().startsWith('+') &&
       !/^\d+$/.test(s.trim().replace(/[-\s]/g, '')) &&
-      s.trim().length < 60
+      s.trim().length < 60,
   );
 }
 
+export function skillLabel(skill: string) {
+  const names: Record<string, string> = {
+    sql: 'SQL',
+    typescript: 'TypeScript',
+    fastapi: 'FastAPI',
+    css: 'CSS',
+  };
+  return Object.keys(names).includes(skill) ? names[skill] : skill.charAt(0).toUpperCase() + skill.slice(1);
+}

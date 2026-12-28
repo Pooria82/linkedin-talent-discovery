@@ -1,10 +1,3 @@
-/* ==========================================================================
-   Design Tokens & Modern Styling System
-   LinkedIn Talent Explorer & Intelligence Platform
-   ========================================================================== */
-
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap');
-
 :root {
   /* Dark Theme (Default) */
   --bg-primary: #0b0f19;
@@ -13,21 +6,21 @@
   --bg-card: rgba(17, 24, 39, 0.8);
   --bg-card-hover: rgba(30, 41, 59, 0.9);
   --bg-glass: rgba(17, 24, 39, 0.65);
-  
+
   --border-subtle: rgba(255, 255, 255, 0.08);
   --border-hover: rgba(255, 255, 255, 0.16);
   --border-active: rgba(59, 130, 246, 0.5);
-  
+
   --text-primary: #f8fafc;
   --text-secondary: #94a3b8;
   --text-muted: #64748b;
   --text-inverse: #0b0f19;
-  
+
   --accent-primary: #3b82f6;
   --accent-hover: #2563eb;
   --accent-active: #1d4ed8;
   --accent-glow: rgba(59, 130, 246, 0.25);
-  
+
   --badge-blue-bg: rgba(59, 130, 246, 0.12);
   --badge-blue-text: #93c5fd;
   --badge-emerald-bg: rgba(16, 185, 129, 0.12);
@@ -43,40 +36,40 @@
   --shadow-md: 0 4px 6px -1px rgba(0, 0, 0, 0.4), 0 2px 4px -1px rgba(0, 0, 0, 0.2);
   --shadow-lg: 0 10px 25px -3px rgba(0, 0, 0, 0.5), 0 4px 6px -2px rgba(0, 0, 0, 0.3);
   --shadow-card: 0 4px 20px -2px rgba(0, 0, 0, 0.4);
-  
+
   --radius-xs: 4px;
   --radius-sm: 6px;
   --radius-md: 10px;
   --radius-lg: 16px;
   --radius-xl: 24px;
   --radius-full: 9999px;
-  
+
   --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
   --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
 }
 
-[data-theme="light"] {
+[data-theme='light'] {
   --bg-primary: #f8fafc;
   --bg-secondary: #ffffff;
   --bg-tertiary: #f1f5f9;
   --bg-card: rgba(255, 255, 255, 0.95);
   --bg-card-hover: #f1f5f9;
   --bg-glass: rgba(255, 255, 255, 0.85);
-  
+
   --border-subtle: rgba(0, 0, 0, 0.08);
   --border-hover: rgba(0, 0, 0, 0.16);
   --border-active: rgba(37, 99, 235, 0.5);
-  
+
   --text-primary: #0f172a;
   --text-secondary: #475569;
   --text-muted: #94a3b8;
   --text-inverse: #ffffff;
-  
+
   --accent-primary: #2563eb;
   --accent-hover: #1d4ed8;
   --accent-active: #1e40af;
   --accent-glow: rgba(37, 99, 235, 0.15);
-  
+
   --badge-blue-bg: rgba(37, 99, 235, 0.08);
   --badge-blue-text: #1d4ed8;
   --badge-emerald-bg: rgba(5, 150, 105, 0.08);
@@ -115,11 +108,16 @@ body {
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   min-height: 100vh;
-  transition: background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1), color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
+  transition:
+    background-color 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.2s cubic-bezier(0.4, 0, 0.2, 1);
   overflow-x: hidden;
 }
 
-input, button, select, textarea {
+input,
+button,
+select,
+textarea {
   font-family: inherit;
   color: inherit;
 }
@@ -135,7 +133,9 @@ input, button, select, textarea {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-lg);
   box-shadow: var(--shadow-card);
-  transition: border-color 0.2s ease, box-shadow 0.2s ease;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease;
 }
 
 .glass-card {
@@ -145,10 +145,11 @@ input, button, select, textarea {
   border: 1px solid var(--border-subtle);
   border-radius: var(--radius-md);
   box-shadow: var(--shadow-sm);
-  transition: transform 0.2s cubic-bezier(0.4, 0, 0.2, 1), 
-              border-color 0.2s ease, 
-              box-shadow 0.2s ease,
-              background-color 0.2s ease;
+  transition:
+    transform 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background-color 0.2s ease;
 }
 
 .glass-card:hover {
@@ -234,11 +235,26 @@ input, button, select, textarea {
   line-height: 1.2;
 }
 
-.badge-blue { background: var(--badge-blue-bg); color: var(--badge-blue-text); }
-.badge-emerald { background: var(--badge-emerald-bg); color: var(--badge-emerald-text); }
-.badge-amber { background: var(--badge-amber-bg); color: var(--badge-amber-text); }
-.badge-purple { background: var(--badge-purple-bg); color: var(--badge-purple-text); }
-.badge-cyan { background: var(--badge-cyan-bg); color: var(--badge-cyan-text); }
+.badge-blue {
+  background: var(--badge-blue-bg);
+  color: var(--badge-blue-text);
+}
+.badge-emerald {
+  background: var(--badge-emerald-bg);
+  color: var(--badge-emerald-text);
+}
+.badge-amber {
+  background: var(--badge-amber-bg);
+  color: var(--badge-amber-text);
+}
+.badge-purple {
+  background: var(--badge-purple-bg);
+  color: var(--badge-purple-text);
+}
+.badge-cyan {
+  background: var(--badge-cyan-bg);
+  color: var(--badge-cyan-text);
+}
 
 /* Text Highlight */
 mark.highlight {
@@ -249,7 +265,7 @@ mark.highlight {
   font-weight: 600;
 }
 
-[data-theme="light"] mark.highlight {
+[data-theme='light'] mark.highlight {
   background-color: rgba(245, 158, 11, 0.35);
 }
 
@@ -264,12 +280,7 @@ mark.highlight {
 }
 
 .skeleton {
-  background: linear-gradient(
-    90deg,
-    var(--bg-tertiary) 25%,
-    var(--border-hover) 37%,
-    var(--bg-tertiary) 63%
-  );
+  background: linear-gradient(90deg, var(--bg-tertiary) 25%, var(--border-hover) 37%, var(--bg-tertiary) 63%);
   background-size: 200% 100%;
   animation: shimmer 1.5s infinite ease-in-out;
   border-radius: var(--radius-sm);
@@ -277,8 +288,12 @@ mark.highlight {
 
 /* Modal Drawer Animations */
 @keyframes fadeIn {
-  from { opacity: 0; }
-  to { opacity: 1; }
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
 }
 
 @keyframes slideInRight {
@@ -337,9 +352,10 @@ mark.highlight {
   display: grid;
   grid-template-rows: 0fr;
   opacity: 0;
-  transition: grid-template-rows 280ms cubic-bezier(0.4, 0, 0.2, 1),
-              opacity 220ms cubic-bezier(0.4, 0, 0.2, 1),
-              margin 240ms ease;
+  transition:
+    grid-template-rows 280ms cubic-bezier(0.4, 0, 0.2, 1),
+    opacity 220ms cubic-bezier(0.4, 0, 0.2, 1),
+    margin 240ms ease;
   overflow: hidden;
   margin-top: 0;
 }
@@ -356,7 +372,9 @@ mark.highlight {
 }
 
 .accordion-chevron {
-  transition: transform 260ms cubic-bezier(0.4, 0, 0.2, 1), color 0.15s ease;
+  transition:
+    transform 260ms cubic-bezier(0.4, 0, 0.2, 1),
+    color 0.15s ease;
 }
 
 .accordion-chevron.is-open {
@@ -365,11 +383,13 @@ mark.highlight {
 
 /* Table Row & Cell Enhancements */
 .table-row-hover {
-  transition: background 0.15s ease, transform 0.15s ease;
+  transition:
+    background 0.15s ease,
+    transform 0.15s ease;
 }
 
 .table-row-hover:hover {
-  background: var(--bg-card-hover) !important;
+  background: var(--bg-card-hover);
 }
 
 .table-skill-pill {
@@ -403,165 +423,8 @@ mark.highlight {
   background: var(--text-muted);
 }
 
-/* ==========================================================================
-   Custom Luxury Checkbox System
-   ========================================================================== */
-
-.custom-checkbox {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  cursor: pointer;
-  flex-shrink: 0;
-  outline: none;
-  user-select: none;
-}
-
-.custom-checkbox:focus-visible .custom-checkbox-box {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
-}
-
-.custom-checkbox-box {
-  width: 18px;
-  height: 18px;
-  border-radius: 5px;
-  border: 1.5px solid var(--border-hover);
-  background: var(--bg-tertiary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
-}
-
-.custom-checkbox:hover .custom-checkbox-box {
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 10px var(--accent-glow);
-  transform: scale(1.05);
-}
-
-.custom-checkbox:active .custom-checkbox-box {
-  transform: scale(0.92);
-}
-
-.custom-checkbox.is-checked .custom-checkbox-box {
-  background: linear-gradient(135deg, #3b82f6 0%, #1d4ed8 100%);
-  border-color: #3b82f6;
-  box-shadow: 0 2px 10px rgba(59, 130, 246, 0.45);
-}
-
-.custom-checkbox-icon {
-  color: #ffffff;
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.15s ease;
-  transform: scale(0.4);
-  opacity: 0;
-}
-
-.custom-checkbox-icon.is-checked {
-  transform: scale(1);
-  opacity: 1;
-}
-
-/* Custom Radio Styles for Single-Select Facets */
-.custom-radio {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  position: relative;
-  cursor: pointer;
-  flex-shrink: 0;
-  outline: none;
-  user-select: none;
-}
-
-.custom-radio:focus-visible .custom-radio-circle {
-  outline: 2px solid var(--accent-primary);
-  outline-offset: 2px;
-}
-
-.custom-radio-circle {
-  width: 17px;
-  height: 17px;
-  border-radius: 50%;
-  border: 1.5px solid var(--border-hover);
-  background: var(--bg-tertiary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  transition: all 0.18s cubic-bezier(0.16, 1, 0.3, 1);
-  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.25);
-}
-
-.custom-radio:hover .custom-radio-circle {
-  border-color: var(--accent-primary);
-  box-shadow: 0 0 8px var(--accent-glow);
-  transform: scale(1.05);
-}
-
-.custom-radio:active .custom-radio-circle {
-  transform: scale(0.92);
-}
-
-.custom-radio.is-checked .custom-radio-circle {
-  border-color: var(--accent-primary);
-  background: var(--bg-tertiary);
-  box-shadow: 0 0 10px var(--accent-glow);
-}
-
-.custom-radio-dot {
-  width: 7px;
-  height: 7px;
-  border-radius: 50%;
-  background: var(--accent-primary);
-  transform: scale(0);
-  opacity: 0;
-  transition: transform 0.2s cubic-bezier(0.34, 1.56, 0.64, 1), opacity 0.15s ease;
-}
-
-.custom-radio-dot.is-checked {
-  transform: scale(1);
-  opacity: 1;
-}
-
-/* ==========================================================================
-   Active Filters Smooth Collapse Transition
-   ========================================================================== */
-
-.active-filters-collapse {
-  display: grid;
-  grid-template-rows: 0fr;
-  opacity: 0;
-  transition: grid-template-rows 260ms cubic-bezier(0.4, 0, 0.2, 1),
-              opacity 200ms cubic-bezier(0.4, 0, 0.2, 1),
-              margin-bottom 240ms ease;
-  overflow: hidden;
-  margin-bottom: 0;
-}
-
-.active-filters-collapse.is-open {
-  grid-template-rows: 1fr;
-  opacity: 1;
-  margin-bottom: 1rem;
-}
-
-.active-filters-inner {
-  min-height: 0;
-  overflow: hidden;
-}
-
-/* ==========================================================================
-   Results Smooth Refetching (Non-Jank Filtering State)
-   ========================================================================== */
-
-.results-container {
-  transition: opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1), filter 0.2s ease;
-}
-
+/* Keep the last result legible while the search status announces an update. */
 .results-container.is-refetching {
-  opacity: 0.55;
-  filter: grayscale(15%);
   pointer-events: none;
 }
 
@@ -570,8 +433,12 @@ mark.highlight {
    ========================================================================== */
 
 @keyframes spinOnce {
-  0% { transform: rotate(0deg); }
-  100% { transform: rotate(-360deg); }
+  0% {
+    transform: rotate(0deg);
+  }
+  100% {
+    transform: rotate(-360deg);
+  }
 }
 
 .spin-once {
@@ -579,8 +446,12 @@ mark.highlight {
 }
 
 @keyframes spin {
-  from { transform: rotate(0deg); }
-  to { transform: rotate(360deg); }
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .spinner {
@@ -614,7 +485,7 @@ mark.highlight {
   cursor: pointer;
   pointer-events: auto;
   border: 2px solid var(--bg-card);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }
 
 .dual-slider::-moz-range-thumb {
@@ -625,5 +496,5 @@ mark.highlight {
   cursor: pointer;
   pointer-events: auto;
   border: 2px solid var(--bg-card);
-  box-shadow: 0 1px 3px rgba(0,0,0,0.3);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.3);
 }

@@ -12,7 +12,13 @@ import { Pagination } from './components/results/Pagination';
 import { SkeletonLoader } from './components/common/SkeletonLoader';
 import { EmptyState } from './components/common/EmptyState';
 import { ErrorState } from './components/common/ErrorState';
-import { DataImportModal } from './components/ingest/DataImportModal';
+import { Shortlist } from './components/results/Shortlist';
+import { ActiveFilters } from './components/sidebar/ActiveFilters';
+import type { ProfileSummary } from './types';
+import { SlidersHorizontal } from 'lucide-react';
+const DataImportModal = React.lazy(() =>
+  import('./components/ingest/DataImportModal').then((m) => ({ default: m.DataImportModal })),
+);
 
 export const App: React.FC = () => {
   const { theme, toggleTheme } = useTheme();
@@ -32,6 +38,7 @@ export const App: React.FC = () => {
     facets,
     isLoading,
     error,
+    capabilities,
     isElasticHealthy,
     selectedProfile,
     isDrawerOpen,
@@ -45,57 +52,66 @@ export const App: React.FC = () => {
 
   const profiles = response?.data || [];
 
+  const [saved, setSaved] = useState<ProfileSummary[]>([]);
+  const [review, setReview] = useState(false);
+  const [showFilters, setShowFilters] = useState(false);
+  const selection = {
+    saved,
+    toggle: (p: ProfileSummary) =>
+      setSaved((prev) =>
+        prev.some((item) => item.id === p.id) ? prev.filter((item) => item.id !== p.id) : [...prev, p],
+      ),
+  };
+  const demo = capabilities.demo || response?.meta.synthetic === true;
+  const openImport = !demo && capabilities.ingest ? () => setIsImportModalOpen(true) : undefined;
   return (
-    <div style={{ minHeight: '100vh', display: 'flex', flexDirection: 'column' }}>
-      {/* Top Navbar */}
+    <>
+      <a className="skip" href="#results">
+        Skip to results
+      </a>
       <Navbar
         theme={theme}
         onToggleTheme={toggleTheme}
         searchEngine={engine}
         onSearchEngineChange={setEngine}
         isElasticHealthy={isElasticHealthy}
-        onOpenImport={() => setIsImportModalOpen(true)}
+        demo={demo}
+        databaseOnly={demo || capabilities.disabled}
+        onOpenImport={openImport}
+        count={saved.length}
+        onReview={() => setReview(true)}
       />
-
-      {/* Main Container */}
-      <main
-        style={{
-          flex: 1,
-          width: '100%',
-          maxWidth: '1440px',
-          margin: '0 auto',
-          padding: '1.5rem 2rem 3rem',
-        }}
-      >
-        {/* Omni Search Section */}
-        <section style={{ marginBottom: '1.75rem' }}>
-          <OmniSearchBar
-            query={query}
-            onQueryChange={setQuery}
-            isLoading={isLoading}
-            onSearchSubmit={() => updateFilters({ page: 1 })}
-          />
-        </section>
-
-        {/* Content Layout: Sidebar + Results */}
-        <div
-          style={{
-            display: 'flex',
-            gap: '1.75rem',
-            alignItems: 'flex-start',
-          }}
+      <main className="wrap">
+        <OmniSearchBar query={query} onQueryChange={setQuery} isLoading={isLoading} engine={engine} />
+        <button
+          type="button"
+          className="btn-secondary mobile-filters"
+          aria-expanded={showFilters}
+          aria-controls="filters"
+          onClick={() => setShowFilters(!showFilters)}
         >
-          {/* Faceted Filter Sidebar */}
-          <FacetedSidebar
-            facets={facets}
-            filters={filters}
-            onFilterChange={updateFilters}
-            onClearAll={clearAllFilters}
-          />
-
-          {/* Results Area */}
-          <div style={{ flex: 1, minWidth: 0 }}>
-            {/* Stats Bar (Sort, View Mode, Latency, Export, Import) */}
+          <SlidersHorizontal size={16} /> {showFilters ? 'Show results' : 'Filters'}
+        </button>
+        <div className="layout">
+          <div id="filters" className={showFilters ? 'open' : ''}>
+            <FacetedSidebar
+              facets={facets}
+              filters={filters}
+              onFilterChange={updateFilters}
+              onClearAll={clearAllFilters}
+            />
+            <button
+              type="button"
+              className="btn-primary mobile-filters"
+              onClick={() => {
+                setShowFilters(false);
+                document.getElementById('results')?.focus();
+              }}
+            >
+              Show results
+            </button>
+          </div>
+          <div id="results" tabIndex={-1}>
             <StatsBar
               response={response}
               viewMode={viewMode}
@@ -105,50 +121,44 @@ export const App: React.FC = () => {
               limit={filters.limit || 20}
               onLimitChange={handleLimitChange}
               isLoading={isLoading}
-              onOpenImport={() => setIsImportModalOpen(true)}
             />
-
-            {/* Initial Loading Skeleton */}
-            {isLoading && !response && (
-              <SkeletonLoader viewMode={viewMode} count={viewMode === 'grid' ? 6 : 8} />
-            )}
-
-            {/* Error State */}
-            {!isLoading && error && (
-              <ErrorState message={error} onRetry={refetch} />
-            )}
-
-            {/* Empty State */}
-            {!isLoading && !error && profiles.length === 0 && (
+            <ActiveFilters
+              filters={filters}
+              onClearAll={clearAllFilters}
+              onRemoveFilter={(key, value) => {
+                if (key === 'skills')
+                  updateFilters({ skills: filters.skills?.filter((s) => s !== value), page: 1 });
+                else if (key === 'minExperience')
+                  updateFilters({ minExperience: undefined, maxExperience: undefined, page: 1 });
+                else updateFilters({ [key]: undefined, page: 1 });
+              }}
+            />
+            {isLoading && !response && <SkeletonLoader viewMode={viewMode} count={6} />}
+            {!isLoading && error && <ErrorState message={error} onRetry={refetch} />}
+            {!isLoading && !error && !profiles.length && (
               <EmptyState
-                onResetFilters={clearAllFilters}
-                onSuggestionClick={(suggestion) => {
-                  setQuery(suggestion);
-                  updateFilters({ page: 1 });
+                onResetFilters={() => {
+                  setQuery('');
+                  clearAllFilters();
                 }}
                 searchQuery={debouncedQuery}
-                onOpenImport={() => setIsImportModalOpen(true)}
+                onOpenImport={openImport}
               />
             )}
-
-            {/* Results Display with Smooth Refetching Transition */}
-            {profiles.length > 0 && (
-              <div className={`results-container ${isLoading ? 'is-refetching' : ''}`}>
+            {response && profiles.length > 0 && (
+              <div
+                aria-busy={isLoading}
+                className={isLoading ? 'results-container is-refetching' : 'results-container'}
+              >
                 {viewMode === 'grid' ? (
-                  <div
-                    style={{
-                      display: 'grid',
-                      gridTemplateColumns: 'repeat(auto-fill, minmax(320px, 1fr))',
-                      gap: '1.25rem',
-                      marginBottom: '1.5rem',
-                    }}
-                  >
+                  <div className="cards">
                     {profiles.map((profile) => (
                       <ProfileCard
                         key={profile.id}
                         profile={profile}
                         searchQuery={debouncedQuery}
                         onSelect={selectProfile}
+                        selection={selection}
                       />
                     ))}
                   </div>
@@ -157,39 +167,33 @@ export const App: React.FC = () => {
                     profiles={profiles}
                     searchQuery={debouncedQuery}
                     onSelect={selectProfile}
+                    selection={selection}
                   />
                 )}
-
-                {/* Pagination Controls */}
-                {response && response.pagination.totalItems > 0 && (
-                  <Pagination
-                    pagination={response.pagination}
-                    onPageChange={handlePageChange}
-                  />
-                )}
+                <Pagination pagination={response.pagination} onPageChange={handlePageChange} />
               </div>
             )}
           </div>
         </div>
       </main>
-
-      {/* Slide-over Full Profile Drawer */}
-      <ProfileDrawer
-        profile={selectedProfile}
-        isOpen={isDrawerOpen}
-        onClose={closeDrawer}
-      />
-
-      {/* Dataset Import Modal (JSON, CSV, TXT) */}
-      <DataImportModal
-        isOpen={isImportModalOpen}
-        onClose={() => setIsImportModalOpen(false)}
-        onSuccess={() => {
-          refetch();
-        }}
-      />
-    </div>
+      {review && (
+        <Shortlist selection={selection} onClose={() => setReview(false)} onSelect={selectProfile} />
+      )}
+      {isDrawerOpen && selectedProfile && (
+        <ProfileDrawer
+          key={selectedProfile.id}
+          profile={selectedProfile}
+          engine={engine}
+          selection={selection}
+          onClose={closeDrawer}
+        />
+      )}
+      {isImportModalOpen && capabilities.ingest && (
+        <React.Suspense fallback={<p role="status">Opening import…</p>}>
+          <DataImportModal isOpen onClose={() => setIsImportModalOpen(false)} onSuccess={refetch} />
+        </React.Suspense>
+      )}
+    </>
   );
 };
-
 export default App;

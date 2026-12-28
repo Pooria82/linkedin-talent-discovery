@@ -1,211 +1,74 @@
-import React from 'react';
-import {
-  Layers,
-  Cpu,
-  Database,
-  Moon,
-  Sun,
-  FileUp,
-} from 'lucide-react';
-import { Theme } from '../../hooks/useTheme';
+import { Bookmark, Database, FileUp, Layers, Moon, Sun } from 'lucide-react';
+import type { Engine } from '../../api/client';
 
-interface NavbarProps {
-  theme: Theme;
+interface Props {
+  theme: string;
   onToggleTheme: () => void;
-  searchEngine: 'elasticsearch' | 'database';
-  onSearchEngineChange: (engine: 'elasticsearch' | 'database') => void;
-  isBackendHealthy?: boolean;
-  isElasticHealthy?: boolean;
+  searchEngine: Engine;
+  onSearchEngineChange: (engine: Engine) => void;
+  isElasticHealthy: boolean;
+  demo: boolean;
+  databaseOnly: boolean;
   onOpenImport?: () => void;
+  count: number;
+  onReview: () => void;
 }
 
-export const Navbar: React.FC<NavbarProps> = ({
+export function Navbar({
   theme,
   onToggleTheme,
   searchEngine,
   onSearchEngineChange,
-  isElasticHealthy = false,
+  isElasticHealthy,
+  demo,
+  databaseOnly,
   onOpenImport,
-}) => {
+  count,
+  onReview,
+}: Props) {
   return (
-    <header
-      style={{
-        position: 'sticky',
-        top: 0,
-        zIndex: 40,
-        background: 'var(--bg-glass)',
-        backdropFilter: 'blur(16px)',
-        WebkitBackdropFilter: 'blur(16px)',
-        borderBottom: '1px solid var(--border-subtle)',
-        padding: '0.85rem 2rem',
-        display: 'flex',
-        justifyContent: 'space-between',
-        alignItems: 'center',
-        boxShadow: 'var(--shadow-sm)',
-      }}
-    >
-      {/* Brand & Logo */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-        <div
-          style={{
-            width: '38px',
-            height: '38px',
-            borderRadius: 'var(--radius-md)',
-            background: 'linear-gradient(135deg, var(--accent-primary) 0%, #6366f1 100%)',
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'center',
-            color: '#ffffff',
-            boxShadow: '0 2px 10px var(--accent-glow)',
-          }}
-        >
-          <Layers size={22} />
-        </div>
-
-        <div>
-          <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-            <h1 style={{ fontSize: '1.15rem', fontWeight: 800, letterSpacing: '-0.02em', color: 'var(--text-primary)' }}>
-              LinkedIn Talent Explorer
-            </h1>
-            <span
-              style={{
-                fontSize: '0.65rem',
-                fontWeight: 700,
-                textTransform: 'uppercase',
-                padding: '0.15rem 0.4rem',
-                borderRadius: 'var(--radius-xs)',
-                background: 'var(--badge-blue-bg)',
-                color: 'var(--badge-blue-text)',
-                letterSpacing: '0.04em',
-              }}
-            >
-              Enterprise v1.0
-            </span>
+    <header className="top">
+      <div className="wrap row">
+        <div className="brand row">
+          <Layers size={38} aria-hidden="true" />
+          <div>
+            <h1>Talent Explorer</h1>
+            <p>{demo ? 'Independent demo · Synthetic profiles' : 'Independent talent search'}</p>
           </div>
-          <p style={{ fontSize: '0.75rem', color: 'var(--text-secondary)' }}>
-            High-Performance Dual-Engine Candidate Discovery
-          </p>
         </div>
-      </div>
-
-      {/* Controls: Engine Switcher, Health & Theme */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.85rem' }}>
-        {/* Search Engine Switcher */}
-        <div
-          style={{
-            display: 'flex',
-            background: 'var(--bg-tertiary)',
-            borderRadius: 'var(--radius-sm)',
-            padding: '0.2rem',
-            border: '1px solid var(--border-subtle)',
-          }}
-        >
-          <button
-            type="button"
-            onClick={() => onSearchEngineChange('elasticsearch')}
-            disabled={!isElasticHealthy}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.35rem 0.75rem',
-              borderRadius: 'var(--radius-xs)',
-              border: 'none',
-              cursor: isElasticHealthy ? 'pointer' : 'not-allowed',
-              opacity: isElasticHealthy ? 1 : 0.6,
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              background: searchEngine === 'elasticsearch' ? 'var(--accent-primary)' : 'transparent',
-              color: searchEngine === 'elasticsearch' ? '#ffffff' : 'var(--text-secondary)',
-              transition: 'all 0.15s ease',
-            }}
-            title={
-              isElasticHealthy
-                ? 'Elasticsearch 8.x Cluster Online'
-                : 'Elasticsearch Cluster Unreachable on port 9200 (Auto-fallback to SQLite FTS5)'
-            }
-          >
-            <Cpu size={14} />
-            <span>Elasticsearch</span>
-            {!isElasticHealthy && (
-              <span
-                style={{
-                  fontSize: '0.62rem',
-                  padding: '0.05rem 0.35rem',
-                  borderRadius: 'var(--radius-xs)',
-                  background: searchEngine === 'elasticsearch' ? 'rgba(255, 255, 255, 0.25)' : 'var(--badge-amber-bg)',
-                  color: searchEngine === 'elasticsearch' ? '#ffffff' : 'var(--badge-amber-text)',
-                  fontWeight: 700,
-                  marginLeft: '0.15rem',
-                }}
-              >
-                Offline
-              </span>
-            )}
+        <div className="row tools">
+          {databaseOnly ? (
+            <span className="engine row">
+              <Database size={15} /> SQLite FTS5
+            </span>
+          ) : isElasticHealthy || searchEngine === 'elasticsearch' ? (
+            <select
+              aria-label="Search engine"
+              value={searchEngine}
+              onChange={(e) => onSearchEngineChange(e.target.value as Engine)}
+            >
+              <option value="database">SQLite FTS5</option>
+              <option value="elasticsearch">Elasticsearch</option>
+            </select>
+          ) : null}
+          {onOpenImport && (
+            <button type="button" className="btn-secondary" onClick={onOpenImport}>
+              <FileUp size={16} /> Import
+            </button>
+          )}
+          <button type="button" className="btn-secondary" onClick={onReview}>
+            <Bookmark size={16} /> Shortlist ({count})
           </button>
-
           <button
             type="button"
-            onClick={() => onSearchEngineChange('database')}
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.35rem',
-              padding: '0.35rem 0.75rem',
-              borderRadius: 'var(--radius-xs)',
-              border: 'none',
-              cursor: 'pointer',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              background: searchEngine === 'database' ? 'var(--accent-primary)' : 'transparent',
-              color: searchEngine === 'database' ? '#ffffff' : 'var(--text-secondary)',
-              transition: 'all 0.15s ease',
-            }}
+            aria-label={theme === 'light' ? 'Use dark mode' : 'Use light mode'}
+            onClick={onToggleTheme}
+            className="btn-ghost"
           >
-            <Database size={14} />
-            <span>Database FTS</span>
+            {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
           </button>
         </div>
-
-        {/* Import Dataset Button */}
-        {onOpenImport && (
-          <button
-            type="button"
-            onClick={onOpenImport}
-            className="btn-primary"
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.4rem',
-              padding: '0.4rem 0.85rem',
-              borderRadius: 'var(--radius-sm)',
-              fontSize: '0.8rem',
-              fontWeight: 600,
-              cursor: 'pointer',
-            }}
-            title="Import & Index Dataset (JSON, CSV, TXT)"
-          >
-            <FileUp size={15} />
-            <span>Import Dataset</span>
-          </button>
-        )}
-
-        {/* Theme Toggle Button */}
-        <button
-          type="button"
-          onClick={onToggleTheme}
-          className="btn-secondary"
-          style={{
-            padding: '0.45rem',
-            borderRadius: 'var(--radius-sm)',
-            color: 'var(--text-primary)',
-          }}
-          title={`Switch to ${theme === 'dark' ? 'light' : 'dark'} mode`}
-          aria-label="Toggle theme"
-        >
-          {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
-        </button>
       </div>
     </header>
   );
-};
+}

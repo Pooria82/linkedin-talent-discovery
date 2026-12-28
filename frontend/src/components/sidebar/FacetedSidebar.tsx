@@ -1,7 +1,7 @@
 import React from 'react';
 import { Filter, RotateCcw } from 'lucide-react';
-import { FacetsResponse } from '../../types';
-import { SearchParams } from '../../api/client';
+import type { FacetsResponse } from '../../types';
+import type { SearchParams } from '../../api/client';
 import { FacetGroup } from './FacetGroup';
 import { ExperienceSlider } from './ExperienceSlider';
 
@@ -22,7 +22,7 @@ export const FacetedSidebar: React.FC<FacetedSidebarProps> = ({
   const handleToggleSkill = (skill: string) => {
     const current = filters.skills || [];
     const lowerSkill = skill.toLowerCase();
-    const updated = current.some(s => s.toLowerCase() === lowerSkill)
+    const updated = current.some((s) => s.toLowerCase() === lowerSkill)
       ? current.filter((s) => s.toLowerCase() !== lowerSkill)
       : [...current, skill];
     onFilterChange({ skills: updated, page: 1 });
@@ -52,8 +52,6 @@ export const FacetedSidebar: React.FC<FacetedSidebarProps> = ({
     onFilterChange({ minExperience: min, maxExperience: max, page: 1 });
   };
 
-
-
   // Format facet buckets safely
   const jobTitleBuckets = facets?.jobTitles || [];
   const skillBuckets = facets?.skills || [];
@@ -69,7 +67,10 @@ export const FacetedSidebar: React.FC<FacetedSidebarProps> = ({
     filters.industry,
     filters.country,
     ...(filters.skills || []),
-    (filters.minExperience && filters.minExperience > 0) || (filters.maxExperience && filters.maxExperience < 30) ? 'exp' : null,
+    (filters.minExperience && filters.minExperience > 0) ||
+    (filters.maxExperience !== undefined && filters.maxExperience < 30)
+      ? 'exp'
+      : null,
   ].filter(Boolean).length;
 
   const handleReset = () => {
@@ -80,19 +81,7 @@ export const FacetedSidebar: React.FC<FacetedSidebarProps> = ({
   };
 
   return (
-    <aside
-      className="glass-panel"
-      style={{
-        width: '100%',
-        maxWidth: '320px',
-        padding: '1.25rem',
-        alignSelf: 'flex-start',
-        position: 'sticky',
-        top: '88px',
-        maxHeight: 'calc(100vh - 104px)',
-        overflowY: 'auto',
-      }}
-    >
+    <aside className="glass-panel">
       {/* Sidebar Header */}
       <div
         style={{
@@ -141,7 +130,6 @@ export const FacetedSidebar: React.FC<FacetedSidebarProps> = ({
         </button>
       </div>
 
-
       {/* Experience Range Slider */}
       <ExperienceSlider
         minExperience={filters.minExperience}
@@ -168,7 +156,7 @@ export const FacetedSidebar: React.FC<FacetedSidebarProps> = ({
         onToggle={handleToggleSkill}
         initialLimit={6}
         searchable={true}
-        defaultOpen={false}
+        defaultOpen
         isMulti={true}
       />
 

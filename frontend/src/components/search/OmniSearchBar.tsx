@@ -1,349 +1,192 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { Search, X, History, Sparkles, Loader2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Search, X, Loader2 } from 'lucide-react';
+import { autocomplete, type Engine, type Suggestion } from '../../api/client';
 import { useSearchHistory } from '../../hooks/useSearchHistory';
+import { useDebounce } from '../../hooks/useDebounce';
 
-interface OmniSearchBarProps {
+interface Props {
   query: string;
   onQueryChange: (q: string) => void;
-  onSearchSubmit?: (q: string) => void;
-  isLoading?: boolean;
-  suggestions?: string[];
-  placeholder?: string;
+  isLoading: boolean;
+  engine: Engine;
 }
 
-export const OmniSearchBar: React.FC<OmniSearchBarProps> = ({
-  query,
-  onQueryChange,
-  onSearchSubmit,
-  isLoading = false,
-  suggestions = [
-    'Senior Software Engineer',
-    'Machine Learning Engineer',
-    'Full Stack Developer',
-    'Product Manager',
-    'Data Scientist',
-    'Cloud Architect',
-  ],
-  placeholder = 'Search by name, role, skills, company, or keywords... (Press / to focus)',
-}) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
-  const containerRef = useRef<HTMLDivElement>(null);
-  const { history, addTerm, removeTerm, clearHistory } = useSearchHistory();
+export function OmniSearchBar({ query, onQueryChange, isLoading, engine }: Props) {
+  const input = useRef<HTMLInputElement>(null);
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(-1);
+  const [matches, setMatches] = useState<Suggestion[]>([]);
+  const [unavailable, setUnavailable] = useState(false);
+  const { history, addTerm, clearHistory, removeTerm } = useSearchHistory();
+  const term = query.trim();
+  const prefix = useDebounce(term, 160);
+  const recent = history.map((text) => ({ text, category: 'Recent' }));
+  const items = term ? matches : recent;
+  const show = open && items.length > 0;
 
-  // Close dropdown on outside click
   useEffect(() => {
-    const handleOutsideClick = (e: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(e.target as Node)) {
-        setIsOpen(false);
-      }
-    };
-    document.addEventListener('mousedown', handleOutsideClick);
-    return () => document.removeEventListener('mousedown', handleOutsideClick);
-  }, []);
-
-  // Keyboard shortcut '/' to focus search bar
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === '/' && document.activeElement !== inputRef.current) {
+    function shortcut(e: KeyboardEvent) {
+      if (
+        e.key === '/' &&
+        !e.ctrlKey &&
+        !e.metaKey &&
+        !e.altKey &&
+        !document.querySelector('dialog[open]') &&
+        !(
+          e.target instanceof HTMLElement &&
+          (e.target.isContentEditable || e.target.closest('input,textarea,select'))
+        )
+      ) {
         e.preventDefault();
-        inputRef.current?.focus();
-        setIsOpen(true);
+        input.current?.focus();
       }
-      if (e.key === 'Escape') {
-        setIsOpen(false);
-        inputRef.current?.blur();
-      }
-    };
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
-
-  const handleSelectTerm = (term: string) => {
-    onQueryChange(term);
-    addTerm(term);
-    setIsOpen(false);
-    onSearchSubmit?.(term);
-  };
-
-  const handleKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
-    if (e.key === 'Enter') {
-      if (query.trim()) {
-        addTerm(query);
-      }
-      setIsOpen(false);
-      onSearchSubmit?.(query);
     }
-  };
+    window.addEventListener('keydown', shortcut);
+    return () => window.removeEventListener('keydown', shortcut);
+  }, []);
+  useEffect(() => {
+    setMatches([]);
+    setActive(-1);
+    setUnavailable(false);
+    if (!open || term !== prefix || prefix.length < 2 || prefix.length > 100) return;
+    const controller = new AbortController();
+    autocomplete(prefix, engine, controller.signal)
+      .then((data) => {
+        if (!controller.signal.aborted && Array.isArray(data)) setMatches(data);
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setUnavailable(true);
+      });
+    return () => controller.abort();
+  }, [prefix, term, engine, open]);
 
-  const handleClear = () => {
-    onQueryChange('');
-    inputRef.current?.focus();
-  };
-
-  // Filter suggestions matching current input
-  const filteredSuggestions = suggestions.filter(
-    (s) => !query || s.toLowerCase().includes(query.toLowerCase())
-  ).slice(0, 5);
-
+  function submit(value: string) {
+    onQueryChange(value);
+    if (value.trim()) addTerm(value);
+    setOpen(false);
+    setActive(-1);
+  }
   return (
-    <div ref={containerRef} style={{ position: 'relative', width: '100%', maxWidth: '840px', margin: '0 auto' }}>
-      {/* Search Input Box */}
-      <div
-        className="glass-panel"
-        style={{
-          display: 'flex',
-          alignItems: 'center',
-          padding: '0.65rem 1.1rem',
-          gap: '0.75rem',
-          borderRadius: 'var(--radius-lg)',
-          borderColor: isOpen ? 'var(--border-active)' : 'var(--border-subtle)',
-          boxShadow: isOpen ? '0 0 0 3px var(--accent-glow), var(--shadow-lg)' : 'var(--shadow-card)',
-          transition: 'all 0.2s ease',
-        }}
-      >
-        <Search
-          size={20}
-          style={{
-            color: isOpen ? 'var(--accent-primary)' : 'var(--text-muted)',
-            flexShrink: 0,
-            transition: 'color 0.15s ease',
-          }}
-        />
-
+    <search
+      className="omni"
+      onBlur={(e) => {
+        if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
+      }}
+    >
+      <div className="row search-field">
+        <Search size={21} aria-hidden="true" />
         <input
-          ref={inputRef}
-          type="text"
+          ref={input}
+          role="combobox"
+          aria-label="Search candidates"
+          aria-autocomplete="list"
+          aria-expanded={show}
+          aria-controls={show ? 'matches' : undefined}
+          aria-activedescendant={show && active >= 0 ? 'match-' + active : undefined}
           value={query}
           onChange={(e) => {
             onQueryChange(e.target.value);
-            if (!isOpen) setIsOpen(true);
+            setOpen(true);
           }}
-          onFocus={() => setIsOpen(true)}
-          onKeyDown={handleKeyDown}
-          placeholder={placeholder}
-          style={{
-            flex: 1,
-            background: 'transparent',
-            border: 'none',
-            outline: 'none',
-            fontSize: '1rem',
-            color: 'var(--text-primary)',
+          maxLength={250}
+          onFocus={() => setOpen(true)}
+          onClick={() => setOpen(true)}
+          autoComplete="off"
+          placeholder="Search names, roles, skills or companies"
+          onKeyDown={(e) => {
+            if (e.nativeEvent.isComposing) return;
+            if (e.key === 'Escape') {
+              setOpen(false);
+              setActive(-1);
+            }
+            if (e.key === 'Enter') {
+              e.preventDefault();
+              submit((show && items[active]?.text) || query);
+            }
+            if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
+              e.preventDefault();
+              setOpen(true);
+              if (items.length) {
+                const next =
+                  active < 0
+                    ? e.key === 'ArrowDown'
+                      ? 0
+                      : items.length - 1
+                    : (active + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length;
+                setActive(next);
+                document.getElementById('match-' + next)?.scrollIntoView({ block: 'nearest' });
+              }
+            }
           }}
-          aria-label="Search profiles"
-          aria-expanded={isOpen}
-          aria-haspopup="listbox"
         />
-
-        {/* Loading Spinner */}
-        {isLoading && (
-          <Loader2
-            size={18}
-            style={{
-              color: 'var(--accent-primary)',
-              animation: 'spin 1s linear infinite',
-              flexShrink: 0,
-            }}
-          />
-        )}
-
-        {/* Clear Button */}
-        {query && !isLoading && (
+        {isLoading && <Loader2 className="spinner" size={18} />}
+        {query ? (
           <button
             type="button"
-            onClick={handleClear}
+            aria-label="Clear search"
             className="btn-ghost"
-            style={{ padding: '0.25rem', borderRadius: 'var(--radius-full)' }}
-            title="Clear search"
-          >
-            <X size={16} />
-          </button>
-        )}
-
-        {/* Keyboard Shortcut Indicator */}
-        {!query && (
-          <div
-            style={{
-              display: 'flex',
-              alignItems: 'center',
-              gap: '0.2rem',
-              padding: '0.2rem 0.45rem',
-              background: 'var(--bg-tertiary)',
-              border: '1px solid var(--border-subtle)',
-              borderRadius: 'var(--radius-xs)',
-              fontSize: '0.7rem',
-              color: 'var(--text-muted)',
-              userSelect: 'none',
+            onClick={() => {
+              onQueryChange('');
+              input.current?.focus();
             }}
           >
-            <span>/</span>
-          </div>
+            <X size={18} />
+          </button>
+        ) : (
+          <kbd>/</kbd>
         )}
       </div>
-
-      {/* Dropdown for Recent Searches & Suggestions */}
-      {isOpen && (
-        <div
-          className="glass-panel dropdown-animate"
-          style={{
-            position: 'absolute',
-            top: 'calc(100% + 8px)',
-            left: 0,
-            right: 0,
-            zIndex: 50,
-            padding: '0.75rem',
-            borderRadius: 'var(--radius-md)',
-            boxShadow: 'var(--shadow-lg)',
-            maxHeight: '400px',
-            overflowY: 'auto',
-          }}
-        >
-          {/* Recent Searches Section */}
-          {history.length > 0 && (
-            <div style={{ marginBottom: '0.75rem' }}>
-              <div
-                style={{
-                  display: 'flex',
-                  justifyContent: 'space-between',
-                  alignItems: 'center',
-                  padding: '0.35rem 0.5rem',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  color: 'var(--text-muted)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
-                }}
-              >
-                <div style={{ display: 'flex', alignItems: 'center', gap: '0.4rem' }}>
-                  <History size={13} />
-                  <span>Recent Searches</span>
-                </div>
+      {open && (show || unavailable) && (
+        <div className="suggestions">
+          {unavailable && <p role="status">Suggestions unavailable. You can still search.</p>}
+          {show && (
+            <div id="matches" role="listbox" aria-label="Search suggestions">
+              {items.map(({ text, category }, i) => (
                 <button
                   type="button"
-                  onClick={(e) => {
-                    e.stopPropagation();
-                    clearHistory();
-                  }}
-                  style={{
-                    background: 'none',
-                    border: 'none',
-                    color: 'var(--text-muted)',
-                    fontSize: '0.75rem',
-                    cursor: 'pointer',
-                  }}
+                  key={category + text}
+                  tabIndex={-1}
+                  id={'match-' + i}
+                  role="option"
+                  aria-selected={active === i}
+                  onMouseDown={(e) => e.preventDefault()}
+                  onClick={() => submit(text)}
                 >
-                  Clear all
+                  {text}
+                  <small>{category}</small>
                 </button>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                {history.map((term, index) => (
-                  <div
-                    key={`hist-${index}`}
-                    onClick={() => handleSelectTerm(term)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      padding: '0.45rem 0.65rem',
-                      borderRadius: 'var(--radius-sm)',
-                      cursor: 'pointer',
-                      fontSize: '0.875rem',
-                      color: 'var(--text-secondary)',
-                      transition: 'background 0.15s ease',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = 'var(--bg-tertiary)';
-                      e.currentTarget.style.color = 'var(--text-primary)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = 'transparent';
-                      e.currentTarget.style.color = 'var(--text-secondary)';
-                    }}
-                  >
-                    <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem' }}>
-                      <History size={14} style={{ color: 'var(--text-muted)' }} />
-                      <span>{term}</span>
-                    </div>
-                    <button
-                      type="button"
-                      onClick={(e) => {
-                        e.stopPropagation();
-                        removeTerm(term);
-                      }}
-                      style={{
-                        background: 'none',
-                        border: 'none',
-                        color: 'var(--text-muted)',
-                        cursor: 'pointer',
-                        padding: '0.2rem',
-                        display: 'flex',
-                        alignItems: 'center',
-                      }}
-                      title="Remove"
-                    >
-                      <X size={13} />
-                    </button>
-                  </div>
-                ))}
-              </div>
+              ))}
             </div>
           )}
-
-          {/* Auto Suggestions Section */}
-          {filteredSuggestions.length > 0 && (
-            <div>
-              <div
-                style={{
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '0.4rem',
-                  padding: '0.35rem 0.5rem',
-                  fontSize: '0.75rem',
-                  fontWeight: 600,
-                  color: 'var(--text-muted)',
-                  textTransform: 'uppercase',
-                  letterSpacing: '0.05em',
+          {!term && history.length > 0 && (
+            <div className="row">
+              <button
+                type="button"
+                className="btn-ghost"
+                onClick={() => {
+                  clearHistory();
+                  input.current?.focus();
                 }}
               >
-                <Sparkles size={13} style={{ color: 'var(--accent-primary)' }} />
-                <span>Suggested Searches</span>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '0.2rem' }}>
-                {filteredSuggestions.map((item, index) => (
-                  <div
-                    key={`sugg-${index}`}
-                    onClick={() => handleSelectTerm(item)}
-                    style={{
-                      display: 'flex',
-                      alignItems: 'center',
-                      gap: '0.5rem',
-                      padding: '0.45rem 0.65rem',
-                      borderRadius: 'var(--radius-sm)',
-                      cursor: 'pointer',
-                      fontSize: '0.875rem',
-                      color: 'var(--text-secondary)',
-                      transition: 'background 0.15s ease',
-                    }}
-                    onMouseEnter={(e) => {
-                      e.currentTarget.style.background = 'var(--bg-tertiary)';
-                      e.currentTarget.style.color = 'var(--text-primary)';
-                    }}
-                    onMouseLeave={(e) => {
-                      e.currentTarget.style.background = 'transparent';
-                      e.currentTarget.style.color = 'var(--text-secondary)';
-                    }}
-                  >
-                    <Search size={14} style={{ color: 'var(--accent-primary)' }} />
-                    <span>{item}</span>
-                  </div>
-                ))}
-              </div>
+                Clear recent searches
+              </button>
+              {active >= 0 && items[active] && (
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => {
+                    removeTerm(items[active].text);
+                    setActive(-1);
+                    input.current?.focus();
+                  }}
+                >
+                  Remove selected
+                </button>
+              )}
             </div>
           )}
         </div>
       )}
-    </div>
+    </search>
   );
-};
+}

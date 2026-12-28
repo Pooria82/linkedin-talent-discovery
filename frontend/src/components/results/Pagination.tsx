@@ -1,16 +1,13 @@
-import React from 'react';
+import type React from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
-import { PaginationInfo } from '../../types';
+import type { PaginationInfo } from '../../types';
 
 interface PaginationProps {
   pagination: PaginationInfo;
   onPageChange: (page: number) => void;
 }
 
-export const Pagination: React.FC<PaginationProps> = ({
-  pagination,
-  onPageChange,
-}) => {
+export const Pagination: React.FC<PaginationProps> = ({ pagination, onPageChange }) => {
   const { page, totalPages, hasNextPage, hasPrevPage, totalItems } = pagination;
 
   if (totalItems === 0) return null;
@@ -33,7 +30,8 @@ export const Pagination: React.FC<PaginationProps> = ({
   };
 
   return (
-    <div
+    <nav
+      aria-label="Result pages"
       style={{
         display: 'flex',
         flexWrap: 'wrap',
@@ -45,9 +43,16 @@ export const Pagination: React.FC<PaginationProps> = ({
         borderTop: '1px solid var(--border-subtle)',
       }}
     >
-
       {/* Page Navigation */}
-      <div style={{ display: 'flex', alignItems: 'center', gap: '0.35rem' }}>
+      <div
+        style={{
+          display: 'flex',
+          flexWrap: 'wrap',
+          justifyContent: 'center',
+          alignItems: 'center',
+          gap: '0.35rem',
+        }}
+      >
         {/* Prev Button */}
         <button
           type="button"
@@ -65,10 +70,13 @@ export const Pagination: React.FC<PaginationProps> = ({
         </button>
 
         {/* Numbered Buttons */}
-        {getPageNumbers().map((p, idx) => {
+        {getPageNumbers().map((p, idx, pages) => {
           if (p === '...') {
             return (
-              <span key={`dots-${idx}`} style={{ padding: '0 0.35rem', color: 'var(--text-muted)' }}>
+              <span
+                key={`dots-${pages[idx - 1]}`}
+                style={{ padding: '0 0.35rem', color: 'var(--text-muted)' }}
+              >
                 ...
               </span>
             );
@@ -79,14 +87,16 @@ export const Pagination: React.FC<PaginationProps> = ({
             <button
               key={`page-${p}`}
               type="button"
+              aria-current={isCurrent ? 'page' : undefined}
+              aria-label={'Page ' + p}
               onClick={() => onPageChange(Number(p))}
               style={{
                 width: '34px',
                 height: '34px',
                 borderRadius: 'var(--radius-sm)',
                 border: '1px solid',
-                borderColor: isCurrent ? 'var(--accent-primary)' : 'var(--border-subtle)',
-                background: isCurrent ? 'var(--accent-primary)' : 'var(--bg-tertiary)',
+                borderColor: isCurrent ? 'var(--accent-active)' : 'var(--border-subtle)',
+                background: isCurrent ? 'var(--accent-active)' : 'var(--bg-tertiary)',
                 color: isCurrent ? '#ffffff' : 'var(--text-secondary)',
                 fontSize: '0.85rem',
                 fontWeight: isCurrent ? 700 : 500,
@@ -118,6 +128,6 @@ export const Pagination: React.FC<PaginationProps> = ({
           <ChevronRight size={16} />
         </button>
       </div>
-    </div>
+    </nav>
   );
 };

@@ -1,4 +1,5 @@
-import React, { useState } from 'react';
+import type React from 'react';
+import { useState } from 'react';
 import { ChevronDown } from 'lucide-react';
 
 interface ExperienceSliderProps {
@@ -16,10 +17,10 @@ export const ExperienceSlider: React.FC<ExperienceSliderProps> = ({
 
   const presets = [
     { label: 'All', min: 0, max: 30 },
-    { label: '< 3 yrs', min: 0, max: 3 },
+    { label: '0 - 2 yrs', min: 0, max: 2 },
     { label: '3 - 7 yrs', min: 3, max: 7 },
     { label: '8 - 12 yrs', min: 8, max: 12 },
-    { label: '12+ yrs', min: 12, max: 30 },
+    { label: '13+ yrs', min: 13, max: 30 },
   ];
 
   const handleMinChange = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -34,7 +35,8 @@ export const ExperienceSlider: React.FC<ExperienceSliderProps> = ({
     onChange(minExperience === 0 ? undefined : minExperience, newMax === 30 ? undefined : newMax);
   };
 
-  const hasFilter = (minExperience !== undefined && minExperience > 0) || (maxExperience !== undefined && maxExperience < 30);
+  const hasFilter =
+    (minExperience !== undefined && minExperience > 0) || (maxExperience !== undefined && maxExperience < 30);
 
   return (
     <div
@@ -95,7 +97,10 @@ export const ExperienceSlider: React.FC<ExperienceSliderProps> = ({
       </button>
 
       {/* Animated Accordion Body */}
-      <div className={`accordion-collapse ${isOpen ? 'is-open' : ''}`}>
+      <div
+        style={isOpen ? undefined : { display: 'none' }}
+        className={`accordion-collapse ${isOpen ? 'is-open' : ''}`}
+      >
         <div className="accordion-inner" style={{ paddingTop: '0.5rem' }}>
           {/* Preset Buttons */}
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.4rem', marginBottom: '1.25rem' }}>
@@ -104,10 +109,11 @@ export const ExperienceSlider: React.FC<ExperienceSliderProps> = ({
               return (
                 <button
                   key={p.label}
+                  aria-pressed={isActive}
                   type="button"
                   onClick={() => onChange(p.min === 0 ? undefined : p.min, p.max === 30 ? undefined : p.max)}
                   style={{
-                    background: isActive ? 'var(--accent-primary)' : 'var(--bg-secondary)',
+                    background: isActive ? 'var(--accent-active)' : 'var(--bg-secondary)',
                     color: isActive ? '#ffffff' : 'var(--text-secondary)',
                     border: isActive ? '1px solid var(--accent-primary)' : '1px solid var(--border-subtle)',
                     borderRadius: '20px',
@@ -140,25 +146,39 @@ export const ExperienceSlider: React.FC<ExperienceSliderProps> = ({
           <div style={{ position: 'relative', height: '40px', padding: '0 0.5rem', marginBottom: '0.5rem' }}>
             <div style={{ position: 'relative', height: '100%' }}>
               {/* Track Background */}
-              <div style={{ position: 'absolute', top: '50%', left: 0, right: 0, height: '4px', background: 'var(--bg-tertiary)', borderRadius: '4px', transform: 'translateY(-50%)' }} />
-              
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '50%',
+                  left: 0,
+                  right: 0,
+                  height: '4px',
+                  background: 'var(--bg-tertiary)',
+                  borderRadius: '4px',
+                  transform: 'translateY(-50%)',
+                }}
+              />
+
               {/* Active Track */}
-              <div style={{ 
-                position: 'absolute', 
-                top: '50%', 
-                height: '4px', 
-                background: 'var(--accent-primary)', 
-                borderRadius: '4px', 
-                transform: 'translateY(-50%)',
-                left: `${(minExperience / 30) * 100}%`,
-                right: `${100 - (maxExperience / 30) * 100}%`
-              }} />
+              <div
+                style={{
+                  position: 'absolute',
+                  top: '50%',
+                  height: '4px',
+                  background: 'var(--accent-primary)',
+                  borderRadius: '4px',
+                  transform: 'translateY(-50%)',
+                  left: `${(minExperience / 30) * 100}%`,
+                  right: `${100 - (maxExperience / 30) * 100}%`,
+                }}
+              />
 
               {/* Min Input */}
               <input
                 type="range"
                 min={0}
                 max={30}
+                aria-label="Minimum years"
                 value={minExperience}
                 onChange={handleMinChange}
                 style={{
@@ -180,6 +200,8 @@ export const ExperienceSlider: React.FC<ExperienceSliderProps> = ({
                 type="range"
                 min={0}
                 max={30}
+                aria-label="Maximum years"
+                aria-valuetext={maxExperience === 30 ? 'No maximum' : String(maxExperience)}
                 value={maxExperience}
                 onChange={handleMaxChange}
                 style={{
@@ -196,11 +218,13 @@ export const ExperienceSlider: React.FC<ExperienceSliderProps> = ({
                 className="dual-slider"
               />
             </div>
-            
+
             {/* Labels */}
             <div style={{ display: 'flex', justifyContent: 'space-between', marginTop: '0.5rem' }}>
               <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500 }}>0 yrs</span>
-              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500 }}>30+ yrs</span>
+              <span style={{ fontSize: '0.75rem', color: 'var(--text-muted)', fontWeight: 500 }}>
+                30+ yrs
+              </span>
             </div>
           </div>
         </div>

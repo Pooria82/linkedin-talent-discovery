@@ -1,8 +1,10 @@
-import React from 'react';
-import { MapPin, Building2, Briefcase, DollarSign, ArrowRight } from 'lucide-react';
-import { ProfileSummary } from '../../types';
+import { SaveButton, type Selection } from './Shortlist';
+import type React from 'react';
+import { MapPin, Building2, Briefcase, ArrowRight } from 'lucide-react';
+import type { ProfileSummary } from '../../types';
 import { HighlightText } from '../common/HighlightText';
 import {
+  skillLabel,
   formatExperience,
   formatLocation,
   formatSalary,
@@ -15,14 +17,11 @@ import {
 interface ProfileCardProps {
   profile: ProfileSummary;
   searchQuery?: string;
+  selection: Selection;
   onSelect: (profile: ProfileSummary) => void;
 }
 
-export const ProfileCard: React.FC<ProfileCardProps> = ({
-  profile,
-  searchQuery,
-  onSelect,
-}) => {
+export const ProfileCard: React.FC<ProfileCardProps> = ({ profile, searchQuery, onSelect, selection }) => {
   const avatarBg = getAvatarColor(profile.fullName);
   const initials = getInitials(profile.fullName);
   const highlights = profile.highlights || {};
@@ -54,9 +53,8 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
   const remainingSkillsCount = Math.max(0, cleanSkills.length - 4);
 
   return (
-    <div
+    <article
       className="glass-card"
-      onClick={() => onSelect(profile)}
       style={{
         display: 'flex',
         flexDirection: 'column',
@@ -103,10 +101,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
                 whiteSpace: 'nowrap',
               }}
             >
-              <HighlightText
-                text={nameHighlight || profile.fullName}
-                highlight={searchQuery}
-              />
+              <HighlightText text={nameHighlight || profile.fullName} highlight={searchQuery} />
             </h3>
 
             {/* Primary Job Title */}
@@ -120,10 +115,7 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
                 whiteSpace: 'nowrap',
               }}
             >
-              <HighlightText
-                text={titleHighlight || cleanTitle}
-                highlight={searchQuery}
-              />
+              <HighlightText text={titleHighlight || cleanTitle} highlight={searchQuery} />
             </p>
           </div>
         </div>
@@ -189,7 +181,6 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
 
           {profile.inferredSalaryRange && isValidSalary(profile.inferredSalaryRange) && (
             <span className="badge badge-emerald">
-              <DollarSign size={11} />
               <span>{formatSalary(profile.inferredSalaryRange)}</span>
             </span>
           )}
@@ -198,9 +189,9 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
         {/* Skills Chips */}
         {displayedSkills.length > 0 && (
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '0.35rem', marginBottom: '0.85rem' }}>
-            {displayedSkills.map((skill, index) => (
+            {displayedSkills.map((skill) => (
               <span
-                key={`${skill}-${index}`}
+                key={skill}
                 className="badge badge-blue table-skill-pill"
                 style={{
                   fontSize: '0.72rem',
@@ -208,9 +199,9 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
                   borderRadius: 'var(--radius-full)',
                   border: '1px solid rgba(59, 130, 246, 0.25)',
                 }}
-                title={skill}
+                title={skillLabel(skill)}
               >
-                <HighlightText text={skill} highlight={searchQuery} />
+                <HighlightText text={skillLabel(skill)} highlight={searchQuery} />
               </span>
             ))}
             {remainingSkillsCount > 0 && (
@@ -233,28 +224,17 @@ export const ProfileCard: React.FC<ProfileCardProps> = ({
         )}
       </div>
 
-      {/* Footer Action */}
-      <div
-        style={{
-          display: 'flex',
-          justifyContent: 'flex-end',
-          paddingTop: '0.65rem',
-          borderTop: '1px solid var(--border-subtle)',
-        }}
-      >
-        <span
-          style={{
-            display: 'inline-flex',
-            alignItems: 'center',
-            gap: '0.3rem',
-            fontSize: '0.8rem',
-            fontWeight: 600,
-            color: 'var(--accent-primary)',
-          }}
+      <div className="row card-actions">
+        <SaveButton selection={selection} profile={profile} />
+        <button
+          type="button"
+          className="btn-ghost view"
+          onClick={() => onSelect(profile)}
+          aria-label={'View profile ' + profile.fullName}
         >
-          View Profile <ArrowRight size={14} />
-        </span>
+          View profile <ArrowRight size={15} />
+        </button>
       </div>
-    </div>
+    </article>
   );
 };

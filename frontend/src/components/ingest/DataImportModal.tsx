@@ -1,4 +1,6 @@
-import React, { useState, useRef, useEffect } from 'react';
+import { Dialog } from '../common/Dialog';
+import type React from 'react';
+import { useState, useRef, useEffect } from 'react';
 import {
   Upload,
   FileText,
@@ -15,7 +17,7 @@ import {
   Cpu,
 } from 'lucide-react';
 import { ingestDataset } from '../../api/client';
-import { IngestResponse } from '../../types';
+import type { IngestResponse } from '../../types';
 
 interface DataImportModalProps {
   isOpen: boolean;
@@ -23,62 +25,14 @@ interface DataImportModalProps {
   onSuccess: (result: IngestResponse) => void;
 }
 
-const SAMPLE_JSON = `[
-  {
-    "id": "cand-import-001",
-    "full_name": "Soran Moradi",
-    "primary_job_title": "Staff Software Engineer",
-    "primary_company_name": "Nordic Tech Solutions",
-    "primary_company_industry": "Information Technology and Services",
-    "country": "Sweden",
-    "locality": "Stockholm",
-    "skills": ["TypeScript", "React", "Elasticsearch", "Python", "Kubernetes"],
-    "inferred_years_experience": 8,
-    "inferred_salary_range": "$120,000 - $145,000"
-  },
-  {
-    "id": "cand-import-002",
-    "full_name": "Daria Petrova",
-    "primary_job_title": "Senior Data Scientist",
-    "primary_company_name": "AI Cyber Labs",
-    "primary_company_industry": "Computer Software",
-    "country": "Germany",
-    "locality": "Berlin",
-    "skills": ["Machine Learning", "PyTorch", "Python", "SQL", "Deep Learning"],
-    "inferred_years_experience": 6,
-    "inferred_salary_range": "$105,000 - $130,000"
-  }
-]`;
+const SAMPLE_JSON =
+  '[{"id":"sample-1","full_name":"Iri Valewisp","job_title":"Data Engineer","job_company_name":"Glintfern Labs","location_country":"Lunavia","skills":["Python","SQL"]}]';
+const SAMPLE_CSV =
+  'id,full_name,job_title,job_company_name,location_country\nsample-2,Neri Orbwyn,QA Engineer,Flintkoi Studio,Lunavia';
+const SAMPLE_TXT =
+  'id,full_name,job_title,job_company_name,location_country\nsample-3,Avi Mistmere,Product Designer,Ternquill Systems,Orivelle';
 
-const SAMPLE_CSV = `id,full_name,primary_job_title,primary_company_name,primary_company_industry,country,locality,skills,inferred_years_experience
-cand-csv-001,Elena Rostova,Lead Frontend Architect,FinTech Global,Financial Services,United Kingdom,London,"['React','Next.js','TypeScript','CSS Architecture']",9
-cand-csv-002,Marco Rossi,DevOps & Cloud Engineer,Alpine Cloud,Information Technology and Services,Switzerland,Zurich,"['AWS','Terraform','Docker','Kubernetes','CI/CD']",7`;
-
-const SAMPLE_TXT = `Name: Arash Rahimi
-Title: Senior Full Stack Developer
-Company: Parsian Tech Group
-Industry: Computer Software
-Country: Sweden
-City: Stockholm
-Skills: React, Node.js, PostgreSQL, Docker, Redis
-Experience: 7 years
-Salary: $60,000 - $80,000
-
-Name: Linnea Lindqvist
-Title: Product Design Lead
-Company: Scandinavian Digital
-Industry: Design & Creative
-Country: Sweden
-City: Gothenburg
-Skills: UI/UX, Figma, Design Systems, User Research, Prototyping
-Experience: 10 years
-Salary: $95,000 - $115,000`;
-
-export const DataImportModal: React.FC<DataImportModalProps> = ({
-  isOpen,
-  onClose,
-  onSuccess,
-}) => {
+export const DataImportModal: React.FC<DataImportModalProps> = ({ isOpen, onClose, onSuccess }) => {
   const [activeTab, setActiveTab] = useState<'upload' | 'paste'>('upload');
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [pastedText, setPastedText] = useState('');
@@ -89,25 +43,6 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
   const [result, setResult] = useState<IngestResponse | null>(null);
 
   const fileInputRef = useRef<HTMLInputElement>(null);
-  const modalRef = useRef<HTMLDivElement>(null);
-
-  // Close on Escape key press
-  useEffect(() => {
-    const handleKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isSubmitting) {
-        onClose();
-      }
-    };
-    if (isOpen) {
-      window.addEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'hidden';
-    }
-    return () => {
-      window.removeEventListener('keydown', handleKeyDown);
-      document.body.style.overflow = 'unset';
-    };
-  }, [isOpen, isSubmitting, onClose]);
-
   // Reset state when modal is opened
   useEffect(() => {
     if (isOpen) {
@@ -123,7 +58,7 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
   if (!isOpen) return null;
 
   const handleFileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
-    if (e.target.files && e.target.files[0]) {
+    if (e.target.files?.[0]) {
       const file = e.target.files[0];
       validateAndSetFile(file);
     }
@@ -161,7 +96,7 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
   const handleDrop = (e: React.DragEvent) => {
     e.preventDefault();
     setIsDragging(false);
-    if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+    if (e.dataTransfer.files?.[0]) {
       validateAndSetFile(e.dataTransfer.files[0]);
     }
   };
@@ -173,7 +108,7 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
     try {
       let fileToSend: File | Blob;
       let filename = 'dataset_file';
-      let effectiveFormat = format === 'auto' ? undefined : format;
+      const effectiveFormat = format === 'auto' ? undefined : format;
 
       if (activeTab === 'upload') {
         if (!selectedFile) {
@@ -189,7 +124,14 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
           setIsSubmitting(false);
           return;
         }
-        const detectedExt = format === 'auto' ? 'json' : format;
+        const detectedExt =
+          format !== 'auto'
+            ? format
+            : /^\s*\{[^\n]*\}\s*\n\s*\{/.test(pastedText)
+              ? 'jsonl'
+              : /^\s*[\[{]/.test(pastedText)
+                ? 'json'
+                : 'csv';
         fileToSend = new Blob([pastedText.trim()], { type: 'text/plain;charset=utf-8' });
         filename = `pasted_records.${detectedExt}`;
       }
@@ -197,8 +139,8 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
       const res = await ingestDataset(fileToSend, effectiveFormat, filename);
       setResult(res);
       onSuccess(res);
-    } catch (err: any) {
-      setError(err.message || 'An unexpected error occurred during dataset ingestion.');
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'An unexpected error occurred during dataset ingestion.');
     } finally {
       setIsSubmitting(false);
     }
@@ -211,25 +153,13 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
   };
 
   return (
-    <div
-      style={{
-        position: 'fixed',
-        inset: 0,
-        zIndex: 100,
-        display: 'flex',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: '1.5rem',
-        background: 'rgba(5, 8, 15, 0.75)',
-        backdropFilter: 'blur(10px)',
-        WebkitBackdropFilter: 'blur(10px)',
-      }}
-      onClick={(e) => {
-        if (e.target === e.currentTarget && !isSubmitting) onClose();
+    <Dialog
+      label="Import candidate dataset"
+      onClose={() => {
+        if (!isSubmitting) onClose();
       }}
     >
       <div
-        ref={modalRef}
         className="glass-panel"
         style={{
           width: '100%',
@@ -243,9 +173,6 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
           overflow: 'hidden',
           animation: 'fade-in 0.2s cubic-bezier(0.16, 1, 0.3, 1)',
         }}
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="modal-title"
       >
         {/* Header */}
         <div
@@ -280,7 +207,7 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
                 Import Candidate Dataset
               </h2>
               <p style={{ fontSize: '0.8rem', color: 'var(--text-secondary)' }}>
-                Ingest & dual-index JSON, CSV, or plain text profiles in real-time
+                Development only. Up to 1,000 records and 15 MB per file.
               </p>
             </div>
           </div>
@@ -336,7 +263,7 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
                   fontSize: '0.85rem',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  background: activeTab === 'upload' ? 'var(--accent-primary)' : 'transparent',
+                  background: activeTab === 'upload' ? 'var(--accent-active)' : 'transparent',
                   color: activeTab === 'upload' ? '#ffffff' : 'var(--text-secondary)',
                   transition: 'all 0.15s ease',
                 }}
@@ -363,7 +290,7 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
                   fontSize: '0.85rem',
                   fontWeight: 600,
                   cursor: 'pointer',
-                  background: activeTab === 'paste' ? 'var(--accent-primary)' : 'transparent',
+                  background: activeTab === 'paste' ? 'var(--accent-active)' : 'transparent',
                   color: activeTab === 'paste' ? '#ffffff' : 'var(--text-secondary)',
                   transition: 'all 0.15s ease',
                 }}
@@ -447,7 +374,9 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
                   <div style={{ fontSize: '1.3rem', fontWeight: 700, color: 'var(--text-primary)' }}>
                     {result.recordsParsed}
                   </div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--accent-primary)', textTransform: 'uppercase' }}>
+                  <div
+                    style={{ fontSize: '0.7rem', color: 'var(--accent-primary)', textTransform: 'uppercase' }}
+                  >
                     {result.detectedFormat}
                   </div>
                 </div>
@@ -480,17 +409,41 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
                   }}
                 >
                   <div style={{ fontSize: '0.75rem', color: 'var(--text-muted)', marginBottom: '0.25rem' }}>
-                    Dual-Indexed
+                    Indexed records
                   </div>
-                  <div style={{ display: 'flex', justifyContent: 'center', gap: '0.6rem', alignItems: 'center' }}>
-                    <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
-                      <Cpu size={13} style={{ color: 'var(--accent-primary)' }} /> ES: {result.indexed.elasticsearch.success}
+                  <div
+                    style={{ display: 'flex', justifyContent: 'center', gap: '0.6rem', alignItems: 'center' }}
+                  >
+                    <span
+                      style={{
+                        fontSize: '0.85rem',
+                        fontWeight: 700,
+                        color: 'var(--text-primary)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.2rem',
+                      }}
+                    >
+                      <Cpu size={13} style={{ color: 'var(--accent-primary)' }} /> ES:{' '}
+                      {result.indexed.elasticsearch.success}
                     </span>
-                    <span style={{ fontSize: '0.85rem', fontWeight: 700, color: 'var(--text-primary)', display: 'flex', alignItems: 'center', gap: '0.2rem' }}>
-                      <Database size={13} style={{ color: 'var(--badge-amber-text)' }} /> DB: {result.indexed.sqlite.success}
+                    <span
+                      style={{
+                        fontSize: '0.85rem',
+                        fontWeight: 700,
+                        color: 'var(--text-primary)',
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: '0.2rem',
+                      }}
+                    >
+                      <Database size={13} style={{ color: 'var(--badge-amber-text)' }} /> DB:{' '}
+                      {result.indexed.sqlite.success}
                     </span>
                   </div>
-                  <div style={{ fontSize: '0.7rem', color: 'var(--badge-emerald-text)', marginTop: '0.2rem' }}>
+                  <div
+                    style={{ fontSize: '0.7rem', color: 'var(--badge-emerald-text)', marginTop: '0.2rem' }}
+                  >
                     100% Synced
                   </div>
                 </div>
@@ -542,7 +495,8 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
                   />
 
                   {/* Dropzone */}
-                  <div
+                  <button
+                    type="button"
                     id="dataset-dropzone"
                     onDragOver={handleDragOver}
                     onDragLeave={handleDragLeave}
@@ -576,7 +530,14 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
                       <Upload size={22} />
                     </div>
 
-                    <p style={{ fontSize: '0.95rem', fontWeight: 600, color: 'var(--text-primary)', marginBottom: '0.35rem' }}>
+                    <p
+                      style={{
+                        fontSize: '0.95rem',
+                        fontWeight: 600,
+                        color: 'var(--text-primary)',
+                        marginBottom: '0.35rem',
+                      }}
+                    >
                       Drag and drop your file here, or{' '}
                       <span style={{ color: 'var(--accent-primary)', textDecoration: 'underline' }}>
                         Browse Computer
@@ -638,10 +599,10 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
                           gap: '0.3rem',
                         }}
                       >
-                        <FileText size={12} /> TXT / Resumes
+                        <FileText size={12} /> TXT
                       </span>
                     </div>
-                  </div>
+                  </button>
 
                   {/* Selected File Card */}
                   {selectedFile && (
@@ -657,7 +618,9 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
                         marginBottom: '1.25rem',
                       }}
                     >
-                      <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', overflow: 'hidden' }}>
+                      <div
+                        style={{ display: 'flex', alignItems: 'center', gap: '0.75rem', overflow: 'hidden' }}
+                      >
                         <div
                           style={{
                             padding: '0.45rem',
@@ -721,13 +684,23 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
                       marginBottom: '0.5rem',
                     }}
                   >
-                    <label style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}>
+                    <label
+                      htmlFor="pasted"
+                      style={{ fontSize: '0.8rem', fontWeight: 600, color: 'var(--text-secondary)' }}
+                    >
                       Paste Raw Dataset Records
                     </label>
 
                     {/* Quick Sample Template Buttons */}
                     <div style={{ display: 'flex', gap: '0.35rem' }}>
-                      <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)', alignSelf: 'center', marginRight: '0.2rem' }}>
+                      <span
+                        style={{
+                          fontSize: '0.72rem',
+                          color: 'var(--text-muted)',
+                          alignSelf: 'center',
+                          marginRight: '0.2rem',
+                        }}
+                      >
                         Load Sample:
                       </span>
                       <button
@@ -794,13 +767,14 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
                   </div>
 
                   <textarea
+                    id="pasted"
                     rows={8}
                     value={pastedText}
                     onChange={(e) => {
                       setPastedText(e.target.value);
                       setError(null);
                     }}
-                    placeholder="Paste JSON array, CSV table with headers, or Plain Text profile details..."
+                    placeholder="Paste JSON array, CSV table with headers, or delimited TXT records..."
                     style={{
                       width: '100%',
                       background: 'var(--bg-tertiary)',
@@ -845,6 +819,7 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
                 </div>
 
                 <select
+                  aria-label="Dataset format"
                   value={format}
                   onChange={(e) => setFormat(e.target.value)}
                   style={{
@@ -860,9 +835,10 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
                   }}
                 >
                   <option value="auto">Auto-Detect (Recommended)</option>
-                  <option value="json">JSON / JSONL</option>
+                  <option value="json">JSON</option>
+                  <option value="jsonl">JSONL</option>
                   <option value="csv">CSV (Comma-Separated)</option>
-                  <option value="txt">TXT (Raw Resumes / Plain Text)</option>
+                  <option value="txt">TXT (Delimited records)</option>
                 </select>
               </div>
 
@@ -884,7 +860,9 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
                   }}
                 >
                   <AlertCircle size={17} style={{ flexShrink: 0, marginTop: '2px' }} />
-                  <div style={{ flex: 1 }}>{error}</div>
+                  <div role="alert" style={{ flex: 1 }}>
+                    {error}
+                  </div>
                 </div>
               )}
 
@@ -912,7 +890,11 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
                 <button
                   type="button"
                   onClick={handleSubmit}
-                  disabled={isSubmitting || (activeTab === 'upload' && !selectedFile) || (activeTab === 'paste' && !pastedText.trim())}
+                  disabled={
+                    isSubmitting ||
+                    (activeTab === 'upload' && !selectedFile) ||
+                    (activeTab === 'paste' && !pastedText.trim())
+                  }
                   className="btn-primary"
                   style={{
                     padding: '0.55rem 1.4rem',
@@ -933,7 +915,7 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
                   {isSubmitting ? (
                     <>
                       <Loader2 size={16} className="spinner" />
-                      <span>Processing & Dual-Indexing...</span>
+                      <span>Indexing records…</span>
                     </>
                   ) : (
                     <>
@@ -947,6 +929,6 @@ export const DataImportModal: React.FC<DataImportModalProps> = ({
           )}
         </div>
       </div>
-    </div>
+    </Dialog>
   );
 };
