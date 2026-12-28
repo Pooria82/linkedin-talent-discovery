@@ -93,7 +93,7 @@ The separate `docker-compose.yml` preserves local dual-engine development with a
 
 ## Release checks
 
-The [v1.0.0 verification record](docs/frontend-redesign.md) covers the 264-test backend suite with isolated Elasticsearch, 50 demo checks, three private import checks and four visual tests with nine references. It includes local measurements and known limits. Follow the [deployment checklist](docs/staging.md) before connecting any hosting service.
+The [v1.0.1 verification record](docs/frontend-redesign.md) covers the 264-test backend suite with isolated Elasticsearch, 50 demo checks, three private import checks and four visual tests with nine references. It includes local measurements and known limits. Follow the [deployment checklist](docs/staging.md) before connecting any hosting service.
 
 ## Decisions and licensing
 
