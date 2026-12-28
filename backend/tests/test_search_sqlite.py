@@ -5,7 +5,6 @@ Verifies schema creation, bulk relational and FTS5 indexing, dynamic parameteriz
 WHERE clause filtering, BM25 ranking, multi-field highlighting, and dynamic facets.
 """
 
-import os
 import sqlite3
 import time
 from typing import List
@@ -188,9 +187,7 @@ class TestSqliteSchemaInitialization:
         assert "education" in tables
         assert "profiles_fts" in tables
 
-    def test_indexes_exist(
-        self, sqlite_service: SqliteSearchService, sqlite_conn: sqlite3.Connection
-    ):
+    def test_indexes_exist(self, sqlite_service: SqliteSearchService, sqlite_conn: sqlite3.Connection):
         cursor = sqlite_conn.cursor()
         cursor.execute("SELECT name FROM sqlite_master WHERE type='index';")
         indexes = {row[0] for row in cursor.fetchall()}
@@ -423,13 +420,8 @@ class TestSqliteFacetsAndAutocomplete:
 class TestSqliteFull300IngestionAndSearch:
     """Integration benchmark testing 300 raw dataset records in SQLite FTS5."""
 
-    def test_index_and_query_full_300_dataset(self, sqlite_service: SqliteSearchService):
-        from pathlib import Path
-        raw_dataset_path = Path(__file__).resolve().parent.parent.parent / "data" / "candidates_300.txt"
-        if not raw_dataset_path.exists():
-            raw_dataset_path = Path(__file__).resolve().parent.parent.parent / "300 user linkedin.txt"
-        if not raw_dataset_path.exists():
-            pytest.skip("candidates_300.txt not found in workspace")
+    def test_index_and_query_full_300_dataset(self, sqlite_service: SqliteSearchService, synthetic_file):
+        raw_dataset_path = synthetic_file
 
         # 1. Parse and sanitize all 300 records
         raw_records, _ = MultiFormatParser().parse(raw_dataset_path)

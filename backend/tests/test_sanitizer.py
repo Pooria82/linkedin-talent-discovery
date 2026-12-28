@@ -3,7 +3,7 @@ Dedicated unit tests for ProfileSanitizer edge cases and data normalization.
 """
 
 from app.etl.sanitizer import ProfileSanitizer
-from app.models.profile import CanonicalProfile, ExperienceItem
+from app.models.profile import ExperienceItem
 
 
 class TestSafeEvalLiteral:
@@ -28,7 +28,7 @@ class TestSafeEvalLiteral:
         assert res[0]["graduated"] is False
 
     def test_double_wrapped_quotes(self):
-        val = '"[\'software\', \'engineering\']"'
+        val = "\"['software', 'engineering']\""
         res = ProfileSanitizer.safe_eval_literal(val)
         assert res == ["software", "engineering"]
 
@@ -210,4 +210,3 @@ class TestShiftedSkillsHealing:
         ]
         cleaned = ProfileSanitizer.normalize_skills(raw_skills)
         assert cleaned == ["python", "leadership"]
-

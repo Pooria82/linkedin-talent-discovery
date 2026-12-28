@@ -2,6 +2,7 @@
 Unit and integration tests for Elasticsearch 8.x mapping, query builder, and search service.
 """
 
+import os
 from unittest.mock import MagicMock
 
 import pytest
@@ -91,7 +92,9 @@ class TestElasticsearchMapping:
 class TestDocumentSerialization:
     """Test converting CanonicalProfile to Elasticsearch document structure."""
 
-    def test_geo_point_serialization(self, es_service: ElasticsearchService, sample_profile: CanonicalProfile):
+    def test_geo_point_serialization(
+        self, es_service: ElasticsearchService, sample_profile: CanonicalProfile
+    ):
         doc = es_service.serialize_profile(sample_profile)
         assert doc["id"] == "profile-test-1"
         assert doc["full_name"] == "Grace Hopper"
@@ -169,11 +172,15 @@ class TestQueryDSLBuilder:
         filter_clauses = dsl["query"]["bool"]["filter"]
 
         # Check industry term filter
-        assert any(f.get("term", {}).get("primary_company_industry.keyword") == "software" for f in filter_clauses)
+        assert any(
+            f.get("term", {}).get("primary_company_industry.keyword") == "software" for f in filter_clauses
+        )
         # Check country term filter
         assert any(f.get("term", {}).get("location.country") == "united states" for f in filter_clauses)
         # Check skills conjunctive term filters
-        assert all(any(f.get("term", {}).get("skills") == s for f in filter_clauses) for s in ["python", "docker"])
+        assert all(
+            any(f.get("term", {}).get("skills") == s for f in filter_clauses) for s in ["python", "docker"]
+        )
         # Check salary range filter
         assert any("salary_min" in f.get("range", {}) for f in filter_clauses)
         # Check experience range filter
@@ -226,7 +233,9 @@ class TestElasticsearchServiceExecution:
         mock_es_client.ping.side_effect = Exception("Connection refused")
         assert es_service.is_healthy() is False
 
-    def test_search_execution_and_response_mapping(self, es_service: ElasticsearchService, mock_es_client: MagicMock):
+    def test_search_execution_and_response_mapping(
+        self, es_service: ElasticsearchService, mock_es_client: MagicMock
+    ):
         mock_es_client.search.return_value = {
             "hits": {
                 "total": {"value": 1, "relation": "eq"},
@@ -241,9 +250,7 @@ class TestElasticsearchServiceExecution:
                             "skills": ["cryptography", "logic"],
                             "inferred_years_experience": 15.0,
                         },
-                        "highlight": {
-                            "full_name": ["<mark>Alan</mark> Turing"]
-                        },
+                        "highlight": {"full_name": ["<mark>Alan</mark> Turing"]},
                     }
                 ],
             }
@@ -261,7 +268,9 @@ class TestElasticsearchServiceExecution:
         assert response.meta.engine == "elasticsearch"
         assert response.facets is None
 
-    def test_search_execution_with_inline_facets(self, es_service: ElasticsearchService, mock_es_client: MagicMock):
+    def test_search_execution_with_inline_facets(
+        self, es_service: ElasticsearchService, mock_es_client: MagicMock
+    ):
         mock_es_client.search.return_value = {
             "hits": {
                 "total": {"value": 2, "relation": "eq"},
@@ -277,7 +286,9 @@ class TestElasticsearchServiceExecution:
             },
             "aggregations": {
                 "industries": {"buckets": [{"key": "Computer Hardware", "doc_count": 5}]},
-                "skills": {"buckets": [{"key": "python", "doc_count": 12}, {"key": "algorithms", "doc_count": 8}]},
+                "skills": {
+                    "buckets": [{"key": "python", "doc_count": 12}, {"key": "algorithms", "doc_count": 8}]
+                },
                 "countries": {"buckets": [{"key": "united kingdom", "doc_count": 4}]},
                 "job_levels": {"buckets": [{"key": "Senior", "doc_count": 3}]},
                 "experience_tiers": {"buckets": [{"key": "6-10 years (Senior)", "doc_count": 2}]},
@@ -293,7 +304,9 @@ class TestElasticsearchServiceExecution:
         assert response.facets.skills[0].key == "python"
         assert response.facets.skills[0].count == 12
 
-    def test_search_execution_with_nested_highlights(self, es_service: ElasticsearchService, mock_es_client: MagicMock):
+    def test_search_execution_with_nested_highlights(
+        self, es_service: ElasticsearchService, mock_es_client: MagicMock
+    ):
         mock_es_client.search.return_value = {
             "hits": {
                 "total": {"value": 1, "relation": "eq"},
@@ -305,9 +318,7 @@ class TestElasticsearchServiceExecution:
                             "primary_job_title": "Computer Scientist",
                             "primary_company_name": "Bell Labs",
                         },
-                        "highlight": {
-                            "full_name": ["<mark>Dennis</mark> Ritchie"]
-                        },
+                        "highlight": {"full_name": ["<mark>Dennis</mark> Ritchie"]},
                         "inner_hits": {
                             "experiences": {
                                 "hits": {
@@ -315,7 +326,9 @@ class TestElasticsearchServiceExecution:
                                         {
                                             "highlight": {
                                                 "experiences.title": ["<mark>Principal</mark> Researcher"],
-                                                "experiences.summary": ["Worked on the <mark>C</mark> language"],
+                                                "experiences.summary": [
+                                                    "Worked on the <mark>C</mark> language"
+                                                ],
                                             }
                                         }
                                     ]
@@ -386,26 +399,34 @@ class TestElasticsearchDisjunctiveFaceting:
         }
         # Excluding industry leaves country, job_title, company
         clauses_no_ind = es_service._build_filter_clauses(filters, exclude_keys=["industry"])
-        assert not any(f.get("term", {}).get("primary_company_industry.keyword") == "software" for f in clauses_no_ind)
+        assert not any(
+            f.get("term", {}).get("primary_company_industry.keyword") == "software" for f in clauses_no_ind
+        )
         assert any(f.get("term", {}).get("location.country") == "united states" for f in clauses_no_ind)
         assert any(f.get("term", {}).get("primary_job_title.keyword") == "engineer" for f in clauses_no_ind)
 
         # Excluding job_title leaves industry, country, company
         clauses_no_jt = es_service._build_filter_clauses(filters, exclude_keys=["job_title"])
-        assert not any(f.get("term", {}).get("primary_job_title.keyword") == "engineer" for f in clauses_no_jt)
-        assert any(f.get("term", {}).get("primary_company_industry.keyword") == "software" for f in clauses_no_jt)
+        assert not any(
+            f.get("term", {}).get("primary_job_title.keyword") == "engineer" for f in clauses_no_jt
+        )
+        assert any(
+            f.get("term", {}).get("primary_company_industry.keyword") == "software" for f in clauses_no_jt
+        )
 
     def test_parse_facets_disjunctive_structure(self, es_service: ElasticsearchService):
         aggs = {
             "all_profiles": {
                 "industries_filter": {
-                    "industries": {"buckets": [{"key": "IT", "doc_count": 25}, {"key": "Finance", "doc_count": 10}]}
+                    "industries": {
+                        "buckets": [{"key": "IT", "doc_count": 25}, {"key": "Finance", "doc_count": 10}]
+                    }
                 },
-                "countries_filter": {
-                    "countries": {"buckets": [{"key": "United States", "doc_count": 50}]}
-                },
+                "countries_filter": {"countries": {"buckets": [{"key": "United States", "doc_count": 50}]}},
                 "job_titles_filter": {
-                    "job_titles": {"buckets": [{"key": "Engineer", "doc_count": 15}, {"key": "Manager", "doc_count": 8}]}
+                    "job_titles": {
+                        "buckets": [{"key": "Engineer", "doc_count": 15}, {"key": "Manager", "doc_count": 8}]
+                    }
                 },
                 "companies_filter": {"companies": {"buckets": []}},
                 "job_levels_filter": {"job_levels": {"buckets": []}},
@@ -435,16 +456,15 @@ class TestElasticsearchDisjunctiveFaceting:
         assert "docker" in skill_keys
         assert facets.skills[0].key == "docker"  # Prioritized because it was selected
 
+    @pytest.mark.skipif(os.getenv("RUN_ISOLATED_ES") != "1", reason="Requires isolated Elasticsearch fixture")
     def test_live_disjunctive_faceting_and_count_accuracy(self):
-        """If live ES is reachable, verify facet count matches results count."""
-        live_es = ElasticsearchService(url="http://localhost:9200", index_name="linkedin_profiles")
-        if not live_es.is_healthy(force=True):
-            pytest.skip("Elasticsearch cluster not reachable for live integration test")
+        """An explicitly requested local integration run must have its synthetic index."""
+        live_es = ElasticsearchService(url="http://127.0.0.1:9200", index_name="synthetic_test_profiles")
+        assert live_es.is_healthy(force=True), "Isolated Elasticsearch is unavailable"
 
         # Query live ES for facets
         facets_resp = live_es.get_facets()
-        if not facets_resp.facets.job_titles:
-            pytest.skip("No job titles indexed in live ES")
+        assert facets_resp.facets.job_titles, "Seed the isolated synthetic index before testing"
 
         target_title = facets_resp.facets.job_titles[0].key
         expected_count = facets_resp.facets.job_titles[0].count

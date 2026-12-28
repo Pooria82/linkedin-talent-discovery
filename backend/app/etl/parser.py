@@ -22,6 +22,7 @@ logger = logging.getLogger(__name__)
 
 class FormatType(str, Enum):
     """Supported file and data formats."""
+
     TXT = "txt"
     CSV = "csv"
     JSON = "json"
@@ -32,6 +33,7 @@ class FormatType(str, Enum):
 @dataclass
 class ParseMetrics:
     """Execution metrics for a parsing operation."""
+
     record_count: int
     duration_ms: float
     detected_format: FormatType
@@ -86,7 +88,9 @@ class MultiFormatParser:
                     pass
 
         # 3. TXT format with Windows path prefix artifacts
-        if self.WINDOWS_PATH_PREFIX_PATTERN.search(stripped) or self.WINDOWS_PATH_NEWLINE_PATTERN.search(stripped):
+        if self.WINDOWS_PATH_PREFIX_PATTERN.search(stripped) or self.WINDOWS_PATH_NEWLINE_PATTERN.search(
+            stripped
+        ):
             return FormatType.TXT
 
         # 4. Fallback based on extension
@@ -99,7 +103,7 @@ class MultiFormatParser:
         sample = stripped[:10240]
         try:
             sniffer = csv.Sniffer()
-            dialect = sniffer.sniff(sample, delimiters=[",", "\t", ";", "|"])
+            dialect = sniffer.sniff(sample, delimiters=",\t;|")
             if dialect.delimiter:
                 return FormatType.CSV
         except csv.Error:
@@ -192,7 +196,7 @@ class MultiFormatParser:
             sample = content_clean[:10240]
             try:
                 sniffer = csv.Sniffer()
-                dialect = sniffer.sniff(sample, delimiters=[",", "\t", ";", "|"])
+                dialect = sniffer.sniff(sample, delimiters=",\t;|")
                 delimiter = dialect.delimiter
             except csv.Error:
                 delimiter = ","
@@ -241,7 +245,9 @@ class MultiFormatParser:
 
             # If we had a previous incomplete row, attempt stitching
             if pending_row is not None:
-                effective_pending = pending_row[:-1] if (pending_row and pending_row[-1] == "") else pending_row
+                effective_pending = (
+                    pending_row[:-1] if (pending_row and pending_row[-1] == "") else pending_row
+                )
                 if len(effective_pending) + len(row) >= expected_cols:
                     combined = effective_pending + row
                     rows.append(dict(zip(header, combined[:expected_cols])))
@@ -250,7 +256,6 @@ class MultiFormatParser:
                 else:
                     pending_row = effective_pending + row
                     continue
-
 
             current_len = len(row)
             if current_len == expected_cols:
@@ -308,7 +313,7 @@ class MultiFormatParser:
                 if isinstance(item, dict):
                     records.append(item)
             except json.JSONDecodeError:
-                logger.warning("Failed to decode JSONL line: %s...", line_str[:60])
+                logger.warning("Skipped invalid JSONL record")
                 continue
 
         return records
