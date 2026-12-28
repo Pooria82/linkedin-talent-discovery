@@ -242,3 +242,71 @@ def test_failed_batch_cannot_publish_partial_rows(store):
     assert store.count_profiles() == 0
     with store.get_connection() as conn:
         assert conn.execute("SELECT count(*) FROM profiles_fts").fetchone()[0] == 0
+
+
+@pytest.mark.parametrize(
+    "route", ["search?q=python&limit=3", "search/autocomplete?prefix=py", "facets", "profiles/demo-001"]
+)
+def test_demo_validators(demo, route):
+    response = demo.get("/api/v1/" + route)
+    assert response.status_code == 200
+    assert response.headers["cache-control"] == "public, max-age=60, stale-while-revalidate=300"
+    tag = response.headers["etag"]
+    assert tag.startswith('W/"')
+    for match in [tag, "*", '"older", ' + tag[2:]]:
+        fresh = demo.get("/api/v1/" + route, headers={"If-None-Match": match})
+        assert fresh.status_code == 304 and not fresh.content
+        assert fresh.headers["etag"] == tag
+        assert fresh.headers["cache-control"] == response.headers["cache-control"]
+        assert fresh.headers["x-frame-options"] == "DENY"
+        assert "content-encoding" not in fresh.headers
+
+
+def test_gzip_and_cache_key(demo):
+    url = "/api/v1/search?"
+    response = demo.get(url + "q=python&limit=10", headers={"Accept-Encoding": "gzip"})
+    assert response.headers["content-encoding"] == "gzip"
+    assert "Accept-Encoding" in response.headers["vary"]
+    headers = {"If-None-Match": response.headers["etag"]}
+    assert demo.get(url + "limit=10&q=python", headers=headers).status_code == 304
+    for args in ["q=python&limit=20", "limit=10&q=python&q=react", "q=sql&limit=10"]:
+        assert demo.get(url + args, headers=headers).status_code == 200
+    assert (
+        demo.get(url + "q=python&q=react").headers["etag"]
+        != demo.get(url + "q=react&q=python").headers["etag"]
+    )
+
+
+def test_no_store_and_error_envelope(demo):
+    for path in ["health", "live", "ready"]:
+        assert demo.get("/api/v1/" + path).headers["cache-control"] == "no-store"
+    for method, route, status in [
+        ("GET", "unknown-hidden-marker", 404),
+        ("POST", "search", 405),
+        ("GET", "search?limit=invalid-marker", 422),
+        ("GET", "profiles/missing", 404),
+    ]:
+        response = demo.request(method, "/api/v1/" + route, headers={"If-None-Match": "*"})
+        assert response.status_code == status
+        assert set(response.json()["error"]) == {"code", "message", "details"}
+        assert "marker" not in response.text and "Traceback" not in response.text
+        assert response.headers["cache-control"] == "no-store"
+        assert "etag" not in response.headers
+
+
+def test_dev_never_uses_shared_cache(store, monkeypatch):
+    monkeypatch.setattr(settings, "DEMO_MODE", False)
+    monkeypatch.setattr(settings, "DEFAULT_DATASET_PATH", "")
+    with TestClient(create_app()) as client:
+        for route in [
+            "health",
+            "metrics",
+            "search",
+            "profiles/missing",
+            "search/autocomplete?prefix=py",
+            "facets",
+            "openapi.json",
+        ]:
+            response = client.get("/api/v1/" + route, headers={"If-None-Match": "*"})
+            assert response.headers["cache-control"] == "no-store"
+            assert "etag" not in response.headers and response.status_code != 304

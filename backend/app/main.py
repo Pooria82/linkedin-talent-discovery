@@ -6,6 +6,7 @@ from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import RedirectResponse
 
 from app.api.v1.router import api_router
@@ -65,6 +66,7 @@ def create_app() -> FastAPI:
         redoc_url=f"{prefix}/redoc" if dev else None,
         lifespan=lifespan,
     )
+    api.add_middleware(GZipMiddleware, minimum_size=500)
     api.add_middleware(RateLimitMiddleware)
     api.add_middleware(RequestTracingMiddleware)
     api.add_middleware(SecurityHeadersMiddleware)
