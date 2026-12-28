@@ -6,15 +6,16 @@ annotated-types==0.9.0
     # via pydantic
 anyio==4.16.0
     # via
+    #   elasticsearch
     #   fastapi
     #   starlette
 certifi==2026.11.20
     # via elastic-transport
 click==8.5.1
     # via uvicorn
-elastic-transport==8.19.1
+elastic-transport==9.6.2
     # via elasticsearch
-elasticsearch==8.19.3
+elasticsearch==9.6.2
     # via -r runtime.in
 fastapi==0.169.1
     # via -r runtime.in
@@ -39,18 +40,20 @@ python-dotenv==1.2.5
     # via pydantic-settings
 python-multipart==0.0.37
     # via -r runtime.in
+sniffio==1.3.1
+    # via
+    #   elastic-transport
+    #   elasticsearch
 starlette==1.11.2
     # via fastapi
 typing-extensions==4.16.0
     # via
-    #   anyio
     #   elasticsearch
     #   fastapi
     #   opentelemetry-api
     #   pydantic
     #   pydantic-core
     #   pydantic-settings
-    #   starlette
     #   typing-inspection
 typing-inspection==0.4.5
     # via
