@@ -1,4 +1,4 @@
-# Talent Explorer v1.0.0 design and verification
+# Talent Explorer v1.0.1 design and verification
 
 This release builds on the 15 staging commits through `a12ce17`. Earlier results in the [staging review](verification.md) describe the previous implementation. The [runbook](staging.md) covers configuration and deployment prerequisites.
 
@@ -129,6 +129,26 @@ Local image IDs from the release run
 
 - API (10 layers) `sha256:4ddd95c05812cd17db39d5e00a0606709e0a061bbfc1c08462c0a301f9629684`
 - Web (12 layers) `sha256:b898b6cb42aae09a687bed9ddd4529ddd060052d1ffd9b1cde88f399a5a936cb`
+
+### Portable backup check in v1.0.1
+
+The first remote [main](https://github.com/Pooria82/linkedin-talent-discovery/actions/runs/52392297738) and [develop](https://github.com/Pooria82/linkedin-talent-discovery/actions/runs/52392297956) runs passed backend validation but stopped in the smoke test before the browser step. On the Linux runners, UID 10001 could not traverse the private host temporary directory mounted at `/backup`. Docker Desktop had allowed that access locally.
+
+The [smoke script](../scripts/smoke.py) now streams the verified copy into a fresh unprivileged container with networking disabled. It compares the digest after transfer and checks the restored read-only database and query results. No permissions are loosened and no host directory is mounted. The application and images are unchanged. The local `python scripts/smoke.py` rehearsal passed. The following negative check also confirmed a truncated copy fails.
+
+```powershell
+@'
+import ast, pathlib, subprocess
+source = ast.parse(pathlib.Path("scripts/smoke.py").read_text())
+restore = next(n.value for n in ast.walk(source) if isinstance(n,ast.Constant) and isinstance(n.value,str) and 'sys.stdin.buffer' in n.value)
+p=subprocess.run(["docker","run","--rm","--network","none","-i","siberianqa-backend","python","-c",restore,"0"*64],input=b"synthetic truncated copy",capture_output=True)
+assert p.returncode==1 and b"AssertionError" in p.stderr and b"Restore validated" not in p.stdout
+print("Corrupt restore rejected by checksum")
+'@ | python -
+if ($LASTEXITCODE){throw 'negative restore check'}
+```
+
+An additional Chrome check with JavaScript disabled at 320 px confirmed that the fallback is visible. The generic Playwright text locator skipped the noscript element. Checking `page.locator("noscript p").is_visible()`, the rendered text and a screenshot confirmed the expected content.
 
 ### Issues found and resolved
 
