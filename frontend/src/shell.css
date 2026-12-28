@@ -272,8 +272,8 @@
 @media (max-width: 740px) {
   .banner {
     grid-template-columns: 1fr;
-    padding: 16px;
-    gap: 12px;
+    padding: 14px;
+    gap: 10px;
     margin-top: 16px;
   }
   .banner p {
@@ -303,7 +303,7 @@
 }
 @media (max-width: 500px) {
   .banner .presets-row button {
-    padding-inline: 9px;
+    padding-inline: 7px;
   }
   .banner .presets-row svg {
     display: none;
@@ -409,7 +409,8 @@ dialog .notices {
     grid-column: 1/-1;
   }
   .sort select {
-    min-width: 100%;
+    width: 100%;
+    max-width: 100%;
     padding-inline: 12px 32px;
   }
   .controls .views {
@@ -435,4 +436,47 @@ dialog .notices {
     max-height: 36dvh;
     overflow: auto;
   }
+}
+
+@media (max-width: 365px) {
+  .banner {
+    padding: 12px;
+  }
+  .banner .presets-row button {
+    padding-inline: 5px;
+  }
+}
+@media (max-height: 500px) and (min-width: 536px) {
+  .banner {
+    margin-top: 10px;
+    padding: 12px 14px;
+    grid-template-columns: 1fr auto;
+    gap: 8px;
+  }
+  .banner h1 {
+    font-size: 21px;
+  }
+  .banner p,
+  .banner .compass-art,
+  .banner .presets-row svg {
+    display: none;
+  }
+  .banner .presets-row button {
+    padding-inline: 8px;
+    font-size: 12px;
+  }
+  .banner dl {
+    gap: 10px;
+  }
+  .banner dd {
+    font-size: 16px;
+  }
+}
+#root {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+}
+.site-end {
+  margin-top: auto;
 }

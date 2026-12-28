@@ -8,7 +8,7 @@ const presets: [string, SearchParams][] = [
   ['Frontend · React', { jobTitle: 'Frontend Engineer' }],
   ['10+ years', { minExperience: 10 }],
   ['Product Designers', { jobTitle: 'Product Designer' }],
-  ['Platform & Docker', { skills: ['docker'] }],
+  ['Docker', { skills: ['docker'] }],
 ];
 export function Presets({ discover }: { discover: Discover }) {
   return (

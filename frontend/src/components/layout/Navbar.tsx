@@ -90,7 +90,8 @@ export function Navbar({
             aria-label={theme === 'light' ? 'Use dark mode' : 'Use light mode'}
             onClick={onToggleTheme}
           >
-            {theme === 'light' ? <Moon size={18} /> : <Sun size={18} />}
+            <Moon size={18} aria-hidden="true" />
+            <Sun size={18} aria-hidden="true" />
           </button>
         </div>
       </div>

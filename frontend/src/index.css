@@ -1,4 +1,10 @@
 :root {
+  --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-spring: cubic-bezier(0.22, 1.52, 0.42, 1);
+  --dur-fast: 140ms;
+  --dur-med: 220ms;
+  --inset: max(env(safe-area-inset-left), env(safe-area-inset-right));
+  --header: calc(70px + env(safe-area-inset-top));
   color-scheme: light;
   --font-sans: 'DM Sans Variable', system-ui, sans-serif;
   --bg-primary: #f6f7fa;
@@ -77,7 +83,7 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 html {
-  scroll-padding-top: 18px;
+  scroll-padding-top: calc(14px + var(--header));
 }
 h1,
 h2,
@@ -101,15 +107,6 @@ select,
 a {
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
-}
-@media (prefers-reduced-motion: no-preference) {
-  button,
-  a {
-    transition:
-      background-color 0.15s,
-      color 0.15s,
-      border-color 0.15s;
-  }
 }
 button {
   color: inherit;
@@ -199,9 +196,7 @@ mark {
 .btn-primary:where(:not(:disabled)):hover {
   background: var(--accent-hover);
 }
-.btn-primary:active {
-  transform: translateY(1px);
-}
+
 .badge {
   color: var(--accent-primary);
   background: var(--badge-blue-bg);
@@ -225,6 +220,7 @@ dialog {
 }
 dialog::backdrop {
   background: #0e102666;
+  backdrop-filter: blur(4px);
 }
 .drawer {
   margin: 0 0 0 auto;
@@ -254,13 +250,11 @@ dialog::backdrop {
 @keyframes enter {
   from {
     transform: translateX(32px);
-    opacity: 0;
   }
 }
 @keyframes appear {
   from {
-    transform: translateY(-4px);
-    opacity: 0.2;
+    transform: translateY(-6px);
   }
 }
 @keyframes turn {
@@ -270,12 +264,12 @@ dialog::backdrop {
 }
 @media (prefers-reduced-motion: no-preference) {
   .drawer[open] {
-    animation: enter 0.2s ease-out;
+    animation: enter var(--dur-med) var(--ease-out-expo);
   }
   .review[open],
   .suggestions,
   .downloads {
-    animation: appear 0.14s ease-out;
+    animation: appear var(--dur-fast) var(--ease-out-expo);
   }
   .spinner {
     animation: turn 0.9s linear infinite;
@@ -291,5 +285,57 @@ dialog::backdrop {
   .btn-secondary,
   .btn-ghost {
     min-height: 42px;
+  }
+}
+
+@keyframes lift {
+  from {
+    transform: translateY(8px);
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0.84);
+  }
+  55% {
+    transform: scale(1.09);
+  }
+}
+@keyframes sheet-enter {
+  from {
+    transform: translateX(-34px);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  button:where(:not(.name)) {
+    transition: transform var(--dur-fast) var(--ease-out-expo);
+  }
+  button:where(:active:not(:disabled, .name)) {
+    transform: scale(0.97);
+  }
+  .review[open]:has(.sheet) {
+    animation: sheet-enter var(--dur-med) var(--ease-out-expo);
+  }
+  .saved-count,
+  .save svg {
+    animation: pop var(--dur-med) var(--ease-spring);
+  }
+  .chips .badge,
+  .profile-content,
+  .comparison-body,
+  .toast,
+  .back-top {
+    animation: lift var(--dur-med) var(--ease-out-expo);
+  }
+}
+@media (pointer: coarse) {
+  :is(#root, body) :is(a, button, select, input, textarea) {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+@media (max-height: 500px) {
+  :root {
+    --header: 0px;
   }
 }

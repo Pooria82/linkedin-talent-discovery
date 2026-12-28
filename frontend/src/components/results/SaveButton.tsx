@@ -18,7 +18,7 @@ export function SaveButton({ profile, selection }: { profile: ProfileSummary; se
         selection.toggle(profile);
       }}
     >
-      <Bookmark size={16} fill={saved ? 'currentColor' : 'none'} />
+      <Bookmark key={String(saved)} size={16} fill={saved ? 'currentColor' : 'none'} />
       <span>{saved ? 'Saved' : 'Save'}</span>
     </button>
   );

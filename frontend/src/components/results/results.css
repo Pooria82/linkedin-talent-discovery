@@ -64,11 +64,6 @@
   padding: 18px 24px;
   overflow-wrap: anywhere;
 }
-@media (prefers-reduced-motion: no-preference) {
-  .candidate {
-    transition: background-color 0.15s ease;
-  }
-}
 .directory-list,
 .table-frame,
 .directory-grid .candidate,
@@ -422,5 +417,119 @@
   .directory-list .candidate:nth-child(n + 12) {
     content-visibility: auto;
     contain-intrinsic-block-size: auto 155px;
+  }
+}
+
+.skeleton-row {
+  position: relative;
+  overflow: hidden;
+}
+.grid .skeleton-row {
+  min-height: 246px;
+}
+.table .skeleton-row {
+  grid-template-columns: 36px 2fr 1fr 1fr 1fr;
+  align-items: center;
+}
+.table .skeleton-row i {
+  grid-row: 1;
+  height: 36px;
+}
+.table .skeleton-row span {
+  width: 90%;
+}
+.candidate::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  opacity: 0;
+  box-shadow:
+    inset 0 0 0 1px color-mix(in srgb, var(--accent-primary) 55%, transparent),
+    0 5px 16px #18143312;
+}
+@media (hover: hover) {
+  .candidate:where(:hover, :focus-within)::before {
+    opacity: 1;
+  }
+  :where(.candidate, .directory tr):hover .portrait {
+    outline: 2px solid var(--accent-primary);
+    outline-offset: 3px;
+  }
+  .directory tbody tr:where(:hover, :focus-within) {
+    box-shadow: inset 3px 0 var(--accent-primary);
+  }
+}
+@keyframes shimmer {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(110%);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .skeleton-row::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(
+      112deg,
+      transparent 32%,
+      color-mix(in srgb, var(--text-secondary) 8%, transparent),
+      transparent 68%
+    );
+    animation: shimmer 1.65s ease-in-out infinite;
+  }
+  .candidate::before {
+    transition: opacity var(--dur-med);
+  }
+  .candidate-actions > svg,
+  .portrait {
+    transition: transform var(--dur-fast) var(--ease-spring);
+  }
+  .candidate:hover .candidate-actions > svg {
+    transform: translateX(3px);
+  }
+  :where(.candidate, .directory tr):hover .portrait {
+    transform: scale(1.035);
+  }
+  :where(.candidate, .directory tbody tr):nth-child(-n + 8) {
+    animation: lift 200ms var(--ease-out-expo) backwards;
+    animation-delay: var(--offset, 0ms);
+  }
+  :where(.candidate, .directory tbody tr):nth-child(2) {
+    --offset: 25ms;
+  }
+  :where(.candidate, .directory tbody tr):nth-child(3) {
+    --offset: 50ms;
+  }
+  :where(.candidate, .directory tbody tr):nth-child(4) {
+    --offset: 75ms;
+  }
+  :where(.candidate, .directory tbody tr):nth-child(5) {
+    --offset: 100ms;
+  }
+  :where(.candidate, .directory tbody tr):nth-child(6) {
+    --offset: 125ms;
+  }
+  :where(.candidate, .directory tbody tr):nth-child(7) {
+    --offset: 150ms;
+  }
+  :where(.candidate, .directory tbody tr):nth-child(8) {
+    --offset: 175ms;
+  }
+}
+@media (pointer: coarse) {
+  .directory :is(td, th):where(:last-child) {
+    width: 74px;
+    padding-right: 14px;
+  }
+  .directory .save {
+    min-width: 44px;
+  }
+  .candidate .skill-set {
+    gap: 7px;
   }
 }

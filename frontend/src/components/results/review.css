@@ -394,3 +394,40 @@
     padding-block: 3px;
   }
 }
+
+.drawer {
+  padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
+  padding-top: env(safe-area-inset-top);
+}
+.review {
+  max-width: calc(100vw - var(--inset) * 2);
+}
+.profile-panel > .empty {
+  overflow: auto;
+}
+@media (max-width: 365px) {
+  .profile-panel header span {
+    font-size: 12px;
+  }
+  .profile-panel header button {
+    padding-inline: 6px;
+  }
+  .shortlist footer {
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+  .shortlist footer button {
+    font-size: 12px;
+    padding-inline: 6px;
+  }
+}
+@media (max-height: 500px) {
+  .profile-panel footer,
+  .shortlist footer {
+    padding-bottom: max(4px, env(safe-area-inset-bottom));
+  }
+  .blank-list {
+    padding-block: 12px;
+    overflow: auto;
+  }
+}

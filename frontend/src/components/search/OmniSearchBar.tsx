@@ -81,7 +81,8 @@ export function OmniSearchBar({ query, onQueryChange, onSubmit, isLoading, engin
         if (!e.currentTarget.contains(e.relatedTarget)) setOpen(false);
       }}
     >
-      <div className="row search-field">
+      <div className="row search-field" aria-busy={isLoading}>
+        {isLoading && <span className="progress" aria-hidden="true" />}
         <Search size={21} aria-hidden="true" />
         <input
           ref={input}

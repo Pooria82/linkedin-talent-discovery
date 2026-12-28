@@ -3,7 +3,7 @@ export function SkeletonLoader({ viewMode, count = 6 }: { viewMode: ViewMode; co
   return (
     <div aria-hidden="true" className={'placeholder ' + viewMode}>
       {Array.from({ length: count }, (_, n) => n).map((n) => (
-        <div key={n}>
+        <div className="skeleton-row" key={n}>
           <i />
           <span />
           <span />

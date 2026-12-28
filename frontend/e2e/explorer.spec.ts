@@ -310,12 +310,35 @@ test.describe('demo', () => {
     expect(pages).not.toContain('/api/v1/facets');
   });
 
-  for (const width of [320, 390, 768, 1024, 1440]) {
+  for (const [width, height] of [
+    [320, 568],
+    [375, 667],
+    [390, 844],
+    [430, 932],
+    [640, 360],
+    [768, 1024],
+    [834, 1194],
+    [1024, 768],
+    [1280, 800],
+    [1440, 900],
+    [1920, 1080],
+    [2560, 1440],
+    [3840, 2160],
+  ]) {
     test('responsive search, drawer and table at ' + width, async ({ page }) => {
-      await page.setViewportSize({ width, height: 800 });
+      await page.setViewportSize({ width, height });
       const fits = async () =>
         expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
       await fits();
+      await button(page, 'Grid view').click();
+      await fits();
+      if (width >= 1920)
+        expect(
+          await page
+            .locator('.directory-grid')
+            .evaluate((el) => getComputedStyle(el).gridTemplateColumns.split(' ').length),
+        ).toBe(4);
+      await button(page, 'List view').click();
       if (width <= 1000) {
         await button(page, 'Filters').click();
         await button(page, 'Python').click();
@@ -331,6 +354,11 @@ test.describe('demo', () => {
       await page.keyboard.press('Escape');
       await button(page, 'Table view').click();
       await expect(page.getByRole('table')).toBeVisible();
+      await fits();
+      await page.goto('/404');
+      await expect(page.getByRole('heading', { name: /404/ })).toBeVisible();
+      await fits();
+      await button(page, 'Use dark mode').click();
       await fits();
     });
   }
@@ -737,7 +765,7 @@ test('discovery presets use live facets, focus results and recover empty searche
     ['Frontend · React', 25, 'jobTitle=Frontend+Engineer'],
     ['10+ years', 138, 'minExperience=10'],
     ['Product Designers', 25, 'jobTitle=Product+Designer'],
-    ['Platform & Docker', 49, 'skills=docker'],
+    ['Docker', 49, 'skills=docker'],
   ] as const) {
     await button(page, name).click();
     await total(page, count);
@@ -842,4 +870,85 @@ test('saved and removed notifications, restore order, page download feedback and
   await button(page, 'Back to top').click();
   await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0);
   await expect(page.locator('.brand')).toBeFocused();
+});
+
+test.describe('touch sizing', () => {
+  test.use({ hasTouch: true });
+  test('coarse pointers have full targets on narrow phones and short landscape', async ({ page }) => {
+    const measure = async () => {
+      const undersized = await page.locator('a,button,input,select').evaluateAll((nodes) =>
+        nodes.flatMap((node) => {
+          const r = node.getBoundingClientRect();
+          return r.width &&
+            r.height &&
+            getComputedStyle(node).visibility === 'visible' &&
+            (r.width < 43.9 || r.height < 43.9)
+            ? [[node.className, node.getAttribute('aria-label'), r.width, r.height]]
+            : [];
+        }),
+      );
+      expect.soft(undersized).toEqual([]);
+      expect
+        .soft(
+          await page.locator('.sort').evaluate((label) => {
+            const control = label.querySelector('select')?.getBoundingClientRect();
+            const arrow = label.lastElementChild?.getBoundingClientRect();
+            return control && arrow && control.left <= arrow.left && control.right >= arrow.right;
+          }),
+        )
+        .toBe(true);
+      expect.soft(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+    };
+    for (const [width, height] of [
+      [320, 568],
+      [390, 844],
+      [640, 360],
+    ]) {
+      await page.setViewportSize({ width, height });
+      await page.goto('/');
+      await total(page, 300);
+      expect(await page.evaluate(() => matchMedia('(pointer:coarse)').matches)).toBe(true);
+      await measure();
+      await button(page, 'Filters').click();
+      await button(page, 'Salary range').click();
+      await measure();
+      await button(page, 'Show results').click();
+      await button(page, 'View profile Aven Valewisp').click();
+      await expect(page.getByText('Work Experience Timeline')).toBeVisible();
+      await measure();
+      expect(
+        await page
+          .getByRole('dialog')
+          .evaluate((el) => el.scrollWidth === el.clientWidth && el.scrollLeft === 0),
+      ).toBe(true);
+      await page.keyboard.press('Escape');
+      await button(page, 'Table view').click();
+      await measure();
+    }
+  });
+});
+test('reduced motion is static and normal motion never fades result text', async ({ page }) => {
+  await page.goto('/');
+  await total(page, 300);
+  expect(await page.evaluate(() => document.getAnimations().length)).toBe(0);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
+  await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBeGreaterThan(0);
+  await button(page, 'Python + SQL').click();
+  await total(page, 72);
+  expect(
+    await page
+      .locator('.candidate')
+      .first()
+      .evaluate((el) => getComputedStyle(el).opacity),
+  ).toBe('1');
+  await button(page, 'View profile Aven Valewisp').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog).toBeVisible();
+  expect(
+    await dialog.evaluate((el) => [
+      el.scrollLeft,
+      el.scrollWidth - el.clientWidth,
+      getComputedStyle(el).opacity,
+    ]),
+  ).toEqual([0, 0, '1']);
 });
