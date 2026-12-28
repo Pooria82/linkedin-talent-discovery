@@ -41,6 +41,12 @@ export const ActiveFilters: React.FC<ActiveFiltersProps> = ({ filters, onRemoveF
     chips.push({ key: 'minExperience', label: `Exp: ${min} - ${max}`, id: 'experience' });
   }
 
+  if (filters.salaryMin !== undefined || filters.salaryMax !== undefined) {
+    const dollars = (n: number) => '$' + n.toLocaleString('en-US');
+    const low = dollars(filters.salaryMin ?? 0);
+    const range = filters.salaryMax === undefined ? low + '+' : low + ' \u2013 ' + dollars(filters.salaryMax);
+    chips.push({ key: 'salaryMin', label: 'Salary: ' + range, id: 'salary' });
+  }
   if (!chips.length) return null;
   return (
     <div className="row chips">

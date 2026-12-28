@@ -727,3 +727,57 @@ test.describe('Navigation', () => {
     await audit(page);
   });
 });
+
+test('discovery presets use live facets, focus results and recover empty searches', async ({ page }) => {
+  await page.goto('/');
+  await total(page, 300);
+  await expect(page.locator('.banner dd')).toHaveText(['300', '12', '4']);
+  for (const [name, count, param] of [
+    ['Python + SQL', 72, 'skills=python%2Csql'],
+    ['Frontend · React', 25, 'jobTitle=Frontend+Engineer'],
+    ['10+ years', 138, 'minExperience=10'],
+    ['Product Designers', 25, 'jobTitle=Product+Designer'],
+    ['Platform & Docker', 49, 'skills=docker'],
+  ] as const) {
+    await button(page, name).click();
+    await total(page, count);
+    await expect(page).toHaveURL('/?' + param);
+    await expect(page.locator('#results')).toBeFocused();
+    await expect(page.locator('.banner')).toHaveCount(0);
+    await page.goBack();
+    await total(page, 300);
+  }
+  await search(page).fill('zzznosuchskill');
+  await button(page, 'Search for Python').click();
+  await total(page, 121);
+});
+test('salary checks both bounds, excludes over-budget salaries and supports undo via history', async ({
+  page,
+}) => {
+  await page.goto('/');
+  await total(page, 300);
+  await button(page, 'Salary range').click();
+  await button(page, '$90k+').click();
+  await total(page, 122);
+  await expect(page).toHaveURL('/?salaryMin=90000');
+  await page.getByLabel('Maximum', { exact: true }).fill('80000');
+  await button(page, 'Apply salary').click();
+  await expect(page.getByRole('alert')).toContainText('Maximum');
+  await total(page, 122);
+  await page.getByLabel('Minimum', { exact: true }).fill('70000');
+  await page.getByLabel('Maximum', { exact: true }).fill('95000');
+  await button(page, 'Apply salary').click();
+  await total(page, 40);
+  await expect(page).toHaveURL('/?salaryMin=70000&salaryMax=95000');
+  await page.reload();
+  await total(page, 40);
+  await button(page, 'Salary range').click();
+  await expect(page.getByLabel('Minimum', { exact: true })).toHaveValue('70000');
+  await audit(page);
+  await button(page, 'Remove Salary: $70,000 – $95,000').click();
+  await total(page, 300);
+  await page.goBack();
+  await total(page, 40);
+  await button(page, 'Use dark mode').click();
+  await audit(page);
+});

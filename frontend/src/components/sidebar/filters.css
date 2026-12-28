@@ -175,7 +175,7 @@
   background: transparent;
   appearance: none;
 }
-.range input:focus-visible {
+.range input:where(:focus-visible) {
   outline-offset: 1px;
   z-index: 1;
 }
@@ -245,4 +245,34 @@ dialog:has(.sheet) {
   padding-bottom: max(12px, env(safe-area-inset-bottom));
   justify-content: space-between;
   font-weight: 550;
+}
+
+.salary .presets {
+  gap: 4px;
+  font-size: 12px;
+}
+.salary .bounds {
+  margin: 12px 0;
+}
+.salary label {
+  min-width: 0;
+  color: var(--text-secondary);
+}
+.salary input {
+  margin-top: 5px;
+  width: 100%;
+  background: var(--bg-secondary);
+  color: var(--text-primary);
+  border: 1px solid var(--control);
+  border-radius: 7px;
+  min-height: 36px;
+  padding: 4px 6px;
+}
+.salary .btn-secondary {
+  width: 100%;
+  margin-bottom: 16px;
+  font-size: 13px;
+}
+.salary p {
+  color: var(--danger);
 }

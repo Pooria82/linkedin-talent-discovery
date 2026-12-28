@@ -1,4 +1,5 @@
 import './filters.css';
+import { SalaryRange } from './SalaryRange';
 import { RotateCcw, SlidersHorizontal, X } from 'lucide-react';
 import type { FacetsResponse } from '../../types';
 import type { SearchParams } from '../../api/client';
@@ -20,6 +21,7 @@ export function filterCount(f: SearchParams) {
       f.company,
       f.country,
       f.industry,
+      f.salaryMin !== undefined || f.salaryMax !== undefined,
       (f.minExperience ?? 0) > 0 || (f.maxExperience ?? 30) < 30,
     ].filter(Boolean).length + (f.skills?.length ?? 0)
   );
@@ -64,6 +66,7 @@ export function FacetedSidebar({ facets, filters: f, onFilterChange, onClearAll,
             onFilterChange({ minExperience, maxExperience, page: 1 })
           }
         />
+        <SalaryRange filters={f} onChange={onFilterChange} />
         {groups.map(([title, key, values]) => (
           <FacetGroup
             key={key}

@@ -1,3 +1,4 @@
+import type { SearchResponse } from '../../types';
 import { ArrowUpRight } from 'lucide-react';
 import type { SearchParams } from '../../api/client';
 
@@ -7,7 +8,7 @@ const presets: [string, SearchParams][] = [
   ['Frontend · React', { jobTitle: 'Frontend Engineer' }],
   ['10+ years', { minExperience: 10 }],
   ['Product Designers', { jobTitle: 'Product Designer' }],
-  ['Docker', { skills: ['docker'] }],
+  ['Platform & Docker', { skills: ['docker'] }],
 ];
 export function Presets({ discover }: { discover: Discover }) {
   return (
@@ -46,5 +47,32 @@ export function CompassArt() {
         </g>
       </g>
     </svg>
+  );
+}
+
+export function Discovery({ discover, response }: { discover: Discover; response: SearchResponse | null }) {
+  return (
+    <section className="wrap banner" aria-label="Discover talent">
+      <div>
+        <h1>
+          Find the skills that <em>matter.</em>
+        </h1>
+        <p>Search full profiles and narrow your shortlist by role, skills and experience.</p>
+      </div>
+      <dl>
+        {[
+          [response?.pagination.totalItems, 'Profiles'],
+          [response?.facets?.jobTitles?.length, 'Roles'],
+          [response?.facets?.countries.length, 'Countries'],
+        ].map(([n, label]) => (
+          <div key={label}>
+            <dt>{label}</dt>
+            <dd>{n ?? '—'}</dd>
+          </div>
+        ))}
+      </dl>
+      <Presets discover={discover} />
+      <CompassArt />
+    </section>
   );
 }

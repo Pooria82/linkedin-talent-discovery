@@ -1,3 +1,4 @@
+import { Discovery } from './components/layout/Discovery';
 import { Footer } from './components/layout/Footer';
 import { NotFoundPage } from './components/common/NotFoundPage';
 import { Shortcuts } from './components/common/Shortcuts';
@@ -164,117 +165,127 @@ export const App: React.FC = () => {
       {missing ? (
         <NotFoundPage path={path} discover={discover} />
       ) : (
-        <main className="wrap layout" id="discovery">
-          <div id="filters">{!showFilters && sidebar}</div>
-          {showFilters && (
-            <Dialog label="Filter candidates" onClose={() => setShowFilters(false)}>
-              <div className="sheet">
-                {sidebar}
-                <footer>
-                  <span aria-live="polite">
-                    {isLoading
-                      ? 'Updating…'
-                      : error
-                        ? 'Results unavailable'
-                        : (response?.pagination.totalItems ?? 0) + ' matches'}
-                  </span>
-                  <button type="button" className="btn-primary" onClick={() => setShowFilters(false)}>
-                    Show results
-                  </button>
-                </footer>
-              </div>
-            </Dialog>
+        <main id="discovery">
+          {!count && !debouncedQuery && filters.page === 1 && !error && (demo || !response) ? (
+            <Discovery discover={discover} response={isLoading ? null : response} />
+          ) : (
+            <h1 className="sr-only">Talent Explorer</h1>
           )}
-          <div className="workspace">
-            <div className="search-row">
-              <OmniSearchBar
-                query={query}
-                onQueryChange={setQuery}
-                onSubmit={submitQuery}
-                isLoading={isLoading}
-                engine={engine}
-              />
-              <button
-                type="button"
-                className="btn-secondary mobile-filters"
-                aria-label="Filters"
-                aria-haspopup="dialog"
-                aria-expanded={showFilters}
-                onClick={() => setShowFilters(true)}
-              >
-                <SlidersHorizontal size={17} />
-                <span>Filters</span>
-                {count > 0 && <b>{count}</b>}
-              </button>
-            </div>
-            <div id="results" tabIndex={-1}>
-              <StatsBar
-                response={response}
-                viewMode={viewMode}
-                onViewModeChange={setViewMode}
-                sortBy={filters.sortBy || 'relevance'}
-                onSortChange={handleSortChange}
-                databaseOnly={demo || capabilities.disabled}
-                isLoading={isLoading}
-              />
-              <ActiveFilters
-                filters={filters}
-                onClearAll={clearAllFilters}
-                onRemoveFilter={(key, value) => {
-                  if (key === 'skills')
-                    updateFilters({ skills: filters.skills?.filter((s) => s !== value), page: 1 });
-                  else if (key === 'minExperience')
-                    updateFilters({ minExperience: undefined, maxExperience: undefined, page: 1 });
-                  else updateFilters({ [key]: undefined, page: 1 });
-                }}
-              />
-              {isLoading && !response && <SkeletonLoader viewMode={viewMode} count={6} />}
-              {!isLoading && error && <ErrorState message={error} onRetry={refetch} />}
-              {!isLoading && !error && !profiles.length && (
-                <EmptyState
-                  onResetFilters={() => {
-                    discover();
-                  }}
-                  searchQuery={debouncedQuery}
-                  onOpenImport={openImport}
-                />
-              )}
-              {response && profiles.length > 0 && (
-                <div
-                  aria-busy={isLoading}
-                  className={isLoading ? 'results-container is-refetching' : 'results-container'}
-                >
-                  {viewMode !== 'table' ? (
-                    <div className={'cards directory-' + viewMode}>
-                      {profiles.map((profile) => (
-                        <ProfileCard
-                          key={profile.id}
-                          profile={profile}
-                          searchQuery={debouncedQuery}
-                          required={required}
-                          onSkill={onSkill}
-                          onSelect={selectProfile}
-                          selection={selection}
-                        />
-                      ))}
-                    </div>
-                  ) : (
-                    <ProfileTable
-                      profiles={profiles}
-                      required={required}
-                      onSkill={onSkill}
-                      searchQuery={debouncedQuery}
-                      onSelect={selectProfile}
-                      selection={selection}
-                    />
-                  )}
-                  <Pagination
-                    onLimitChange={handleLimitChange}
-                    pagination={response.pagination}
-                    onPageChange={handlePageChange}
-                  />
+          <div className="wrap layout">
+            <div id="filters">{!showFilters && sidebar}</div>
+            {showFilters && (
+              <Dialog label="Filter candidates" onClose={() => setShowFilters(false)}>
+                <div className="sheet">
+                  {sidebar}
+                  <footer>
+                    <span aria-live="polite">
+                      {isLoading
+                        ? 'Updating…'
+                        : error
+                          ? 'Results unavailable'
+                          : (response?.pagination.totalItems ?? 0) + ' matches'}
+                    </span>
+                    <button type="button" className="btn-primary" onClick={() => setShowFilters(false)}>
+                      Show results
+                    </button>
+                  </footer>
                 </div>
-              )}
+              </Dialog>
+            )}
+            <div className="workspace">
+              <div className="search-row">
+                <OmniSearchBar
+                  query={query}
+                  onQueryChange={setQuery}
+                  onSubmit={submitQuery}
+                  isLoading={isLoading}
+                  engine={engine}
+                />
+                <button
+                  type="button"
+                  className="btn-secondary mobile-filters"
+                  aria-label="Filters"
+                  aria-haspopup="dialog"
+                  aria-expanded={showFilters}
+                  onClick={() => setShowFilters(true)}
+                >
+                  <SlidersHorizontal size={17} />
+                  <span>Filters</span>
+                  {count > 0 && <b>{count}</b>}
+                </button>
+              </div>
+              <div id="results" tabIndex={-1}>
+                <StatsBar
+                  response={response}
+                  viewMode={viewMode}
+                  onViewModeChange={setViewMode}
+                  sortBy={filters.sortBy || 'relevance'}
+                  onSortChange={handleSortChange}
+                  databaseOnly={demo || capabilities.disabled}
+                  isLoading={isLoading}
+                />
+                <ActiveFilters
+                  filters={filters}
+                  onClearAll={clearAllFilters}
+                  onRemoveFilter={(key, value) => {
+                    if (key === 'skills')
+                      updateFilters({ skills: filters.skills?.filter((s) => s !== value), page: 1 });
+                    else if (key === 'salaryMin')
+                      updateFilters({ salaryMin: undefined, salaryMax: undefined, page: 1 });
+                    else if (key === 'minExperience')
+                      updateFilters({ minExperience: undefined, maxExperience: undefined, page: 1 });
+                    else updateFilters({ [key]: undefined, page: 1 });
+                  }}
+                />
+                {isLoading && !response && <SkeletonLoader viewMode={viewMode} count={6} />}
+                {!isLoading && error && <ErrorState message={error} onRetry={refetch} />}
+                {!isLoading && !error && !profiles.length && (
+                  <EmptyState
+                    suggest={(q) => discover({ q })}
+                    onResetFilters={() => {
+                      discover();
+                    }}
+                    searchQuery={debouncedQuery}
+                    onOpenImport={openImport}
+                  />
+                )}
+                {response && profiles.length > 0 && (
+                  <div
+                    aria-busy={isLoading}
+                    className={isLoading ? 'results-container is-refetching' : 'results-container'}
+                  >
+                    {viewMode !== 'table' ? (
+                      <div className={'cards directory-' + viewMode}>
+                        {profiles.map((profile) => (
+                          <ProfileCard
+                            key={profile.id}
+                            profile={profile}
+                            searchQuery={debouncedQuery}
+                            required={required}
+                            onSkill={onSkill}
+                            onSelect={selectProfile}
+                            selection={selection}
+                          />
+                        ))}
+                      </div>
+                    ) : (
+                      <ProfileTable
+                        profiles={profiles}
+                        required={required}
+                        onSkill={onSkill}
+                        searchQuery={debouncedQuery}
+                        onSelect={selectProfile}
+                        selection={selection}
+                      />
+                    )}
+                    <Pagination
+                      onLimitChange={handleLimitChange}
+                      pagination={response.pagination}
+                      onPageChange={handlePageChange}
+                    />
+                  </div>
+                )}
+              </div>
             </div>
           </div>
         </main>
