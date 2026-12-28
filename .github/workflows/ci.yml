@@ -6,6 +6,9 @@ on:
   pull_request:
     branches: [main, develop]
 
+permissions:
+  contents: read
+
 jobs:
   backend-test:
     name: Backend Test & Validation
@@ -27,7 +30,12 @@ jobs:
       - name: Run Backend Tests
         run: |
           cd backend
-          pytest
+          python -m compileall -q app
+          python -m pip check
+          python -m ruff check app tests ../scripts
+          python -m ruff format --check app tests ../scripts
+          python -m mypy --explicit-package-bases app
+          python -m pytest -q --cov=app --cov-fail-under=85
 
   frontend-build:
     name: Frontend Typecheck & Build
@@ -50,4 +58,24 @@ jobs:
       - name: Typecheck and Build
         run: |
           cd frontend
+          npm run lint
+          npm run format:check
+          npm run typecheck
           npm run build
+
+      - name: Install Chromium for Playwright
+        working-directory: frontend
+        run: npx playwright install --with-deps chromium --only-shell
+
+      - name: Build and verify synthetic demo
+        run: |
+          docker compose -p siberianqa --env-file .env.demo.example -f compose.demo.yml up --build -d --wait --wait-timeout 90
+          python3 scripts/smoke.py
+
+      - name: Exercise browser journeys and accessibility
+        working-directory: frontend
+        run: npm run test:e2e
+
+      - name: Stop isolated demo
+        if: always()
+        run: docker compose -p siberianqa --env-file .env.demo.example -f compose.demo.yml down
