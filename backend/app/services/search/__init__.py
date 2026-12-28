@@ -25,5 +25,3 @@ __all__ = [
     "search_manager",
     "get_search_service",
 ]
-
-

@@ -20,8 +20,7 @@ import logging
 import math
 import sys
 import threading
-import time
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List
 
 # Context variable propagating correlation ID across async task scopes
 request_id_ctx: ContextVar[str] = ContextVar("request_id_ctx", default="system")
@@ -34,10 +33,28 @@ class JSONLogFormatter(logging.Formatter):
     """
 
     RESERVED_RECORD_ATTRS = {
-        "args", "asctime", "created", "exc_info", "exc_text", "filename",
-        "funcName", "levelname", "levelno", "lineno", "module", "msecs",
-        "message", "msg", "name", "pathname", "process", "processName",
-        "relativeCreated", "stack_info", "thread", "threadName",
+        "args",
+        "asctime",
+        "created",
+        "exc_info",
+        "exc_text",
+        "filename",
+        "funcName",
+        "levelname",
+        "levelno",
+        "lineno",
+        "module",
+        "msecs",
+        "message",
+        "msg",
+        "name",
+        "pathname",
+        "process",
+        "processName",
+        "relativeCreated",
+        "stack_info",
+        "thread",
+        "threadName",
     }
 
     def format(self, record: logging.LogRecord) -> str:
@@ -88,9 +105,7 @@ class TelemetryCollector:
         # Request counters
         self.total_requests = 0
         self.requests_by_method: Dict[str, int] = {}
-        self.requests_by_status_class: Dict[str, int] = {
-            "2xx": 0, "3xx": 0, "4xx": 0, "5xx": 0
-        }
+        self.requests_by_status_class: Dict[str, int] = {"2xx": 0, "3xx": 0, "4xx": 0, "5xx": 0}
 
         # Latency samples (milliseconds)
         self._request_latencies: List[float] = []
@@ -122,7 +137,7 @@ class TelemetryCollector:
 
             self._request_latencies.append(duration_ms)
             if len(self._request_latencies) > self.max_samples:
-                self._request_latencies = self._request_latencies[-self.max_samples:]
+                self._request_latencies = self._request_latencies[-self.max_samples :]
 
     def record_query(self, engine: str, duration_ms: float) -> None:
         """Record search engine query execution duration."""
@@ -132,11 +147,11 @@ class TelemetryCollector:
 
             self._query_latencies[engine].append(duration_ms)
             if len(self._query_latencies[engine]) > self.max_samples:
-                self._query_latencies[engine] = self._query_latencies[engine][-self.max_samples:]
+                self._query_latencies[engine] = self._query_latencies[engine][-self.max_samples :]
 
             self._query_latencies["all"].append(duration_ms)
             if len(self._query_latencies["all"]) > self.max_samples:
-                self._query_latencies["all"] = self._query_latencies["all"][-self.max_samples:]
+                self._query_latencies["all"] = self._query_latencies["all"][-self.max_samples :]
 
     def record_failover(self) -> None:
         """Record a failover event from primary to fallback search engine."""
@@ -166,14 +181,11 @@ class TelemetryCollector:
             query_es = list(self._query_latencies.get("elasticsearch", []))
             query_db = list(self._query_latencies.get("database", []))
 
-            total_errors = (
-                self.requests_by_status_class.get("4xx", 0)
-                + self.requests_by_status_class.get("5xx", 0)
+            total_errors = self.requests_by_status_class.get("4xx", 0) + self.requests_by_status_class.get(
+                "5xx", 0
             )
             error_rate = (
-                round((total_errors / self.total_requests) * 100, 2)
-                if self.total_requests > 0
-                else 0.0
+                round((total_errors / self.total_requests) * 100, 2) if self.total_requests > 0 else 0.0
             )
 
             return {
@@ -244,6 +256,6 @@ def configure_logging(level: str = "INFO") -> None:
 
     # Ensure app loggers propagate to root
     for name in ["app", "app.access", "app.errors", "app.main"]:
-        l = logging.getLogger(name)
-        l.handlers.clear()
-        l.propagate = True
+        app_logger = logging.getLogger(name)
+        app_logger.handlers.clear()
+        app_logger.propagate = True

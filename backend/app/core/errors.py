@@ -23,6 +23,7 @@ from fastapi.responses import JSONResponse
 from starlette.exceptions import HTTPException as StarletteHTTPException
 
 from app.core.security import RateLimitExceeded
+from app.core.config import settings
 
 logger = logging.getLogger("app.errors")
 
@@ -72,12 +73,14 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
     formatted_details: List[Dict[str, Any]] = []
     for err in exc.errors():
         loc_str = " -> ".join(str(x) for x in err.get("loc", []))
-        formatted_details.append({
-            "field": str(err.get("loc", ["unknown"])[-1]),
-            "location": loc_str,
-            "message": err.get("msg", "Invalid parameter"),
-            "type": err.get("type", "value_error"),
-        })
+        formatted_details.append(
+            {
+                "field": str(err.get("loc", ["unknown"])[-1]),
+                "location": loc_str,
+                "message": err.get("msg", "Invalid parameter"),
+                "type": err.get("type", "value_error"),
+            }
+        )
 
     return JSONResponse(
         status_code=422,
@@ -98,7 +101,7 @@ async def value_error_handler(request: Request, exc: ValueError) -> JSONResponse
         content={
             "error": {
                 "code": "BAD_REQUEST",
-                "message": str(exc),
+                "message": "Invalid parameter." if settings.DEMO_MODE else str(exc),
                 "details": None,
             }
         },
@@ -112,7 +115,7 @@ async def key_error_handler(request: Request, exc: KeyError) -> JSONResponse:
         content={
             "error": {
                 "code": "BAD_REQUEST",
-                "message": f"Missing required parameter: {str(exc)}",
+                "message": "Missing required parameter.",
                 "details": None,
             }
         },
@@ -153,9 +156,9 @@ async def unhandled_exception_handler(request: Request, exc: Exception) -> JSONR
 
 def register_error_handlers(app: FastAPI) -> None:
     """Register custom exception handlers with the FastAPI application."""
-    app.add_exception_handler(StarletteHTTPException, http_exception_handler)
-    app.add_exception_handler(RequestValidationError, validation_exception_handler)
-    app.add_exception_handler(RateLimitExceeded, rate_limit_handler)
-    app.add_exception_handler(ValueError, value_error_handler)
-    app.add_exception_handler(KeyError, key_error_handler)
-    app.add_exception_handler(Exception, unhandled_exception_handler)
+    app.exception_handler(StarletteHTTPException)(http_exception_handler)
+    app.exception_handler(RequestValidationError)(validation_exception_handler)
+    app.exception_handler(RateLimitExceeded)(rate_limit_handler)
+    app.exception_handler(ValueError)(value_error_handler)
+    app.exception_handler(KeyError)(key_error_handler)
+    app.exception_handler(Exception)(unhandled_exception_handler)

@@ -16,7 +16,6 @@ Validates:
 """
 
 import sqlite3
-from typing import List
 
 import pytest
 
@@ -250,6 +249,7 @@ def populated_service(search_service: SqliteSearchService) -> SqliteSearchServic
 # 1. Multi-Filter Integration Tests
 # ==============================================================================
 
+
 class TestMultiFilterScenarios:
     def test_multi_filter_simultaneous_dimensions(self, populated_service: SqliteSearchService):
         """Verify candidate matching when 5 dimensions are filtered simultaneously."""
@@ -268,7 +268,7 @@ class TestMultiFilterScenarios:
         """Conjunctive skills: candidate must possess ALL selected skills."""
         # Both Sarah and John have python + kubernetes
         res_both = populated_service.search(query=None, filters={"skills": ["python", "kubernetes"]})
-        assert res.pagination.total_items if 'res' in locals() else res_both.pagination.total_items == 2
+        assert res_both.pagination.total_items == 2
         names = {p.full_name for p in res_both.data}
         assert names == {"Sarah Connor", "John Connor"}
 
@@ -302,9 +302,7 @@ class TestMultiFilterScenarios:
     def test_experience_range_boundary_filtering(self, populated_service: SqliteSearchService):
         """Verify min and max experience boundaries."""
         # 8 to 14 years: John (8) and Ada (12)
-        res = populated_service.search(
-            query=None, filters={"min_experience": 8.0, "max_experience": 14.0}
-        )
+        res = populated_service.search(query=None, filters={"min_experience": 8.0, "max_experience": 14.0})
         assert res.pagination.total_items == 2
         names = {p.full_name for p in res.data}
         assert names == {"John Connor", "Ada Lovelace"}
@@ -334,15 +332,14 @@ class TestMultiFilterScenarios:
         assert [p.full_name for p in res_exp_asc.data] == ["Ada Lovelace", "Alan Turing"]
 
         # Sort by name ASC
-        res_name_asc = populated_service.search(
-            query=None, filters=filters, sort_by="name", sort_order="asc"
-        )
+        res_name_asc = populated_service.search(query=None, filters=filters, sort_by="name", sort_order="asc")
         assert [p.full_name for p in res_name_asc.data] == ["Ada Lovelace", "Alan Turing"]
 
 
 # ==============================================================================
 # 2. Fuzzy, Prefix & Resilient Search Integration Tests
 # ==============================================================================
+
 
 class TestFuzzyAndResilientSearch:
     def test_prefix_search_expansion(self, populated_service: SqliteSearchService):
@@ -351,7 +348,7 @@ class TestFuzzyAndResilientSearch:
         assert res.pagination.total_items >= 2
         names = {p.full_name for p in res.data}
         assert "Sarah Connor" in names  # skills: cryptography
-        assert "Alan Turing" in names   # skills: cryptography, job: cryptographic
+        assert "Alan Turing" in names  # skills: cryptography, job: cryptographic
 
     def test_search_term_in_nested_experience_summary(self, populated_service: SqliteSearchService):
         """Verify query matches text inside nested experience summaries."""
@@ -378,15 +375,15 @@ class TestFuzzyAndResilientSearch:
     def test_search_fts_syntax_characters_safety(self, populated_service: SqliteSearchService):
         """Ensure tricky FTS characters don't raise SQLite syntax errors."""
         tricky_queries = [
-            'AND OR NOT',
-            'NEAR/3',
-            'python AND',
-            'kubernetes OR',
+            "AND OR NOT",
+            "NEAR/3",
+            "python AND",
+            "kubernetes OR",
             '"unclosed quote',
-            'title: architect',
-            '(nested (parens)',
-            '***wildcards***',
-            'special !@#$%^&*()_+ chars',
+            "title: architect",
+            "(nested (parens)",
+            "***wildcards***",
+            "special !@#$%^&*()_+ chars",
         ]
         for query in tricky_queries:
             # Must not raise an sqlite3.OperationalError or crash
@@ -413,6 +410,7 @@ class TestFuzzyAndResilientSearch:
 # 3. Dynamic Facets Under Multi-Filter State
 # ==============================================================================
 
+
 class TestFacetsUnderMultiFilter:
     def test_facet_counts_adjust_to_active_filters(self, populated_service: SqliteSearchService):
         """When a country filter is applied, industry and skills facet counts reflect that subset."""
@@ -428,4 +426,4 @@ class TestFacetsUnderMultiFilter:
         skills_map = {b.key: b.count for b in uk_facets.facets.skills}
         assert "algorithms" in skills_map
         assert skills_map["algorithms"] == 2  # Ada and Alan both have algorithms
-        assert "docker" not in skills_map      # Docker is only possessed by John (in US)
+        assert "docker" not in skills_map  # Docker is only possessed by John (in US)

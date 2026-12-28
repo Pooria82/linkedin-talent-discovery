@@ -54,7 +54,7 @@ def test_sql_injection_defense_in_search():
         "'; DROP TABLE profiles; --",
         "UNION SELECT 1, 2, 3, 4 --",
         "admin'--",
-        "\" OR \"\"=\"",
+        '" OR ""="',
     ]
 
     for payload in payloads:
@@ -102,7 +102,6 @@ def test_sql_injection_defense_in_facets_and_skills():
         resp_facets = client.get("/api/v1/facets", params=params)
         assert resp_facets.status_code == 200
         assert "facets" in resp_facets.json()
-
 
 
 def test_xss_payload_sanitization():

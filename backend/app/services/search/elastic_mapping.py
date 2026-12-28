@@ -71,16 +71,12 @@ ELASTICSEARCH_INDEX_SETTINGS: Dict[str, Any] = {
             "first_name": {
                 "type": "text",
                 "analyzer": "profile_text_analyzer",
-                "fields": {
-                    "keyword": {"type": "keyword", "normalizer": "lowercase_normalizer"}
-                },
+                "fields": {"keyword": {"type": "keyword", "normalizer": "lowercase_normalizer"}},
             },
             "last_name": {
                 "type": "text",
                 "analyzer": "profile_text_analyzer",
-                "fields": {
-                    "keyword": {"type": "keyword", "normalizer": "lowercase_normalizer"}
-                },
+                "fields": {"keyword": {"type": "keyword", "normalizer": "lowercase_normalizer"}},
             },
             "gender": {"type": "keyword", "normalizer": "lowercase_normalizer"},
             "linkedin_url": {"type": "keyword"},

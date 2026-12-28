@@ -15,7 +15,6 @@ from fastapi.testclient import TestClient
 from app.core.telemetry import (
     JSONLogFormatter,
     TelemetryCollector,
-    configure_logging,
     request_id_ctx,
     telemetry,
 )
@@ -90,6 +89,7 @@ def test_json_log_formatter_exception_trace():
         raise ValueError("Invalid filter condition")
     except ValueError:
         import sys
+
         record = logging.LogRecord(
             name="app.errors",
             level=logging.ERROR,
@@ -207,6 +207,7 @@ def test_request_tracing_middleware_generates_and_preserves_request_id():
     assert "X-Request-ID" in resp1.headers
     req_id_generated = resp1.headers["X-Request-ID"]
     import uuid
+
     # Validate that it is a valid UUID string
     assert uuid.UUID(req_id_generated)
 
