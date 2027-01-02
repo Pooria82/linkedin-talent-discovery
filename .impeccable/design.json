@@ -1,0 +1,53 @@
+{
+  "schemaVersion": 2,
+  "document": "DESIGN.md",
+  "name": "Talent Explorer — Chroma Optics Duality",
+  "mode": "operate",
+  "platform": "web",
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "palette": {
+    "light": {
+      "canvas": "#FFFFFF",
+      "plane": "#FAF9FD",
+      "card": "#FFFFFF",
+      "ink": "#121217",
+      "muted": "#5F5B6D",
+      "hairline": "#E4E0EC",
+      "accent": "#121217",
+      "cad": "#D946EF",
+      "cadInk": "#7C1D6F",
+      "sageBg": "#ECF4E4",
+      "sageInk": "#2F5214",
+      "iris": "#6D48C7",
+      "apricot": "#B8613C"
+    },
+    "dark": {
+      "canvas": "#0B0A10",
+      "plane": "#13121B",
+      "card": "#171521",
+      "ink": "#F5F3F7",
+      "muted": "#948FA3",
+      "hairline": "#2B2838",
+      "accent": "#9F1239",
+      "cad": "#EC4899",
+      "cadInk": "#F9A8D4",
+      "sageBg": "#1F2819",
+      "sageInk": "#C8DE9F",
+      "iris": "#B59DF5",
+      "apricot": "#E59872"
+    }
+  },
+  "typography": {
+    "display": "Bodoni Moda",
+    "sans": "Schibsted Grotesk",
+    "mono": "Fragment Mono"
+  },
+  "designMdFingerprint": {
+    "algorithm": "sha256",
+    "normalization": "lf-v1",
+    "digest": "1a917cc3cf8d369fd612b0a1573992c695b6a9314565fd977c82c64742a6aac2"
+  }
+}

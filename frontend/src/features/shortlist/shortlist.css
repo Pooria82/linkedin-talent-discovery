@@ -1,0 +1,394 @@
+/* Shortlist modal & save button styles */
+
+.save {
+  gap: 6px;
+  min-height: 34px;
+  min-width: 86px;
+  padding: 0 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--line-hairline);
+  background: var(--surface-card);
+  color: var(--ink-secondary);
+  font-size: 0.82rem;
+  font-weight: 500;
+}
+
+.save:hover:not(:disabled) {
+  border-color: var(--line-strong);
+  color: var(--ink-primary);
+  background: var(--surface-hover);
+}
+
+.save[aria-pressed='true'] {
+  border-color: var(--saved-pill-bg);
+  color: var(--saved-pill-ink);
+  background: var(--saved-pill-bg);
+  border-radius: var(--radius-pill);
+}
+
+.shortlist {
+  width: min(94vw, 980px);
+  max-height: 90svh;
+  display: flex;
+  flex-direction: column;
+  border-radius: var(--radius-md);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-card);
+  box-shadow: var(--shadow-dialog);
+  overflow: hidden;
+}
+
+.shortlist > header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line-hairline);
+  background: var(--surface-plane);
+}
+
+.shortlist > header h2 {
+  flex: 1;
+  font-family: var(--candidate-name-font);
+  font-size: 1.25rem;
+  font-weight: 600;
+}
+
+.blank-list {
+  display: grid;
+  justify-items: center;
+  text-align: center;
+  gap: 12px;
+  padding: 56px 24px;
+}
+
+.blank-list svg {
+  color: var(--optic-iris);
+}
+
+.blank-list p {
+  max-width: 40ch;
+  color: var(--ink-secondary);
+  font-size: 0.92rem;
+}
+
+.compare-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 20px;
+  border-bottom: 1px solid var(--line-hairline);
+  font-size: 0.84rem;
+  color: var(--ink-secondary);
+}
+
+.comparison-body {
+  padding: 20px;
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  display: grid;
+  gap: 16px;
+}
+
+.comparisons {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 14px;
+}
+
+.comparisons article {
+  display: grid;
+  align-content: start;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--surface-plane);
+}
+
+.comparison-head {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+}
+
+.comparison-head h3 {
+  font-family: var(--candidate-name-font);
+  font-size: 1.05rem;
+  font-weight: var(--candidate-name-weight);
+  line-height: 1.25;
+}
+
+.comparison-head h3 button {
+  text-align: left;
+  color: var(--ink-primary);
+}
+
+.comparison-head h3 button:hover {
+  color: var(--cad-ink);
+  text-decoration: underline;
+}
+
+.comparisons dl {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid var(--line-hairline);
+  font-size: 0.84rem;
+}
+
+.comparisons dt {
+  color: var(--ink-muted);
+}
+
+.comparisons dd {
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+
+.comparisons h4 {
+  font-size: 0.78rem;
+  font-weight: 500;
+  color: var(--ink-muted);
+  margin-bottom: 6px;
+}
+
+.shared-note {
+  padding: 10px 14px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--sage-border);
+  background: var(--sage-bg);
+  color: var(--sage-ink);
+  font-size: 0.86rem;
+}
+
+.shortlist > footer {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 14px 20px;
+  border-top: 1px solid var(--line-hairline);
+  background: var(--surface-plane);
+}
+
+.shortlist > footer span {
+  margin-right: auto;
+  font-family: var(--font-mono);
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+/* Integrated 3-Slot Shortlist Meter (inside LiveOpticsStudio) */
+.slot-bar {
+  display: grid;
+  gap: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--line-hairline);
+}
+
+.slot-bar__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.8rem;
+  color: var(--ink-secondary);
+}
+
+.slot-bar__head strong {
+  color: var(--ink-primary);
+  font-family: var(--font-mono);
+  font-weight: 400;
+}
+
+.slot-bar__grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.slot-bar__cell {
+  min-height: 36px;
+  padding: 4px 6px;
+  border-radius: var(--radius-xs);
+  border: 1px dashed var(--line-strong);
+  background: var(--surface-inset);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 0.72rem;
+  color: var(--ink-muted);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.slot-bar__cell[data-filled='true'] {
+  border-style: solid;
+  border-color: var(--optic-crimson);
+  color: var(--ink-primary);
+  background: color-mix(in srgb, var(--optic-crimson-soft) 14%, var(--surface-card));
+}
+
+/* Signature Bottom 3-Slot Shortlist Dock (Desktop >= 1024px) */
+.shortlist-dock {
+  display: none;
+}
+
+@media (min-width: 1024px) {
+  .shortlist-dock {
+    display: block;
+    position: fixed;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 42;
+    min-height: var(--dock-h);
+    border-top: 1px solid var(--line-hairline);
+    background: rgba(255, 255, 255, 0.92);
+    backdrop-filter: blur(14px);
+    overflow: hidden;
+  }
+
+  [data-theme='dark'] .shortlist-dock {
+    background: #0b0a10;
+    border-top-color: rgba(255, 255, 255, 0.14);
+  }
+}
+
+.shortlist-dock__glass {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.shortlist-dock__inner {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  min-height: var(--dock-h);
+  padding-block: 10px;
+}
+
+.shortlist-dock__slots {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex: 1;
+  min-width: 0;
+}
+
+.dock-slot {
+  flex: 1;
+  max-width: 280px;
+  min-width: 150px;
+  height: 46px;
+  padding: 0 12px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--line-hairline);
+  background: color-mix(in srgb, var(--surface-card) 82%, transparent);
+  color: var(--ink-muted);
+  font-size: 0.85rem;
+  text-align: left;
+  transition:
+    border-color 140ms var(--ease-out),
+    background-color 140ms var(--ease-out);
+}
+
+[data-theme='dark'] .dock-slot {
+  background: rgba(15, 14, 22, 0.82);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.dock-slot[data-filled='true'] {
+  border-color: var(--cad-callout);
+  color: var(--ink-primary);
+  cursor: pointer;
+}
+
+.dock-slot[data-filled='true']:hover {
+  background: var(--surface-hover);
+}
+
+.dock-slot__idx {
+  font-size: 0.75rem;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+}
+
+.dock-slot[data-filled='true'] .dock-slot__idx {
+  color: var(--ink-secondary);
+}
+
+.dock-slot__name {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-weight: 500;
+  text-transform: capitalize;
+}
+
+.dock-slot__empty {
+  flex: 1;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 0.8rem;
+}
+
+.dock-slot__thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 3px;
+  border: 1px solid var(--cad-callout);
+  background: linear-gradient(135deg, var(--optic-crimson-soft), var(--optic-iris), var(--optic-apricot));
+  flex-shrink: 0;
+}
+
+.dock-overflow {
+  font-size: 0.76rem;
+  padding: 4px 8px;
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-card);
+  color: var(--ink-primary);
+}
+
+.dock-cta {
+  min-height: 44px;
+  padding: 0 22px;
+  border-radius: var(--radius-sm);
+  background: var(--accent-solid);
+  color: var(--accent-solid-ink);
+  font-size: 0.9rem;
+  font-weight: 600;
+  white-space: nowrap;
+  flex-shrink: 0;
+  transition: opacity 140ms var(--ease-out);
+}
+
+.dock-cta:hover {
+  opacity: 0.9;
+}
+
+[data-theme='dark'] .dock-cta {
+  background: #ffffff;
+  color: #9f1239;
+}

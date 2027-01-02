@@ -1,21 +1,16 @@
 import React from 'react';
 import ReactDOM from 'react-dom/client';
-import { ToastProvider } from './components/common/Toast';
-import App from './App';
-import '@fontsource-variable/dm-sans';
-import './index.css';
-import './explorer.css';
-import './shell.css';
-import { ErrorBoundary } from './components/common/ErrorBoundary';
+import { App } from './app/App';
+import { Providers } from './app/providers';
+import './styles/fonts.css';
+import './styles/tokens.css';
 
 const root = document.getElementById('root');
 if (!root) throw new Error('Missing application root');
 ReactDOM.createRoot(root).render(
   <React.StrictMode>
-    <ErrorBoundary>
-      <ToastProvider>
-        <App />
-      </ToastProvider>
-    </ErrorBoundary>
+    <Providers>
+      <App />
+    </Providers>
   </React.StrictMode>,
 );

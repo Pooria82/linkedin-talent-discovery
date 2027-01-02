@@ -1,0 +1,928 @@
+/* Chroma Optics Duality — Design Tokens & Foundation */
+
+:root,
+[data-theme='light'] {
+  color-scheme: light;
+
+  /* Surfaces — Prism CAD Atelier */
+  --surface-canvas: #ffffff;
+  --surface-plane: #faf9fd;
+  --surface-card: #ffffff;
+  --surface-hover: #f3f0fa;
+  --surface-inset: #eeeaf6;
+  --surface-overlay: rgba(18, 18, 23, 0.42);
+
+  /* Ink */
+  --ink-primary: #121217;
+  --ink-secondary: #434050;
+  --ink-muted: #5c576b;
+
+  /* Hairlines */
+  --line-hairline: #e2dceb;
+  --line-strong: #c4bdd3;
+
+  /* Primary solid action */
+  --accent-solid: #121217;
+  --accent-solid-hover: #282436;
+  --accent-solid-ink: #ffffff;
+
+  /* CAD selection callout */
+  --cad-callout: #c026d3;
+  --cad-ink: #7c1d6f;
+  --cad-bg: #fcebf9;
+  --cad-shadow: 0 0 0 3px rgba(192, 38, 211, 0.12);
+
+  /* Optical glass pigments */
+  --optic-iris: #6d48c7;
+  --optic-iris-soft: #c4b5fd;
+  --optic-apricot: #b8613c;
+  --optic-apricot-soft: #e8a787;
+  --optic-crimson: #9f1239;
+  --optic-crimson-soft: #e0486c;
+
+  /* Botanical olive-sage matched skills */
+  --sage-bg: #ecf4e4;
+  --sage-ink: #2f5214;
+  --sage-border: #c5d9b1;
+  --sage-soft-bg: #f3f7ef;
+  --sage-soft-ink: #35541d;
+
+  /* CAD active tab ink */
+  --cad-tab-bg: #c026d3;
+  --cad-tab-ink: #ffffff;
+
+  /* Saved pill */
+  --saved-pill-bg: #9f1239;
+  --saved-pill-ink: #ffffff;
+
+  /* Semantic feedback */
+  --danger-ink: #9f1239;
+  --danger-bg: #fff1f3;
+  --danger-border: #f3b8c6;
+  --warn-ink: #854d0e;
+  --warn-bg: #fef9c3;
+  --ok-dot: #2f6b2f;
+  --highlight-bg: #f6dff5;
+  --highlight-ink: #4a0d44;
+
+  /* Fluted reeded glass rib overlay */
+  --reed-line-hi: rgba(255, 255, 255, 0.56);
+  --reed-line-lo: rgba(109, 72, 199, 0.16);
+  --prism-backdrop: linear-gradient(
+    135deg,
+    rgba(196, 181, 253, 0.28) 0%,
+    rgba(229, 152, 114, 0.18) 52%,
+    rgba(255, 255, 255, 0.65) 100%
+  );
+
+  /* Typography */
+  --font-display: 'Bodoni Moda', Georgia, 'Times New Roman', serif;
+  --font-sans: 'Schibsted Grotesk', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-mono: 'Fragment Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  /* Radii */
+  --radius-xs: 3px;
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 14px;
+  --radius-pill: 999px;
+
+  /* Elevation — flat architectural, subtle popover lift only */
+  --shadow-popover: 0 12px 36px rgba(18, 18, 23, 0.12), 0 1px 0 rgba(255, 255, 255, 0.6) inset;
+  --shadow-dialog: 0 24px 64px rgba(18, 18, 23, 0.22);
+
+  /* Layout */
+  --wrap-max: 1540px;
+  --wrap-pad: clamp(16px, 2.8vw, 34px);
+  --header-h: 72px;
+  --rail-w: 256px;
+  --studio-w: 392px;
+  --dock-h: 72px;
+  --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+
+  /* Identity typography tuning */
+  --candidate-name-font: var(--font-sans);
+  --candidate-name-weight: 600;
+  --candidate-name-track: -0.02em;
+  --brand-font: var(--font-sans);
+  --brand-weight: 600;
+  --brand-track: -0.03em;
+  --banner-h1-font: var(--font-sans);
+  --banner-h1-weight: 400;
+  --banner-h1-track: -0.04em;
+  --banner-h1-size: clamp(2.1rem, 4.2vw, 3.6rem);
+}
+
+[data-theme='dark'] {
+  color-scheme: dark;
+
+  /* Surfaces — Chroma Optics Studio */
+  --surface-canvas: #0b0a10;
+  --surface-plane: #13121b;
+  --surface-card: #171521;
+  --surface-hover: #1f1c2d;
+  --surface-inset: #0f0e16;
+  --surface-overlay: rgba(4, 3, 7, 0.72);
+
+  /* Ink */
+  --ink-primary: #f5f3f7;
+  --ink-secondary: #c4bfd0;
+  --ink-muted: #9893a8;
+
+  /* Hairlines */
+  --line-hairline: #2b2838;
+  --line-strong: #464059;
+
+  /* Primary solid action — high-contrast peony-crimson */
+  --accent-solid: #9f1239;
+  --accent-solid-hover: #be1848;
+  --accent-solid-ink: #ffffff;
+
+  /* CAD selection callout */
+  --cad-callout: #ec4899;
+  --cad-ink: #f9a8d4;
+  --cad-bg: #361328;
+  --cad-shadow: 0 0 0 3px rgba(236, 72, 153, 0.16);
+
+  /* Optical glass pigments */
+  --optic-iris: #b59df5;
+  --optic-iris-soft: #9370db;
+  --optic-apricot: #e59872;
+  --optic-apricot-soft: #c9754d;
+  --optic-crimson: #f47c98;
+  --optic-crimson-soft: #e0486c;
+
+  /* Botanical olive-sage matched skills */
+  --sage-bg: #364321;
+  --sage-ink: #e4f0c9;
+  --sage-border: #6c8047;
+  --sage-soft-bg: #232c19;
+  --sage-soft-ink: #d4e3b4;
+
+  /* CAD active tab ink */
+  --cad-tab-bg: #ec4899;
+  --cad-tab-ink: #0b0a10;
+
+  /* Saved pill */
+  --saved-pill-bg: #be185d;
+  --saved-pill-ink: #ffffff;
+
+  /* Semantic feedback */
+  --danger-ink: #fda4af;
+  --danger-bg: #2a1019;
+  --danger-border: #6b2136;
+  --warn-ink: #fcd34d;
+  --warn-bg: #271f09;
+  --ok-dot: #8ec96a;
+  --highlight-bg: #471c36;
+  --highlight-ink: #fbd5e8;
+
+  /* Fluted reeded glass rib overlay */
+  --reed-line-hi: rgba(255, 232, 240, 0.22);
+  --reed-line-lo: rgba(11, 10, 16, 0.56);
+  --prism-backdrop: linear-gradient(
+    135deg,
+    rgba(224, 72, 108, 0.2) 0%,
+    rgba(147, 112, 219, 0.2) 52%,
+    rgba(229, 152, 114, 0.14) 100%
+  );
+
+  --shadow-popover: 0 16px 42px rgba(0, 0, 0, 0.54), 0 1px 0 rgba(255, 255, 255, 0.06) inset;
+  --shadow-dialog: 0 28px 72px rgba(0, 0, 0, 0.68);
+
+  /* Dark mode switches candidate names & brand to high-contrast Bodoni Moda */
+  --candidate-name-font: var(--font-display);
+  --candidate-name-weight: 500;
+  --candidate-name-track: -0.015em;
+  --brand-font: var(--font-display);
+  --brand-weight: 600;
+  --brand-track: -0.01em;
+  --banner-h1-font: var(--font-display);
+  --banner-h1-weight: 500;
+  --banner-h1-track: -0.025em;
+  --banner-h1-size: clamp(2.3rem, 4.4vw, 3.85rem);
+}
+
+/* Base reset */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html {
+  font-family: var(--font-sans);
+  font-size: 16px;
+  line-height: 1.5;
+  color: var(--ink-primary);
+  background: var(--surface-canvas);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+  overflow-x: clip;
+  scrollbar-gutter: stable;
+  scrollbar-width: thin;
+  scrollbar-color: var(--line-strong) var(--surface-canvas);
+}
+
+::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+}
+
+::-webkit-scrollbar-track {
+  background: var(--surface-canvas);
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--line-strong);
+  border-radius: 999px;
+  border: 2px solid var(--surface-canvas);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--optic-iris);
+}
+
+body {
+  margin: 0;
+  min-height: 100svh;
+  background: var(--surface-canvas);
+  color: var(--ink-primary);
+  overflow-x: clip;
+}
+
+h1,
+h2,
+h3,
+h4,
+p,
+dl,
+dd,
+ol,
+ul,
+figure {
+  margin: 0;
+}
+
+ol,
+ul {
+  padding: 0;
+  list-style: none;
+}
+
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+
+button {
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+button:disabled,
+button[aria-disabled='true'] {
+  cursor: not-allowed;
+  opacity: 0.48;
+}
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+img,
+svg {
+  display: block;
+}
+
+/* Accessible focus ring */
+:is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--cad-callout);
+  outline-offset: 2px;
+}
+
+/* Utilities */
+.wrap {
+  width: 100%;
+  max-width: var(--wrap-max);
+  margin-inline: auto;
+  padding-inline: var(--wrap-pad);
+}
+
+.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+.skip {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 200;
+  padding: 10px 16px;
+  background: var(--accent-solid);
+  color: var(--accent-solid-ink);
+  font-weight: 500;
+  border-radius: var(--radius-sm);
+}
+
+.skip:focus {
+  top: 16px;
+}
+
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Shared button primitives */
+.btn-primary,
+.btn-secondary,
+.btn-ghost {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  min-height: 36px;
+  padding: 0 14px;
+  border-radius: var(--radius-sm);
+  font-size: 0.875rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+  transition:
+    background-color 140ms var(--ease-out),
+    border-color 140ms var(--ease-out),
+    color 140ms var(--ease-out);
+}
+
+.btn-primary {
+  background: var(--accent-solid);
+  color: var(--accent-solid-ink);
+  border: 1px solid var(--accent-solid);
+}
+
+.btn-primary:hover:not(:disabled) {
+  background: var(--accent-solid-hover);
+  border-color: var(--accent-solid-hover);
+}
+
+.btn-secondary {
+  background: var(--surface-card);
+  color: var(--ink-primary);
+  border: 1px solid var(--line-hairline);
+}
+
+.btn-secondary:hover:not(:disabled) {
+  background: var(--surface-hover);
+  border-color: var(--line-strong);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--ink-secondary);
+  padding: 0 10px;
+  min-height: 34px;
+  border: 1px solid transparent;
+}
+
+.btn-ghost:hover:not(:disabled) {
+  background: var(--surface-hover);
+  color: var(--ink-primary);
+}
+
+/* Kbd chip */
+.kbd-chip,
+kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 6px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-inset);
+  color: var(--ink-secondary);
+  font-family: var(--font-mono);
+  font-size: 0.72rem;
+  line-height: 1;
+}
+
+/* Badges */
+.badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--line-hairline);
+  background: var(--surface-plane);
+  color: var(--ink-secondary);
+  font-size: 0.78rem;
+  font-weight: 500;
+  line-height: 1.2;
+}
+
+.badge-cad {
+  border-color: var(--cad-callout);
+  background: var(--cad-bg);
+  color: var(--cad-ink);
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+}
+
+.badge-sage {
+  border-color: var(--sage-border);
+  background: var(--sage-bg);
+  color: var(--sage-ink);
+}
+
+.badge-blue {
+  border-color: var(--optic-iris);
+  background: var(--surface-hover);
+  color: var(--ink-primary);
+}
+
+/* Search highlight mark */
+mark.highlight {
+  background: var(--highlight-bg);
+  color: var(--highlight-ink);
+  border-radius: 2px;
+  padding: 0 2px;
+}
+
+/* Signal dot (static — no fake pulsing) */
+.signal {
+  display: inline-block;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: var(--ok-dot);
+  flex-shrink: 0;
+}
+
+.signal[data-degraded='true'],
+.api-state[data-online='false'] .signal {
+  background: var(--danger-ink);
+}
+
+.api-state[data-online='null'] .signal {
+  background: var(--ink-muted);
+}
+
+/* Fluted Reeded-Glass Optical Canvas */
+.fluted-canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.prism-art {
+  position: relative;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--surface-plane);
+  border: 1px solid var(--line-hairline);
+  isolation: isolate;
+}
+
+[data-theme='light'] .prism-art--banner,
+[data-theme='light'] .prism-art--lost {
+  background: transparent;
+  border-color: transparent;
+}
+
+.prism-art__caustic {
+  position: absolute;
+  inset: -10%;
+  pointer-events: none;
+  background: linear-gradient(
+    112deg,
+    transparent 24%,
+    rgba(255, 255, 255, 0.2) 48%,
+    rgba(229, 152, 114, 0.14) 56%,
+    transparent 78%
+  );
+  transform: translate3d(-12%, 0, 0);
+  animation: prismCaustic 11s ease-in-out infinite alternate;
+}
+
+[data-theme='dark'] .prism-art__caustic {
+  background: linear-gradient(
+    112deg,
+    transparent 20%,
+    rgba(224, 72, 108, 0.18) 44%,
+    rgba(147, 112, 219, 0.2) 56%,
+    rgba(229, 152, 114, 0.14) 68%,
+    transparent 84%
+  );
+}
+
+@keyframes prismCaustic {
+  0% {
+    transform: translate3d(-14%, -2%, 0);
+  }
+  100% {
+    transform: translate3d(14%, 2%, 0);
+  }
+}
+
+.prism-art--banner {
+  width: 100%;
+  aspect-ratio: 16 / 10;
+  max-width: 520px;
+}
+
+.prism-art--studio {
+  width: 100%;
+  height: 132px;
+  border: 0;
+  border-radius: 0;
+}
+
+.prism-art--lost {
+  width: 100%;
+  max-width: 360px;
+  aspect-ratio: 4 / 3;
+}
+
+/* Native dialog container */
+dialog {
+  border: 0;
+  padding: 0;
+  background: transparent;
+  color: var(--ink-primary);
+  max-width: min(96vw, 1080px);
+  max-height: 92svh;
+  overflow: visible;
+}
+
+dialog::backdrop {
+  background: var(--surface-overlay);
+  backdrop-filter: blur(6px);
+}
+
+dialog.drawer {
+  margin: 0 0 0 auto;
+  max-width: min(100vw, 620px);
+  width: 100%;
+  height: 100svh;
+  max-height: 100svh;
+}
+
+/* Toast notifications */
+.notices {
+  position: fixed;
+  bottom: max(18px, env(safe-area-inset-bottom));
+  right: max(18px, env(safe-area-inset-right));
+  z-index: 300;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  max-width: min(380px, calc(100vw - 32px));
+}
+
+@media (min-width: 1024px) {
+  .notices {
+    bottom: 88px;
+  }
+}
+
+.toast {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-card);
+  color: var(--ink-primary);
+  box-shadow: var(--shadow-popover);
+  font-size: 0.875rem;
+}
+
+.toast > svg {
+  color: var(--optic-iris);
+  flex-shrink: 0;
+}
+
+.toast > div {
+  flex: 1;
+  min-width: 0;
+}
+
+.toast input {
+  width: 100%;
+  margin-top: 6px;
+  padding: 5px 8px;
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-xs);
+  background: var(--surface-inset);
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+}
+
+.toast-action {
+  padding: 5px 9px;
+  border-radius: var(--radius-xs);
+  border: 1px solid var(--line-strong);
+  background: var(--surface-plane);
+  font-size: 0.78rem;
+  font-weight: 500;
+  white-space: nowrap;
+}
+
+.toast-action:hover {
+  background: var(--surface-hover);
+}
+
+.toast > button[aria-label='Dismiss notification'] {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 28px;
+  height: 28px;
+  border-radius: var(--radius-xs);
+  color: var(--ink-muted);
+}
+
+.toast > button[aria-label='Dismiss notification']:hover {
+  color: var(--ink-primary);
+  background: var(--surface-hover);
+}
+
+/* Skeletons */
+.placeholder {
+  display: grid;
+  gap: 12px;
+}
+
+.placeholder.grid {
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+}
+
+.skeleton-row {
+  display: grid;
+  grid-template-columns: 52px 1fr;
+  gap: 10px 14px;
+  padding: 18px;
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+}
+
+.skeleton-row i {
+  grid-row: span 3;
+  width: 52px;
+  height: 52px;
+  border-radius: var(--radius-sm);
+  background: var(--surface-inset);
+}
+
+.skeleton-row span {
+  height: 12px;
+  border-radius: 3px;
+  background: var(--surface-inset);
+}
+
+.skeleton-row span:nth-of-type(1) {
+  width: 44%;
+  height: 16px;
+}
+
+.skeleton-row span:nth-of-type(2) {
+  width: 68%;
+}
+
+.skeleton-row span:nth-of-type(3) {
+  width: 52%;
+}
+
+/* Spinner */
+.spinner {
+  animation: spin 0.8s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Reduced motion — zero running animations */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+    transition-duration: 0.001ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Coarse pointer touch ergonomics (>= 44x44px) — elevated specificity to beat component rules */
+@media (pointer: coarse) {
+  body :is(a, button, input:not([type='range']), select) {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  body input[type='range'] {
+    min-height: 44px;
+    min-width: 100%;
+  }
+
+  body .masthead nav :is(a, button),
+  body .mode-toggle,
+  body .btn-primary,
+  body .btn-secondary,
+  body .btn-ghost,
+  body .sort,
+  body .sort select,
+  body .views button,
+  body .presets button,
+  body .presets-row button,
+  body .skill,
+  body .ribbon-skill,
+  body .badge,
+  body .pages button,
+  body .toast-action,
+  body .copy-link,
+  body .export .btn-secondary {
+    min-height: 44px;
+    min-width: 44px;
+  }
+}
+
+/* Optical CAD Custom Cursor — fine hover pointers only (zero touch overhead) */
+.cad-cursor {
+  display: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  html.has-custom-cursor,
+  html.has-custom-cursor * {
+    cursor: none !important;
+  }
+
+  .cad-cursor {
+    display: block;
+    position: fixed;
+    top: 0;
+    left: 0;
+    z-index: 9999;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 140ms var(--ease-out);
+  }
+
+  .cad-cursor[data-visible='true'] {
+    opacity: 1;
+  }
+
+  .cad-cursor__dot {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 6px;
+    height: 6px;
+    margin: -3px 0 0 -3px;
+    border-radius: 50%;
+    background: var(--cad-callout);
+    will-change: transform;
+    transition:
+      width 140ms var(--ease-out),
+      height 140ms var(--ease-out),
+      margin 140ms var(--ease-out),
+      border-radius 140ms var(--ease-out),
+      background-color 140ms var(--ease-out);
+  }
+
+  .cad-cursor__ring {
+    position: fixed;
+    top: 0;
+    left: 0;
+    width: 28px;
+    height: 28px;
+    margin: -14px 0 0 -14px;
+    border-radius: 50%;
+    border: 1px solid var(--cad-callout);
+    background: transparent;
+    will-change: transform;
+    transition:
+      width 160ms var(--ease-out),
+      height 160ms var(--ease-out),
+      margin 160ms var(--ease-out),
+      background-color 160ms var(--ease-out),
+      opacity 140ms var(--ease-out),
+      border-color 140ms var(--ease-out);
+  }
+
+  .cad-cursor__ticks {
+    position: absolute;
+    inset: 0;
+    transition: transform 180ms var(--ease-out);
+  }
+
+  .cad-cursor__tick {
+    position: absolute;
+    background: var(--cad-callout);
+  }
+
+  .cad-cursor__tick--n {
+    top: -4px;
+    left: 50%;
+    width: 1px;
+    height: 5px;
+    transform: translateX(-50%);
+  }
+
+  .cad-cursor__tick--s {
+    bottom: -4px;
+    left: 50%;
+    width: 1px;
+    height: 5px;
+    transform: translateX(-50%);
+  }
+
+  .cad-cursor__tick--e {
+    right: -4px;
+    top: 50%;
+    width: 5px;
+    height: 1px;
+    transform: translateY(-50%);
+  }
+
+  .cad-cursor__tick--w {
+    left: -4px;
+    top: 50%;
+    width: 5px;
+    height: 1px;
+    transform: translateY(-50%);
+  }
+
+  /* Interactive hover state: expand ring, rotate ticks 45deg, soft optical wash */
+  .cad-cursor[data-state='interactive'] .cad-cursor__ring {
+    width: 40px;
+    height: 40px;
+    margin: -20px 0 0 -20px;
+    background: color-mix(in srgb, var(--cad-callout) 12%, transparent);
+  }
+
+  .cad-cursor[data-state='interactive'] .cad-cursor__ticks {
+    transform: rotate(45deg);
+  }
+
+  /* Text input state: crisp vertical CAD I-beam */
+  .cad-cursor[data-state='text'] .cad-cursor__dot {
+    width: 2px;
+    height: 20px;
+    margin: -10px 0 0 -1px;
+    border-radius: 1px;
+    background: var(--cad-callout);
+  }
+
+  .cad-cursor[data-state='text'] .cad-cursor__ring {
+    opacity: 0;
+    width: 14px;
+    height: 14px;
+    margin: -7px 0 0 -7px;
+  }
+
+  /* Pressed tactile feedback */
+  .cad-cursor[data-pressed='true'] .cad-cursor__ring {
+    width: 22px;
+    height: 22px;
+    margin: -11px 0 0 -11px;
+    background: color-mix(in srgb, var(--cad-callout) 20%, transparent);
+  }
+
+  .cad-cursor[data-pressed='true'][data-state='interactive'] .cad-cursor__ring {
+    width: 32px;
+    height: 32px;
+    margin: -16px 0 0 -16px;
+  }
+}
