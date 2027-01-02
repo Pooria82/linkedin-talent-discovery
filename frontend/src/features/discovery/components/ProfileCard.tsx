@@ -1,4 +1,5 @@
 import { memo, useState } from 'react';
+import { SkillPill } from '../../../components/ui/SkillPill';
 import {
   formatCompactExperience,
   formatCompactSalary,
@@ -42,20 +43,19 @@ export function Skills({
         const label = skillLabel(s);
         const isSoftMatch = !selected && idx < 2;
         return (
-          <button
+          <SkillPill
             key={s}
-            type="button"
-            className={isSoftMatch ? 'skill skill--sage-soft' : 'skill'}
+            tone={selected ? 'matched' : isSoftMatch ? 'soft' : 'default'}
+            pressed={selected}
             onClick={(e) => {
               e.stopPropagation();
               onSkill(s);
             }}
-            aria-pressed={selected}
             title={selected ? 'Remove skill filter' : 'Filter by this skill'}
-            aria-label={(selected ? 'Remove filter for ' : 'Filter by ') + label}
+            ariaLabel={(selected ? 'Remove filter for ' : 'Filter by ') + label}
           >
             <HighlightText text={label} highlight={searchQuery} />
-          </button>
+          </SkillPill>
         );
       })}
       {items.length > limit && (

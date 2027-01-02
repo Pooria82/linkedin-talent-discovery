@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ChevronDown, Search } from 'lucide-react';
 import { skillLabel } from '../../../lib/helpers/formatters';
+import { useDismissable } from '../../../lib/hooks/useDismissable';
 import type { FacetBucket } from '../../../lib/models';
 
 interface FacetGroupProps {
@@ -31,21 +32,8 @@ export function FacetGroup({
   const [expanded, setExpanded] = useState(false);
   const wrapRef = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    if (!inline || !open || isMulti) return;
-    function dismiss(e: Event) {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpen(false);
-    }
-    document.addEventListener('pointerdown', dismiss);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', dismiss);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [inline, open, isMulti]);
+  const closePopover = useCallback(() => setOpen(false), []);
+  useDismissable(wrapRef, inline && open && !isMulti, closePopover);
 
   const selected = selectedValues.map((key) => buckets.find((b) => b.key === key) ?? { key, count: 0 });
   const choices = [...selected, ...buckets.filter((b) => !selectedValues.includes(b.key))];

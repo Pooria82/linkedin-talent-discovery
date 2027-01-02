@@ -1,4 +1,5 @@
 import { SearchX } from 'lucide-react';
+import { Button } from '../../../components/ui/Button';
 
 interface EmptyStateProps {
   onResetFilters: () => void;
@@ -13,9 +14,9 @@ export function EmptyState({ suggest, onResetFilters, searchQuery, onOpenImport 
       <SearchX aria-hidden="true" />
       <h3>No matching candidates{searchQuery && ' for “' + searchQuery + '”'}</h3>
       <p>Try a shorter keyword or remove a filter. Candidates must match every selected skill.</p>
-      <button type="button" className="btn-primary" onClick={onResetFilters}>
+      <Button variant="primary" onClick={onResetFilters}>
         Reset search and filters
-      </button>
+      </Button>
       <div className="presets-row">
         {['Python', 'TypeScript', 'Figma', 'Backend Engineer'].map((q) => (
           <button type="button" key={q} aria-label={'Search for ' + q} onClick={() => suggest(q)}>
@@ -24,9 +25,9 @@ export function EmptyState({ suggest, onResetFilters, searchQuery, onOpenImport 
         ))}
       </div>
       {onOpenImport && (
-        <button type="button" className="btn-secondary" onClick={onOpenImport}>
+        <Button variant="secondary" onClick={onOpenImport}>
           Import dataset
-        </button>
+        </Button>
       )}
     </div>
   );

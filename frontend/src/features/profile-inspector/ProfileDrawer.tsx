@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { ChevronLeft, ChevronRight, Loader2, MapPin, RotateCw, X } from 'lucide-react';
 import { Dialog } from '../../components/ui/Dialog';
+import { SkillPill } from '../../components/ui/SkillPill';
 import { CopyLink } from '../../components/ui/Toast';
 import {
   formatExperience,
@@ -107,9 +108,7 @@ function ProfileBody({
           </h3>
           <div className="skill-set">
             {skills.map((s) => (
-              <span className="skill" key={s}>
-                {skillLabel(s)}
-              </span>
+              <SkillPill key={s}>{skillLabel(s)}</SkillPill>
             ))}
           </div>
         </section>

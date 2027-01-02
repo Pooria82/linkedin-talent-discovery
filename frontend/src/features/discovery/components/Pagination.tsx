@@ -1,4 +1,5 @@
 import { ChevronLeft, ChevronRight } from 'lucide-react';
+import { Select } from '../../../components/ui/Select';
 import type { PaginationInfo } from '../../../lib/models';
 
 interface PaginationProps {
@@ -58,7 +59,8 @@ export function Pagination({ pagination: p, onPageChange, onLimitChange }: Pagin
           <ChevronRight size={17} />
         </button>
       </div>
-      <select
+      <Select
+        containerClassName="pager-select"
         aria-label="Results per page"
         name="pageSize"
         value={p.limit}
@@ -69,7 +71,7 @@ export function Pagination({ pagination: p, onPageChange, onLimitChange }: Pagin
             {n} per page
           </option>
         ))}
-      </select>
+      </Select>
     </nav>
   );
 }

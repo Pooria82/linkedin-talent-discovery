@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { useToast } from '../components/ui/Toast';
 import { DiscoveryWorkspace } from '../features/discovery/DiscoveryWorkspace';
 import { ProfileDrawer } from '../features/profile-inspector/ProfileDrawer';
@@ -33,6 +33,7 @@ export const App: React.FC = () => {
     setViewMode,
     filters,
     updateFilters,
+    toggleSkill,
     clearAllFilters: resetFilters,
     shareURL,
     response,
@@ -109,15 +110,7 @@ export const App: React.FC = () => {
   };
 
   const required = filters.skills ?? noSkills;
-  const onSkill = useCallback(
-    (skill: string) => {
-      updateFilters({
-        skills: required.includes(skill) ? required.filter((item) => item !== skill) : [...required, skill],
-        page: 1,
-      });
-    },
-    [required, updateFilters],
-  );
+  const onSkill = toggleSkill;
 
   const demo = capabilities.demo || response?.meta.synthetic === true;
   const openImport = !demo && capabilities.ingest ? () => setIsImportModalOpen(true) : undefined;

@@ -2,6 +2,7 @@ import type { MouseEvent } from 'react';
 import { Bookmark, ChevronDown, Compass, Database, Upload, X } from 'lucide-react';
 import { Dialog } from '../../components/ui/Dialog';
 import { FlutedGlassCanvas } from '../../components/ui/FlutedGlassCanvas';
+import { Select } from '../../components/ui/Select';
 import type { Engine } from '../../lib/models';
 
 interface AppHeaderProps {
@@ -76,14 +77,15 @@ export function AppHeader({
             </button>
           )}
           {!databaseOnly && (isElasticHealthy || searchEngine === 'elasticsearch') && (
-            <select
+            <Select
+              containerClassName="engine-select"
               aria-label="Search engine"
               value={searchEngine}
               onChange={(e) => onSearchEngineChange(e.target.value as Engine)}
             >
               <option value="database">SQLite FTS5</option>
               <option value="elasticsearch">Elasticsearch</option>
-            </select>
+            </Select>
           )}
           {onOpenImport && (
             <button type="button" className="import-trigger" onClick={onOpenImport}>

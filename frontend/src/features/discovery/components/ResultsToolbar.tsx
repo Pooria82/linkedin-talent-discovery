@@ -1,4 +1,4 @@
-import { type KeyboardEvent, useEffect, useRef, useState } from 'react';
+import { type KeyboardEvent, useCallback, useRef, useState } from 'react';
 import {
   ArrowDownWideNarrow,
   ChevronDown,
@@ -9,8 +9,10 @@ import {
   List,
   Table2,
 } from 'lucide-react';
+import { Select } from '../../../components/ui/Select';
 import { CopyLink, useToast } from '../../../components/ui/Toast';
 import { exportToCSV, exportToJSON } from '../../../lib/helpers/export';
+import { useDismissable } from '../../../lib/hooks/useDismissable';
 import type { SearchParams, SearchResponse, ViewMode } from '../../../lib/models';
 
 interface ResultsToolbarProps {
@@ -30,18 +32,8 @@ function DownloadPage({ response, disabled }: { response: SearchResponse | null;
   const trigger = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
 
-  useEffect(() => {
-    if (!open) return;
-    function dismiss(e: Event) {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    }
-    document.addEventListener('pointerdown', dismiss);
-    document.addEventListener('focusin', dismiss);
-    return () => {
-      document.removeEventListener('pointerdown', dismiss);
-      document.removeEventListener('focusin', dismiss);
-    };
-  }, [open]);
+  const dismiss = useCallback(() => setOpen(false), []);
+  useDismissable(ref, open, dismiss, { restoreFocusTo: trigger, dismissOnFocusOut: true });
 
   function close() {
     setOpen(false);
@@ -147,22 +139,20 @@ export function ResultsToolbar({
         )}
       </div>
       <div className="controls">
-        <label className="sort">
-          <ArrowDownWideNarrow size={15} aria-hidden="true" />
-          <select
-            aria-label="Sort results"
-            name="sortBy"
-            value={sortBy}
-            onChange={(e) => onSortChange(e.target.value as SearchParams['sortBy'])}
-          >
-            <option value="relevance">Best match</option>
-            <option value="experience_desc">Most experience</option>
-            <option value="experience_asc">Least experience</option>
-            <option value="salary_desc">Highest salary</option>
-            <option value="name_asc">Name A–Z</option>
-          </select>
-          <ChevronDown size={13} aria-hidden="true" />
-        </label>
+        <Select
+          leadingIcon={<ArrowDownWideNarrow size={15} />}
+          containerClassName="sort"
+          aria-label="Sort results"
+          name="sortBy"
+          value={sortBy}
+          onChange={(e) => onSortChange(e.target.value as SearchParams['sortBy'])}
+        >
+          <option value="relevance">Best match</option>
+          <option value="experience_desc">Most experience</option>
+          <option value="experience_asc">Least experience</option>
+          <option value="salary_desc">Highest salary</option>
+          <option value="name_asc">Name A–Z</option>
+        </Select>
         <fieldset aria-label="Results layout" className="views">
           {modes.map(([mode, label, Icon]) => (
             <button

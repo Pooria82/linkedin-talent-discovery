@@ -1,5 +1,6 @@
 import type React from 'react';
 import { RotateCcw, X } from 'lucide-react';
+import { Badge } from '../../../components/ui/Badge';
 import { skillLabel } from '../../../lib/helpers/formatters';
 import type { SearchParams } from '../../../lib/models';
 
@@ -54,12 +55,14 @@ export const ActiveFilters: React.FC<ActiveFiltersProps> = ({ filters, onRemoveF
         <button
           type="button"
           key={chip.id}
-          className="badge badge-sage"
+          className="chip-btn"
           aria-label={'Remove ' + chip.label}
           onClick={() => onRemoveFilter(chip.key, chip.value)}
         >
-          {chip.label}
-          <X size={13} aria-hidden="true" />
+          <Badge tone="sage">
+            {chip.label}
+            <X size={13} aria-hidden="true" />
+          </Badge>
         </button>
       ))}
       <button type="button" className="btn-ghost" onClick={onClearAll}>

@@ -532,11 +532,11 @@
   display: grid;
 }
 
-.facet {
+.filter-body .facet {
   border-bottom: 1px solid var(--line-hairline);
 }
 
-.facet:last-child {
+.filter-body .facet:last-child {
   border-bottom: 0;
 }
 
@@ -929,41 +929,6 @@
   gap: 8px;
 }
 
-.sort {
-  position: relative;
-  display: inline-flex;
-  align-items: center;
-  border: 1px solid var(--line-hairline);
-  border-radius: var(--radius-sm);
-  background: var(--surface-card);
-  padding-left: 10px;
-  min-height: 36px;
-}
-
-.sort > svg:first-child {
-  color: var(--ink-muted);
-  flex-shrink: 0;
-  pointer-events: none;
-}
-
-.sort select {
-  appearance: none;
-  border: 0;
-  background: transparent;
-  padding: 0 30px 0 8px;
-  min-height: 34px;
-  font-size: 0.84rem;
-  font-weight: 500;
-  cursor: pointer;
-}
-
-.sort > svg:last-child {
-  position: absolute;
-  right: 10px;
-  color: var(--ink-muted);
-  pointer-events: none;
-}
-
 .views {
   display: inline-flex;
   margin: 0;
@@ -1034,14 +999,21 @@
 .chips {
   flex-wrap: wrap;
   gap: 6px;
+  min-height: 30px;
 }
 
-.chips .badge {
-  cursor: pointer;
+.chip-btn {
+  display: inline-flex;
+  padding: 0;
   border-radius: var(--radius-pill);
 }
 
-.chips .badge:hover {
+.chip-btn .badge {
+  border-radius: var(--radius-pill);
+  transition: border-color 140ms var(--ease-out);
+}
+
+.chip-btn:hover .badge {
   border-color: var(--cad-callout);
 }
 
@@ -1270,9 +1242,13 @@
 .directory-list .candidate {
   position: relative;
   display: grid;
-  grid-template-columns: minmax(190px, 1.55fr) minmax(110px, 0.85fr) minmax(180px, 1.35fr) auto;
+  grid-template-columns: minmax(180px, 1.45fr) 108px minmax(170px, 1.25fr) 92px;
+  grid-template-areas:
+    'identity facts   skills  actions'
+    'excerpt  excerpt excerpt excerpt';
   align-items: center;
-  gap: 12px 20px;
+  gap: 10px 20px;
+  min-height: 118px;
   padding: 26px 20px 22px;
   border: 1px solid transparent;
   border-bottom-color: var(--line-hairline);
@@ -1314,6 +1290,7 @@
 }
 
 .directory-list .identity {
+  grid-area: identity;
   min-width: 0;
   display: grid;
   gap: 3px;
@@ -1359,7 +1336,7 @@
 }
 
 .directory-list .facts {
-  grid-column: auto;
+  grid-area: facts;
   display: grid;
   gap: 3px;
   align-content: center;
@@ -1392,7 +1369,7 @@
 }
 
 .directory-list .excerpt {
-  grid-column: 1 / -1;
+  grid-area: excerpt;
   font-size: 0.84rem;
   color: var(--ink-secondary);
   line-height: 1.45;
@@ -1404,15 +1381,14 @@
 }
 
 .directory-list .skill-set {
-  grid-column: auto;
+  grid-area: skills;
   display: flex;
   flex-wrap: wrap;
   gap: 6px;
 }
 
 .directory-list .candidate-actions {
-  grid-column: auto;
-  grid-row: auto;
+  grid-area: actions;
   display: flex;
   justify-content: flex-end;
   align-items: center;
@@ -1476,10 +1452,10 @@ button.skill:hover {
 
 .directory-grid .candidate {
   position: relative;
-  display: grid;
-  grid-template-columns: 48px minmax(0, 1fr);
-  align-content: start;
-  gap: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  gap: 12px;
   padding: 18px;
   border: 1px solid var(--line-hairline);
   border-radius: var(--radius-sm);
@@ -1493,11 +1469,22 @@ button.skill:hover {
 }
 
 .directory-grid .portrait {
-  width: 48px;
-  height: 48px;
+  position: absolute;
+  top: 18px;
+  left: 18px;
+  width: 46px;
+  height: 46px;
   border-radius: var(--radius-sm);
   border: 1px solid var(--line-hairline);
   overflow: hidden;
+}
+
+.directory-grid .identity {
+  padding-left: 58px;
+  min-height: 46px;
+  display: grid;
+  align-content: start;
+  gap: 2px;
 }
 
 .directory-grid .name {
@@ -1507,13 +1494,6 @@ button.skill:hover {
   text-transform: capitalize;
   text-align: left;
   color: var(--ink-primary);
-}
-
-.directory-grid .facts,
-.directory-grid .excerpt,
-.directory-grid .skill-set,
-.directory-grid .candidate-actions {
-  grid-column: 1 / -1;
 }
 
 .directory-grid .facts {
@@ -1532,8 +1512,12 @@ button.skill:hover {
 }
 
 .directory-grid .candidate-actions {
-  padding-top: 8px;
+  margin-top: auto;
+  padding-top: 10px;
   border-top: 1px solid var(--line-hairline);
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
 }
 
 .portrait {
@@ -1712,14 +1696,31 @@ button.skill:hover {
   color: var(--ink-secondary);
 }
 
-/* Responsive */
-@media (max-width: 1100px) {
+/* Responsive — Save stays pinned top-right beside identity at every width */
+@media (max-width: 1119px) {
   .directory-list .candidate {
-    grid-template-columns: minmax(180px, 1.4fr) minmax(90px, 0.7fr) auto;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'identity actions'
+      'facts    facts'
+      'excerpt  excerpt'
+      'skills   skills';
+    align-items: start;
+    min-height: 0;
+    gap: 10px 14px;
+    padding: 20px 16px 18px;
   }
 
-  .directory-list .skill-set {
-    grid-column: 1 / -1;
+  .directory-list .facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 14px;
+  }
+
+  .directory-list .candidate-actions {
+    justify-content: flex-end;
+    align-self: start;
   }
 }
 
@@ -1753,19 +1754,8 @@ button.skill:hover {
 
 @media (max-width: 640px) {
   .directory-list .candidate {
-    grid-template-columns: 1fr;
-    gap: 10px;
-    padding: 16px 14px;
-  }
-
-  .directory-list .facts {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 6px 14px;
-  }
-
-  .directory-list .candidate-actions {
-    justify-content: flex-start;
+    padding: 22px 14px 16px;
+    gap: 8px 10px;
   }
 
   .controls {
@@ -1782,7 +1772,7 @@ button.skill:hover {
     min-width: 0;
   }
 
-  .sort select {
+  .sort .ui-select__native {
     width: 100%;
     max-width: 100%;
     min-width: 0;

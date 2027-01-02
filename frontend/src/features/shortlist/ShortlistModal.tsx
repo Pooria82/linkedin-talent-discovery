@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react';
 import { Bookmark, ChevronLeft, ChevronRight, FileJson, FileSpreadsheet, X } from 'lucide-react';
 import { Dialog } from '../../components/ui/Dialog';
+import { SkillPill } from '../../components/ui/SkillPill';
 import { useToast } from '../../components/ui/Toast';
 import { exportToCSV, exportToJSON } from '../../lib/helpers/export';
 import {
@@ -142,9 +143,13 @@ export function ShortlistModal({
                       <div className="skill-set">
                         {getCleanSkills(p.skills).length
                           ? [...new Set(getCleanSkills(p.skills))].map((s) => (
-                              <span className={common.includes(s) ? 'skill shared' : 'skill'} key={s}>
+                              <SkillPill
+                                key={s}
+                                tone={common.includes(s) ? 'matched' : 'default'}
+                                className={common.includes(s) ? 'shared' : undefined}
+                              >
                                 {skillLabel(s)}
-                              </span>
+                              </SkillPill>
                             ))
                           : 'No skills listed'}
                       </div>

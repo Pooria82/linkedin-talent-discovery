@@ -771,9 +771,142 @@ dialog.drawer {
   body .pages button,
   body .toast-action,
   body .copy-link,
-  body .export .btn-secondary {
+  body .export .btn-secondary,
+  body .ui-select,
+  body .ui-select__native {
     min-height: 44px;
     min-width: 44px;
+  }
+}
+
+/* Bespoke Select primitive — clean outer CAD focus ring + modern base-select picker */
+.ui-select {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  border: 1px solid var(--line-hairline);
+  border-radius: var(--radius-sm);
+  background: var(--surface-card);
+  color: var(--ink-primary);
+  transition:
+    border-color 140ms var(--ease-out),
+    box-shadow 140ms var(--ease-out),
+    background-color 140ms var(--ease-out);
+}
+
+.ui-select:hover {
+  border-color: var(--line-strong);
+  background: var(--surface-hover);
+}
+
+.ui-select:focus-within {
+  border-color: var(--cad-callout);
+  box-shadow: var(--cad-shadow);
+}
+
+.ui-select--icon {
+  padding-left: 10px;
+}
+
+.ui-select__lead {
+  display: inline-flex;
+  align-items: center;
+  color: var(--ink-muted);
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.ui-select__native {
+  appearance: none;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--ink-primary);
+  font-family: var(--font-sans);
+  font-size: 0.84rem;
+  font-weight: 500;
+  min-height: 34px;
+  padding: 0 30px 0 10px;
+  cursor: pointer;
+}
+
+.ui-select--icon .ui-select__native {
+  padding-left: 8px;
+}
+
+.ui-select__native:focus,
+.ui-select__native:focus-visible {
+  outline: none;
+}
+
+.ui-select__native option {
+  background: var(--surface-card);
+  color: var(--ink-primary);
+}
+
+.ui-select__chevron {
+  position: absolute;
+  right: 10px;
+  color: var(--ink-muted);
+  pointer-events: none;
+}
+
+@supports (appearance: base-select) {
+  .ui-select__native,
+  .ui-select__native::picker(select) {
+    appearance: base-select;
+  }
+
+  .ui-select__native {
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .ui-select__native::picker-icon {
+    display: none;
+  }
+
+  .ui-select__native::picker(select) {
+    margin-top: 6px;
+    padding: 5px;
+    min-width: 190px;
+    border: 1px solid var(--line-strong);
+    border-radius: var(--radius-sm);
+    background: var(--surface-card);
+    color: var(--ink-primary);
+    box-shadow: var(--shadow-popover);
+  }
+
+  .ui-select__native option {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    padding: 8px 10px;
+    border-radius: var(--radius-xs);
+    font-size: 0.84rem;
+    font-weight: 500;
+    color: var(--ink-primary);
+    background: transparent;
+    cursor: pointer;
+  }
+
+  .ui-select__native option:hover,
+  .ui-select__native option:focus {
+    background: var(--surface-hover);
+    outline: none;
+  }
+
+  .ui-select__native option:checked {
+    background: var(--cad-bg);
+    color: var(--cad-ink);
+  }
+
+  .ui-select__native option::checkmark {
+    color: var(--cad-callout);
+    font-weight: 700;
+    order: 2;
   }
 }
 

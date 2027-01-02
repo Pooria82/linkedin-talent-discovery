@@ -133,14 +133,6 @@
   gap: 12px;
 }
 
-.format-row select {
-  min-height: 36px;
-  padding: 0 10px;
-  border: 1px solid var(--line-hairline);
-  border-radius: var(--radius-sm);
-  background: var(--surface-inset);
-}
-
 .import-error {
   padding: 10px 12px;
   border: 1px solid var(--danger-border);

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useRef, useState } from 'react';
 import { ChevronDown } from 'lucide-react';
+import { useDismissable } from '../../../lib/hooks/useDismissable';
 import type { SearchParams } from '../../../lib/models';
 
 interface SalaryRangeProps {
@@ -17,21 +18,8 @@ export function SalaryRange({
   const [error, setError] = useState(false);
   const wrapRef = useRef<HTMLElement>(null);
 
-  useEffect(() => {
-    if (!inline || !open) return;
-    function dismiss(e: Event) {
-      if (!wrapRef.current?.contains(e.target as Node)) setOpen(false);
-    }
-    function onKey(e: KeyboardEvent) {
-      if (e.key === 'Escape') setOpen(false);
-    }
-    document.addEventListener('pointerdown', dismiss);
-    document.addEventListener('keydown', onKey);
-    return () => {
-      document.removeEventListener('pointerdown', dismiss);
-      document.removeEventListener('keydown', onKey);
-    };
-  }, [inline, open]);
+  const closePopover = useCallback(() => setOpen(false), []);
+  useDismissable(wrapRef, inline && open, closePopover);
 
   function apply(min?: number, max?: number) {
     const invalid = (min ?? 0) > (max ?? 1e9);

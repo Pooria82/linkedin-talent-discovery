@@ -1,5 +1,6 @@
 import type { RefObject } from 'react';
 import { FlutedPrismArt } from '../../../components/ui/FlutedPrismArt';
+import { SkillPill } from '../../../components/ui/SkillPill';
 import {
   formatCompactExperience,
   formatCompactSalary,
@@ -53,7 +54,7 @@ function StudioContent({
   onInspect: (profile: ProfileSummary) => void;
   studioRef: RefObject<HTMLElement>;
 }) {
-  const { details } = useProfileQuery(profile.id, engine);
+  const { details } = useProfileQuery(profile.id, engine, { delayMs: 220 });
   const data = details ?? profile;
   const skills = [...new Set(getCleanSkills(data.skills))].slice(0, 6);
   const industry = formatIndustry(data.primaryCompanyIndustry);
@@ -142,14 +143,9 @@ function StudioContent({
               const isMatched = required.includes(s);
               const isSoft = !isMatched && idx < 2;
               return (
-                <span
-                  key={s}
-                  className={
-                    isMatched ? 'skill skill--solid-sage' : isSoft ? 'skill skill--sage-soft' : 'skill'
-                  }
-                >
+                <SkillPill key={s} tone={isMatched ? 'matched' : isSoft ? 'soft' : 'default'}>
                   {skillLabel(s)}
-                </span>
+                </SkillPill>
               );
             })}
           </div>

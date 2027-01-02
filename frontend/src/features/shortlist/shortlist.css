@@ -185,57 +185,6 @@
   color: var(--ink-secondary);
 }
 
-/* Integrated 3-Slot Shortlist Meter (inside LiveOpticsStudio) */
-.slot-bar {
-  display: grid;
-  gap: 8px;
-  padding-top: 12px;
-  border-top: 1px solid var(--line-hairline);
-}
-
-.slot-bar__head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  font-size: 0.8rem;
-  color: var(--ink-secondary);
-}
-
-.slot-bar__head strong {
-  color: var(--ink-primary);
-  font-family: var(--font-mono);
-  font-weight: 400;
-}
-
-.slot-bar__grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 6px;
-}
-
-.slot-bar__cell {
-  min-height: 36px;
-  padding: 4px 6px;
-  border-radius: var(--radius-xs);
-  border: 1px dashed var(--line-strong);
-  background: var(--surface-inset);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 0.72rem;
-  color: var(--ink-muted);
-  overflow: hidden;
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
-
-.slot-bar__cell[data-filled='true'] {
-  border-style: solid;
-  border-color: var(--optic-crimson);
-  color: var(--ink-primary);
-  background: color-mix(in srgb, var(--optic-crimson-soft) 14%, var(--surface-card));
-}
-
 /* Signature Bottom 3-Slot Shortlist Dock (Desktop >= 1024px) */
 .shortlist-dock {
   display: none;

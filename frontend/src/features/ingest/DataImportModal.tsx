@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { FileText, FileUp, Loader2, Upload, X } from 'lucide-react';
 import { Dialog } from '../../components/ui/Dialog';
+import { Select } from '../../components/ui/Select';
 import type { IngestResponse } from '../../lib/models';
 import { useIngestMutation } from '../../lib/queries/ingest.query';
 import {
@@ -167,9 +168,9 @@ export function DataImportModal({ isOpen, onClose, onSuccess }: DataImportModalP
                 </span>
               </label>
             )}
-            <label className="format-row">
-              Dataset format
-              <select
+            <div className="format-row">
+              <span>Dataset format</span>
+              <Select
                 aria-label="Dataset format"
                 name="format"
                 value={format}
@@ -184,8 +185,8 @@ export function DataImportModal({ isOpen, onClose, onSuccess }: DataImportModalP
                     {kind.toUpperCase()}
                   </option>
                 ))}
-              </select>
-            </label>
+              </Select>
+            </div>
             {error && (
               <p ref={alertRef} tabIndex={-1} role="alert" className="import-error">
                 {error}
